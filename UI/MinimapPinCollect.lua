@@ -223,7 +223,11 @@ function MinimapPinCollect:RefreshMinimapPins()
                             local coords, vendorMapID = VF.GetBestVendorCoordinates(vendor)
 
                             -- Only show pins for vendors with valid coordinates
-                            if coords and vendorMapID then
+                            -- Dornogal and the Ringing Deeps use separate minimap layers.
+                            -- Check the resolved location: nearby-zone discovery can also supply it.
+                            local onOtherLayer = (playerMapID == 2339 and vendorMapID == 2214)
+                                or (playerMapID == 2214 and vendorMapID == 2339)
+                            if coords and vendorMapID and not onOtherLayer then
                                 local canAccess = HA.VendorMapPins:CanAccessVendor(vendor)
                                 local isOpposite = HA.VendorMapPins:IsOppositeFaction(vendor)
                                 local isPortalOnlyMinimapVendor = vendor.portal and playerMapID ~= vendor.mapID
