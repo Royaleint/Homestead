@@ -77,7 +77,6 @@ read_globals = {
     "NineSliceUtil",
     "PixelUtil",
     "PlaySound",
-    "OpenWorldMap",
     "WorldMapFrame",
     -- Templates
     "BackdropTemplate",

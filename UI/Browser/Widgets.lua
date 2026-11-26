@@ -607,7 +607,7 @@ W.rowKind = {
 }
 
 -- A decor quest row: { itemID, name, icon, quality, state, quest (name), start (fn to the giver's words or nil),
--- where (third line), onQuest, onMap (nil: no Map button) }. Its icon has the catalog tile's clicks and tooltip.
+-- where (third line), onQuest, onMap (nil: no Map Pin button) }. Its icon has the catalog tile's clicks and tooltip.
 local function MeasureQuestRow()
     local h = W.TextHeight("body")
     return 2 * R.pad + math.max(3 * h + 2 * R.gap, S.ware.size, 2 * (h + SP.s) + SP.xs)
