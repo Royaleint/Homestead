@@ -148,7 +148,6 @@ local function QuestRows(s, data)
             onQuestTip = function(owner) B.ShowLinkTooltip(owner, LINK.quests(s)) end,
             onMap = at and function()
                 HA.Waypoints:Set(at.mapID, at.x, at.y, { title = s.title })
-                OpenWorldMap(at.mapID)
             end or nil,
         }
     end
