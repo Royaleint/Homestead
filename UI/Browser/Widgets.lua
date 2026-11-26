@@ -654,7 +654,7 @@ W.questKind = {
         row.quest = W.NewButton(row, L["Quest"], function() row.d.onQuest() end)
         row.quest:SetScript("OnEnter", function(self) row.d.onQuestTip(self) end)
         row.quest:SetScript("OnLeave", HideTip)
-        row.map = W.NewButton(row, L["Map"], function() row.d.onMap() end)
+        row.map = W.NewButton(row, L["Map Pin"], function() row.d.onMap() end)
         row.map:SetMotionScriptsWhileDisabled(true)
         row.map:SetScript("OnEnter", function(self)
             if not self:IsEnabled() then W.TextTip(self, "ANCHOR_LEFT", L["Not available in combat"]) end
