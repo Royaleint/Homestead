@@ -173,8 +173,8 @@ local function GoNow(route, top)
         Win.SelectNav(route)
         return
     end
-    -- Another card over the same list takes the card's place.
-    local swap = curRoute and curRoute.list and route.list and SameRoute(curRoute.list, route.list)
+    -- Another card over the same list swaps, unless route.step.
+    local swap = not route.step and curRoute and curRoute.list and route.list and SameRoute(curRoute.list, route.list)
     if curRoute and not top and not swap then
         history[#history + 1] = {
             { kind = curRoute.kind, key = curRoute.key, id = curRoute.id, list = curRoute.list }, Current():Save(),
@@ -412,7 +412,7 @@ local function Build()
             local page = Current()
             return page and page.CloseCard and page:CloseCard()
         end,
-        Search = B.SearchNow, Filter = B.SearchTyped, Focus = B.SearchFocus,
+        Filter = B.SearchTyped, Focus = B.SearchFocus,
         HideNA = B.SetHideNA,
     })
     events = CreateFrame("Frame", nil, f)

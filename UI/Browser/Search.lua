@@ -1,19 +1,17 @@
--- Search: the header box's words, looked up in the side panel's search engine (HA.SearchProvider), as one list:
--- vendors, then decor by source, in the engine's order. No page matches text itself. Typing searches DELAY after
--- the last key and Enter at once; the first search is one history step, more typing searches in place, and
--- clearing the box goes Back. A Browser that searched gives the engine's index back when it hides.
+-- Search: the header box's words, looked up in the side panel's search engine (HA.SearchProvider). Typing lists the
+-- best few under the box; Show all lists every result, vendors then decor by source. A Browser that searched
+-- gives the engine's index back when it hides.
 local _, HA = ...
 
 local B, L = HA.DecorBrowser, HA.L
 local S, W, D, CG, Facts = B.Style, B.Widgets, B.Data, B.CanGet, B.Facts
 local LO = S.layout
 
-local DELAY = 0.3
 local OPTIONS = { includeItemResults = true, anyFaction = true }
 
 local Page = {}
-local host, list, empty, results, rev, timer
-local query, active, searched, fill = "", false, false, false
+local host, list, empty, results, rev, suggest
+local query, searched, fill = "", false, false
 
 local function Engine()
     local E = HA.SearchProvider
@@ -26,9 +24,8 @@ local function Run()
     results, rev, searched = E:Search(query, OPTIONS), E:GetRevision(), true
 end
 
-local function Stop()
-    if timer then timer:Cancel() end
-    timer = nil
+local function Hidden(r)
+    return B.State.hideNA and CG.HiddenBy(r.vendor and { vendor = r.vendor } or r.itemID)
 end
 
 local function ItemRow(r)
@@ -82,7 +79,7 @@ local function Draw(keep)
     local hidden = { kind = "foot", hidden = 0, collected = 0, faction = 0, onShow = B.ShowHidden }
     for _, r in ipairs(results) do
         local v = r.vendor
-        local why = B.State.hideNA and CG.HiddenBy(v and { vendor = v } or r.itemID)
+        local why = Hidden(r)
         if why then
             hidden.hidden = hidden.hidden + 1
             hidden[why] = hidden[why] + 1
@@ -113,42 +110,36 @@ local function Draw(keep)
     end
 end
 
--- Back to where the search was started from; the Overview when there is nowhere to go back to.
-local function Leave()
-    if not B.Back() then B.GoTop({ kind = "overview" }) end
+function B.SearchNow(text)
+    B.Go({ kind = "search", key = text, seed = { search = text } })
 end
 
--- Enter, and the typing delay's end.
-function B.SearchNow(text)
-    Stop()
-    if not text:match("%S") then return end
-    if not active then
-        B.Go({ kind = "search", seed = { search = text } })
-        return
-    end
-    query = text
-    Run()
-    Draw(false)
+-- A pick is a history step even over another vendor's card; the box keeps its words.
+local function Pick(r, text)
+    B.Go(r.vendor and { kind = "vendor", id = r.vendor.npcID, list = { kind = "allVendors" }, step = true }
+        or { kind = "item", id = r.itemID })
+    B.Window.SetSearch(text)
+end
+
+-- Attached on first use, so Enter and Escape are the list's from then on.
+local function Attached()
+    suggest = suggest or HA.SearchSuggest.Attach(B.Window.search, {
+        options = OPTIONS, keep = function(r) return not Hidden(r) end, pick = Pick, showAll = B.SearchNow,
+        searched = function() searched = true end,
+    })
+    return suggest
 end
 
 function B.SearchTyped(text)
-    Stop()
-    if text:match("%S") then
-        timer = C_Timer.NewTimer(DELAY, function()
-            timer = nil
-            B.SearchNow(B.Window.search:GetText())
-        end)
-    elseif active then
-        Leave()
-    end
+    Attached():Typed(text)
 end
 
 function B.SearchFocus()
     Engine():PreWarm()
+    if not suggest then Attached():Typed(B.Window.search:GetText()) end
 end
 
 function Page:Closed()
-    Stop()
     if searched then
         searched = false
         HA.SearchProvider:Invalidate()
@@ -176,7 +167,6 @@ end
 -- A forward Show searches the seed, which the box already holds; Back gives saved, and the box its words again.
 function Page:Show(route, saved)
     if not list then BuildList() end
-    active = true
     query = saved and saved.query or route.seed.search
     if saved then B.Window.SetSearch(query) end
     Run()
@@ -189,14 +179,12 @@ function Page:Save()
 end
 
 function Page:Hide()
-    active = false
     B.HideTooltip()
 end
 
 -- Any refresh but a repaint searches again: a name that arrived or a moved index can change the results.
 function Page:Refresh(reason)
     if not results then return end
-    active = true
     if reason == "paint" and rev == Engine():GetRevision() then
         W.RepaintRows(list)
         return
