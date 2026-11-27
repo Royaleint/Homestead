@@ -91,10 +91,10 @@ local function Draw(keep)
                 seen[label] = (seen[label] or 0) + 1
             end
         else
-            local t = v and "vendor" or r.sourceType
+            local t = v and "vendor" or r.section or r.sourceType
             if t ~= group then
                 group = t
-                data[#data + 1] = { kind = "header", text = S.sourceLabel[t .. "s"] or S.sourceLabel[t] }
+                data[#data + 1] = { kind = "header", text = S.sourceLabel[t .. "s"] or S.sourceLabel[t] or L["Decor"] }
             end
             data[#data + 1] = { kind = "row", r = r }
         end

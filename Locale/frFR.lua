@@ -101,6 +101,7 @@ L["Version-check notifications: %s"] = "Notifications de vérification de versio
 L["All"] = "Tout"
 L["Vendor"] = "Vendeur"
 L["Vendors"] = "Vendeurs"
+L["Decor"] = "Décor"
 L["Quest"] = "Quête"
 L["Achievement"] = "Haut fait"
 L["Profession"] = "Métier"

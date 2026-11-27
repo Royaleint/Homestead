@@ -1151,6 +1151,23 @@ function VendorData:HasSellerForItem(itemID)
     return EachSeller(self, itemID, sellerSeen, StopAtFirst)
 end
 
+local function AddListedSeller(_, set, kind, npcID, vendor)
+    set[kind == "scan" and npcID or vendor.npcID] = true
+end
+
+-- The NPC IDs of the vendors SourceManager:GetVendorSources lists for the item, as a new set, building no vendor
+-- records and asking the client nothing. It must list exactly what GetVendorSources lists: the sellers
+-- GetVendorsForItem visits, then the out-of-season holiday vendors. Keep the two in step.
+function VendorData:ListedSellerIDs(itemID)
+    local set = {}
+    if not itemID then return set end
+    EachSeller(self, itemID, {}, AddListedSeller, set)
+    for _, npcID in ipairs(self:GetHolidayVendorsForItem(itemID) or {}) do
+        if self:IsHolidayVendorHidden(npcID) then set[npcID] = true end
+    end
+    return set
+end
+
 -- The player's map and position on it; the position is nil when it can't be read.
 local function PlayerMapPosition()
     local mapID = C_Map.GetBestMapForUnit("player")

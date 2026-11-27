@@ -800,6 +800,7 @@ function SourceManager:GetVendorSources(itemID)
             end
         end
     end
+    -- VendorData:ListedSellerIDs repeats this tail; change both together.
     for _, npcID in ipairs(holiday or EMPTY_SOURCES) do
         if not listed[npcID] and VD:IsHolidayVendorHidden(npcID) then
             listed[npcID] = true

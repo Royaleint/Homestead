@@ -1388,6 +1388,8 @@ local function RenderItemRow(row, rec)
     local itemID = result.itemID
     local itemName = result.itemName or C_Item.GetItemNameByID(itemID) or ("Item " .. tostring(itemID))
     local itemIcon = C_Item.GetItemIconByID(itemID)
+    -- A vendor-sold row names the vendor the search chose; the item's own record for it is what the presentation matches.
+    result.sourceData = HA.SearchProvider.SourceOf(result)
     local presentation = GetPanelItemPresentation(itemID, nil, sourceFilter, result)
     local displaySources = presentation and presentation.displaySources or GetDisplaySourcesForItem(itemID, sourceFilter)
     local preferredSource = presentation and presentation.displaySource or GetPreferredDisplaySource(result, displaySources)
@@ -3223,13 +3225,14 @@ function MapSidePanel:RefreshSearchResults()
         rows[#rows + 1] = {
             kind = "header",
             height = Layout.SEARCH_HEADER_HEIGHT,
-            label = HA.DecorBrowser.Style.sourceLabel[sectionKey .. "s"] or HA.DecorBrowser.Style.sourceLabel[sectionKey] or sectionKey,
+            label = HA.DecorBrowser.Style.sourceLabel[sectionKey .. "s"] or HA.DecorBrowser.Style.sourceLabel[sectionKey]
+                or sectionKey == "vendorItem" and L["Decor"] or sectionKey,
         }
     end
 
     for _, result in ipairs(State.searchResults) do
         if result.resultType == "item" then
-            EmitHeader(result.sourceType or "drop")
+            EmitHeader(result.section or result.sourceType or "drop")
             itemCount = itemCount + 1
 
             local itemID = result.itemID
