@@ -33,6 +33,7 @@ read_globals = {
 
     -- WoW constants
     "BANK_CONTAINER",
+    "MIN_CHARACTER_SEARCH", -- search letter threshold, 1 in koKR, zhCN and zhTW
     "MERCHANT_ITEMS_PER_PAGE",
 
     -- WoW frames/UI
@@ -132,6 +133,7 @@ read_globals = {
     "GetRealmName",
     "GetServerTime",
     "GetTime",
+    "strlenutf8",
     "HideUIPanel",
     "InCombatLockdown",
     "HousingModelPreviewFrame",
