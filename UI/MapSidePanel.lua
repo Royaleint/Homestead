@@ -22,7 +22,6 @@ local MapSidePanel = {}
 HA.MapSidePanel = MapSidePanel
 
 local L = HA.L or {}
-local MPP = HA.MapPinProvider
 
 -- Module references (set during Initialize, after TOC load order)
 local VendorData
@@ -38,6 +37,9 @@ Layout.ROW_HEIGHT = 36
 Layout.HEADER_HEIGHT = 36
 Layout.PADDING = 8
 Layout.ICON_SIZE = 14
+Layout.LIST_CHROME_WIDTH = 42  -- Borders and scrollbar beside the rows
+Layout.STATE_MARK_SIZE = 12
+Layout.SUB_ROW_NAME_MIN = 40   -- The least a sub-row name keeps when a state shows beside its count
 Layout.ITEM_ICON_SIZE = 28
 Layout.ITEM_ICON_PAD = 3
 Layout.ITEM_RESULT_ICON_SIZE = 20
@@ -88,6 +90,8 @@ State.isInitialized = false
 -- nothing, so assigning its result to the guard variable would leave it nil
 -- immediately and never actually debounce.
 State.pendingContentRefresh = false
+State.pendingItemNames = {}     -- itemID -> true: item rows drawn with a stand-in name
+State.itemNameFrame = nil
 -- One free-list bucket per record kind, acquired and released through FramePoolUtils.
 -- Replaces the six per-kind row pools the manual scroll layout used.
 State.rowPool = { vendor = {}, summary = {}, subrow = {}, boss = {}, item = {}, header = {} }
@@ -433,7 +437,7 @@ local function GetVendorItemIDs(vendor, sourceFilter)
         return {}
     end
 
-    local itemIDs = HA.VendorData:GetMergedItemIDs(vendor)
+    local itemIDs = BC:VendorOrder(vendor, HA.VendorData:GetMergedItemIDs(vendor))
     if NormalizePanelSourceFilter(sourceFilter) == "all" then
         return itemIDs
     end
@@ -564,6 +568,81 @@ local function FormatPurchasabilityCountText(collected, total, locked)
     return BC.FormatCountText(collected, total, locked)
 end
 
+-- A row state's colour and its mark as inline text, as the Decor Browser draws them. The mark is nil for a state
+-- with no glyph and when the client has none of the glyph's atlases.
+local function RowStateStyle(state)
+    local B = HA.DecorBrowser
+    local style = B.Style.state[state]
+    local mark = style.glyph and B.Vis.Marker.Markup(style.glyph, style.color, Layout.STATE_MARK_SIZE)
+    return style.color, mark
+end
+
+local function RowWidth()
+    return State.panelFrame:GetWidth() - Layout.LIST_CHROME_WIDTH
+end
+
+-- Sets the state text and says whether it is within room pixels.
+local function StateFits(stateText, text, room)
+    if text == "" then return false end
+    stateText:SetText(text)
+    return stateText:GetUnboundedStringWidth() <= room
+end
+
+-- Draws a row's count and, beside it, its state. The count keeps its full width up to countRoom; words for a row
+-- with nothing to count are cut at that width. The state shows its mark and words, else its mark alone, else
+-- nothing, in what is left of total after the count, the gap and the reserve: a phrase is never cut. The tooltip
+-- carries the words either way. Returns whether a state shows.
+local function DrawCountAndState(row, rec, countRoom, total, gap, reserve)
+    local countText, stateText = row.countText, row.stateText
+    countText:SetText(rec.countText)
+    local countWidth = math.min(math.ceil(countText:GetUnboundedStringWidth()), countRoom)
+    countText:SetWidth(countWidth)
+
+    local shown = false
+    if rec.state then
+        local color, mark = RowStateStyle(rec.state)
+        local words = BC.StateWords(rec.state, rec.stateArg)
+        local room = total - countWidth - gap - reserve
+        local whole = mark and words ~= "" and mark .. " " .. words or mark or words
+        shown = StateFits(stateText, whole, room) or (mark ~= nil and StateFits(stateText, mark, room))
+        stateText:SetTextColor(color[1], color[2], color[3])
+    end
+    stateText:SetShown(shown)
+    if not shown then stateText:SetText("") end
+    return shown
+end
+
+-- Line 2 of a vendor or boss row: the count from the icon's right edge, the state after it.
+local function DrawLineTwo(row, rec)
+    local lineWidth = RowWidth() - (Layout.PADDING + Layout.ICON_SIZE + 6) - Layout.PADDING
+    DrawCountAndState(row, rec, lineWidth, lineWidth, 6, 0)
+end
+
+-- A sub-row's right side: the count, then the state, with the name keeping what is left (at least
+-- SUB_ROW_NAME_MIN while the panel is wide enough for that).
+local function DrawSubRowRight(row, rec)
+    local nameLeft = Layout.SUB_ROW_INDENT + 12 + 4
+    local subWidth = RowWidth() - nameLeft - Layout.PADDING
+    local nameMin = math.min(Layout.SUB_ROW_NAME_MIN, math.floor(subWidth / 2))
+    local countRoom = subWidth - 4 - (rec.empty and nameMin or 0)
+    local shown = DrawCountAndState(row, rec, countRoom, subWidth, 4, nameMin + 4)
+    row.countText:ClearAllPoints()
+    if shown then
+        row.countText:SetPoint("RIGHT", row.stateText, "LEFT", -4, 0)
+    else
+        row.countText:SetPoint("RIGHT", row, "RIGHT", -Layout.PADDING, 0)
+    end
+end
+
+-- The row's state in words, in the state's colour, for a tooltip: the line is there whether or not the row had room
+-- for the words.
+local function AddStateLine(tooltip, row)
+    local state = row.state
+    if not state or state == "allDone" then return end
+    local color = HA.DecorBrowser.Style.state[state].color
+    tooltip:AddLine(BC.StateWords(state, row.stateArg), color[1], color[2], color[3])
+end
+
 -- Check if an item has unmet requirements the player hasn't satisfied
 local function GetUnmetRequirements(itemID, npcID, presentation)
     local SM = HA.SourceManager
@@ -636,7 +715,6 @@ local function PopulateItemGrid(row, vendor, sourceFilter, highlightItems, itemI
     local icons = row.itemIcons
 
     local npcID = vendor.npcID
-    local selling = VendorData:IsVendorSellingNow(vendor)
 
     -- Ensure enough icon frames (acquire from pool)
     while #icons < #itemIDs do
@@ -698,14 +776,13 @@ local function PopulateItemGrid(row, vendor, sourceFilter, highlightItems, itemI
             icon.texture:SetDesaturated(true)
             icon.texture:SetVertexColor(0.6, 0.4, 0.4)
             icon.lock:Show()
-        elseif not selling or presentation and presentation.availabilityState == "otherFaction" then
-            -- Nothing to buy here (a vendor not selling now, an item only the other faction can get): the neutral
-            -- grey border, never the gold one
-            icon.border:SetColorTexture(0.45, 0.45, 0.45, 1)
+        elseif BC:WareVerdict(itemID, vendor) == "can" then
+            -- This character can get it now: gold border
+            icon.border:SetColorTexture(0.6, 0.5, 0.2, 1)
             SetIconBorderOutset(icon, 1)
         else
-            -- Available to purchase: gold border
-            icon.border:SetColorTexture(0.6, 0.5, 0.2, 1)
+            -- Anything else that is not collected: the neutral grey border, never the gold one
+            icon.border:SetColorTexture(0.45, 0.45, 0.45, 1)
             SetIconBorderOutset(icon, 1)
         end
 
@@ -840,10 +917,14 @@ local function CreateBossRow(parent)
 
     local countText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     countText:SetPoint("TOPLEFT", icon, "BOTTOMRIGHT", 6, -2)
-    countText:SetPoint("RIGHT", row, "RIGHT", -Layout.PADDING, 0)
     countText:SetJustifyH("LEFT")
     countText:SetWordWrap(false)
     row.countText = countText
+
+    local stateText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    stateText:SetPoint("LEFT", countText, "RIGHT", 6, 0)
+    stateText:SetWordWrap(false)
+    row.stateText = stateText
 
     local sep = row:CreateTexture(nil, "BACKGROUND")
     sep:SetHeight(1)
@@ -870,15 +951,16 @@ local function CreateBossRow(parent)
         local primaryDrop = self.dropGroup.records[1].drop
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         tooltip:AddLine((primaryDrop and primaryDrop.mobName) or "Unknown", 1, 1, 1)
+        AddStateLine(tooltip, self)
         if primaryDrop and primaryDrop.zone then
             tooltip:AddLine(primaryDrop.zone, 0.7, 0.7, 0.7)
         end
         if self.total and self.total > 0 then
             local stats = BC:GetDropGroupStats(self.dropGroup.records)
-            BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked, 0)
+            BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked)
         end
         tooltip:AddLine(" ")
-        tooltip:AddLine("Click to show items", 0.5, 0.5, 0.5)
+        tooltip:AddLine("Click to show decor", 0.5, 0.5, 0.5)
         tooltip:Show()
     end)
 
@@ -1152,7 +1234,7 @@ local function PopulateItemSourceList(row, itemID, sourceFilter)
         line.badge:Hide()
 
         if NormalizePanelSourceFilter(sourceFilter) == "all" then
-            line.text:SetText("Source details unavailable")
+            line.text:SetText(L["Source unknown"])
         else
             line.text:SetText("No matching " .. GetSourceFilterLabel(sourceFilter):lower() .. " sources")
         end
@@ -1190,7 +1272,7 @@ end
 
 -- Search-result section header. Non-interactive divider that labels
 -- the section by source type (Vendors / Profession / Quest / Achievement /
--- Event / Drop). One per active section; emitted on type transitions in
+-- Event / Shop / Drop). One per active section; emitted on type transitions in
 -- RefreshSearchResults.
 Layout.SEARCH_HEADER_HEIGHT = 22
 
@@ -1301,12 +1383,18 @@ local function CreateItemResultRow(parent)
     return row
 end
 
+local WatchItemName  -- defined after ScheduleContentRefresh
+
 local function RenderItemRow(row, rec)
     local result = rec.result
     local sourceFilter = State.panelSourceFilter
 
     local itemID = result.itemID
-    local itemName = result.itemName or C_Item.GetItemNameByID(itemID) or ("Item " .. tostring(itemID))
+    local itemName = HA.GetItemName(itemID, result.itemName)
+    if not itemName then
+        itemName = "Item " .. tostring(itemID)
+        WatchItemName(itemID)
+    end
     local itemIcon = C_Item.GetItemIconByID(itemID)
     local presentation = GetPanelItemPresentation(itemID, nil, sourceFilter, result)
     local displaySources = presentation and presentation.displaySources or GetDisplaySourcesForItem(itemID, sourceFilter)
@@ -1343,7 +1431,7 @@ local function RenderItemRow(row, rec)
     else
         row.sourceBadge:Hide()
         if NormalizePanelSourceFilter(sourceFilter) == "all" then
-            row.sourceText:SetText("Source details unavailable")
+            row.sourceText:SetText(L["Source unknown"])
         else
             row.sourceText:SetText("No matching " .. GetSourceFilterLabel(sourceFilter):lower() .. " sources")
         end
@@ -1429,13 +1517,17 @@ local function CreateVendorRow(parent)
     nameText:SetWordWrap(false)
     row.nameText = nameText
 
-    -- Collection count
+    -- Collection count, and the row's state after it
     local countText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     countText:SetPoint("TOPLEFT", icon, "BOTTOMRIGHT", 6, -2)
-    countText:SetPoint("RIGHT", row, "RIGHT", -Layout.PADDING, 0)
     countText:SetJustifyH("LEFT")
     countText:SetWordWrap(false)
     row.countText = countText
+
+    local stateText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    stateText:SetPoint("LEFT", countText, "RIGHT", 6, 0)
+    stateText:SetWordWrap(false)
+    row.stateText = stateText
 
     -- Separator line
     local sep = row:CreateTexture(nil, "BACKGROUND")
@@ -1479,6 +1571,7 @@ local function CreateVendorRow(parent)
         if not self.vendor then return end
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         tooltip:AddLine(HA.VendorData:GetVendorName(self.vendor) or "Unknown", 1, 1, 1)
+        AddStateLine(tooltip, self)
         local place = HA.VendorPlaceText(self.vendor)
         if place then
             tooltip:AddLine(place, 0.7, 0.7, 0.7)
@@ -1503,7 +1596,7 @@ local function CreateVendorRow(parent)
         end
         if self.total and self.total > 0 then
             local stats = BC:GetVendorStats(self.vendor, State.panelSourceFilter)
-            BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked, stats.unverified)
+            BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked)
         end
         tooltip:AddLine(" ")
         if self.searchMode then
@@ -1512,12 +1605,12 @@ local function CreateVendorRow(parent)
                 tooltip:AddLine(expansionText, 0.5, 0.5, 0.5)
             end
             if State.expandedVendorID == self.vendor.npcID then
-                tooltip:AddLine("Click to collapse items", 0.5, 0.5, 0.5)
+                tooltip:AddLine("Click to collapse decor", 0.5, 0.5, 0.5)
             else
-                tooltip:AddLine("Click to show items and go to vendor", 0.5, 0.5, 0.5)
+                tooltip:AddLine("Click to show decor and go to vendor", 0.5, 0.5, 0.5)
             end
         else
-            tooltip:AddLine("Click to show items", 0.5, 0.5, 0.5)
+            tooltip:AddLine("Click to show decor", 0.5, 0.5, 0.5)
         end
         tooltip:Show()
         -- Highlight the corresponding map pin at zone level
@@ -1576,9 +1669,9 @@ local function CreateSummaryRow(parent)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         local level = State.currentDisplayLevel
         if level == "world" or row.isContinent then
-            tooltip:SetText("Navigate to continent")
+            tooltip:SetText("View continent map")
         else
-            tooltip:SetText("Navigate to zone")
+            tooltip:SetText("View zone map")
         end
         tooltip:Show()
     end)
@@ -1645,10 +1738,10 @@ local function CreateSummaryRow(parent)
             tooltip:AddLine(string.format("%d vendors", self.vendorCount), 0.7, 0.7, 0.7)
         end
         if self.totalItems > 0 then
-            BC.AddSummaryLine(tooltip, self.collectedItems, self.totalItems, self.lockedItems, self.unverifiedItems)
+            BC.AddSummaryLine(tooltip, self.collectedItems, self.totalItems, self.lockedItems)
         end
         tooltip:AddLine(" ")
-        tooltip:AddLine("Click to expand | Right-click to navigate", 0.5, 0.5, 0.5)
+        tooltip:AddLine("Click to expand | Right-click to view map", 0.5, 0.5, 0.5)
         tooltip:Show()
     end)
 
@@ -1702,10 +1795,17 @@ local function CreateSummarySubRow(parent)
     nameText:SetWordWrap(false)
     row.nameText = nameText
 
-    -- Count text (right side)
+    -- State text and count text (right side); the count sits beside the state when one shows
+    local stateText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    stateText:SetPoint("RIGHT", row, "RIGHT", -Layout.PADDING, 0)
+    stateText:SetJustifyH("RIGHT")
+    stateText:SetWordWrap(false)
+    row.stateText = stateText
+
     local countText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     countText:SetPoint("RIGHT", row, "RIGHT", -Layout.PADDING, 0)
     countText:SetJustifyH("RIGHT")
+    countText:SetWordWrap(false)
     row.countText = countText
 
     -- Clamp name text to not overlap count
@@ -1740,6 +1840,7 @@ local function CreateSummarySubRow(parent)
         if not self.tooltipText then return end
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         tooltip:AddLine(self.tooltipText, 1, 1, 1)
+        AddStateLine(tooltip, self)
         if self.isOrderHall then
             tooltip:AddLine("Legion Order Hall", 1, 0.82, 0)
         end
@@ -1748,7 +1849,7 @@ local function CreateSummarySubRow(parent)
         end
         tooltip:AddLine(" ")
         if self.vendor then
-            tooltip:AddLine("Click to view items", 0.5, 0.5, 0.5)
+            tooltip:AddLine("Click to view decor", 0.5, 0.5, 0.5)
         else
             tooltip:AddLine(self.isContinent and "Click to view continent" or "Click to view zone", 0.5, 0.5, 0.5)
         end
@@ -1794,7 +1895,9 @@ local function RenderVendorRow(row, rec)
     row.total = rec.total
     row.locked = rec.locked
 
-    row.countText:SetText(rec.countText)
+    row.state, row.stateArg = rec.state, rec.stateArg
+
+    DrawLineTwo(row, rec)
     row.countText:SetTextColor(rec.countColor[1], rec.countColor[2], rec.countColor[3])
 
     if rec.isExpanded then
@@ -1838,7 +1941,9 @@ local function RenderSubRow(row, rec)
     row.nameText:SetText(rec.name)
     row.nameText:SetTextColor(0.9, 0.9, 0.9)
 
-    row.countText:SetText(rec.countText)
+    row.state, row.stateArg = rec.state, rec.stateArg
+
+    DrawSubRowRight(row, rec)
     if rec.countColor then
         row.countText:SetTextColor(rec.countColor[1], rec.countColor[2], rec.countColor[3])
     end
@@ -1868,7 +1973,9 @@ local function RenderBossRow(row, rec)
     row.total = rec.total
     row.locked = rec.locked
 
-    row.countText:SetText(rec.countText)
+    row.state, row.stateArg = rec.state, rec.stateArg
+
+    DrawLineTwo(row, rec)
     row.countText:SetTextColor(rec.countColor[1], rec.countColor[2], rec.countColor[3])
 
     if rec.isExpanded then
@@ -1914,6 +2021,7 @@ local function ResetListElement(container)
     content.isContinent = nil
     content.searchMode, content.searchMatchedItems = false, nil
     content.collected, content.total, content.locked = nil, nil, nil
+    content.state, content.stateArg = nil, nil
     content.vendorCount, content.totalItems = 0, 0
     content.collectedItems, content.lockedItems, content.unverifiedItems = nil, nil, nil
     content:Hide()
@@ -1924,6 +2032,33 @@ end
 
 local function SetListRows(rows)
     State.listScrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+end
+
+-- The wares of an open vendor grid that its gold borders mark, as one string, so a later reading of the wallet
+-- can tell whether any border would change.
+local function GridCanKey(vendor, itemIDs)
+    local can = {}
+    for _, itemID in ipairs(itemIDs) do
+        if BC:WareVerdict(itemID, vendor) == "can" then can[#can + 1] = itemID end
+    end
+    return table.concat(can, ",")
+end
+
+-- Whether the wallet now gives a vendor row a different can-get count, or the open grid a different set of gold
+-- borders, than the list was drawn with. Reads the cache only: a vendor whose counts are cold reads as moved, and
+-- the redraw that follows builds them.
+local function WalletMovedRows()
+    local provider = State.listScrollBox:GetDataProvider()
+    if not provider then return false end
+    for _, rec in provider:Enumerate() do
+        local vendor = rec.vendor
+        if vendor and rec.canGet then
+            local now = BC:VendorCanGet(vendor, State.panelSourceFilter, true)
+            if now ~= rec.canGet then return true end
+            if rec.gridCan and GridCanKey(vendor, rec.itemIDs) ~= rec.gridCan then return true end
+        end
+    end
+    return false
 end
 
 -- Build zone expansion: append vendor sub-row records for a zone at continent level.
@@ -1939,7 +2074,7 @@ local function BuildZoneExpansionRows(zoneMapID, rows)
     -- merge and sub-zone roll-up both happen inside GetVendorBadgeZone.
     local zoneVendors = {}
     for _, vendor in ipairs(allVendors) do
-        if not VF.ShouldHideVendor(vendor) then
+        if not VF.ShouldHideFromPanel(vendor) then
             local coords, badgeZoneMapID = BC.GetVendorBadgeZone(vendor)
             if coords and badgeZoneMapID == zoneMapID then
                 local canAccess = VF.CanAccessVendor(vendor)
@@ -1960,17 +2095,11 @@ local function BuildZoneExpansionRows(zoneMapID, rows)
         local _, vendorMapID = VendorFilter.GetBestVendorCoordinates(vendor)
 
         -- Collection counts using same filter as panel
-        local stats = BC:GetVendorStats(vendor, State.panelSourceFilter)
-        local countText, countColor, tooltipSub
-        if (stats.total or 0) > 0 then
-            countText = FormatPurchasabilityCountText(stats.collected, stats.total, stats.locked)
-            countColor = Layout.COLOR_WHITE
-            tooltipSub = string.format("Collected: %d/%d", stats.collected or 0, stats.total or 0)
-        else
-            countText = ""
+        local described = BC:DescribeRow({ vendor = vendor }, { filter = State.panelSourceFilter, readState = "ready" })
+        local tooltipSub
+        if not described.empty then
+            tooltipSub = string.format("Collected: %d/%d", described.collected, described.total)
         end
-        -- Listed in any season, marked as the zone list marks it.
-        if not VendorData:IsVendorSellingNow(vendor) then countText = countText .. HA.NotActiveTag() end
 
         rows[#rows + 1] = {
             kind = "subrow",
@@ -1982,8 +2111,12 @@ local function BuildZoneExpansionRows(zoneMapID, rows)
             tooltipSub = tooltipSub,
             isOrderHall = vendor.mapID and ORDER_HALL_MAPS[vendor.mapID] or false,
             name = HA.VendorData:GetVendorName(vendor) or "Unknown",
-            countText = countText,
-            countColor = countColor,
+            countText = described.countText,
+            countColor = described.countColor,
+            empty = described.empty,
+            state = described.state,
+            stateArg = described.stateArg,
+            canGet = described.canGet,
         }
     end
 end
@@ -2186,7 +2319,7 @@ local function CreatePanel()
     State.searchEditBox:SetPoint("BOTTOMRIGHT", State.searchBar, "BOTTOMRIGHT", 0, 0)
     State.searchEditBox:SetMaxLetters(50)
 
-    State.searchEditBox.Instructions:SetText("Search items, vendors...")
+    State.searchEditBox.Instructions:SetText("Search decor, vendors...")
     State.searchEditBox.clearButton:HookScript("OnClick", function()
         ClearSearch(true)
         State.searchEditBox:ClearFocus()
@@ -2315,8 +2448,6 @@ local function CreatePanel()
         local _, max = self:GetMinMaxValues()
         local val = self:GetValue()
         if max > 0 then
-            local pct = math.floor(val / max * 100)
-            tooltip:AddLine(string.format("%d of %d items (%d%%)", val, max, pct), 0.4, 0.8, 0.8)
             local lockedVal = self.lockedValue or 0
             BC.AddSummaryLine(tooltip, val, max, lockedVal)
         end
@@ -2372,7 +2503,7 @@ local function CreatePanel()
     end)
     State.popOutButton:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Detach panel")
+        tooltip:SetText("Detach Panel")
         tooltip:Show()
     end)
     State.popOutButton:SetScript("OnLeave", HidePanelTooltip)
@@ -2386,7 +2517,7 @@ local function CreatePanel()
     State.sourceFilterDropdown:SetScript("OnClick", OpenSourceFilterDropdown)
     State.sourceFilterDropdown:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Item Source Filter")
+        tooltip:SetText("Decor Source Filter")
         tooltip:AddLine("Current: " .. GetSourceFilterLabel(State.panelSourceFilter), 1, 1, 1)
         tooltip:Show()
     end)
@@ -2419,7 +2550,7 @@ local function CreatePanel()
     end)
     State.reattachButton:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Attach to World Map")
+        tooltip:SetText("Attach to Map")
         tooltip:Show()
     end)
     State.reattachButton:SetScript("OnLeave", HidePanelTooltip)
@@ -2545,8 +2676,8 @@ end
 -- Uses WoW 11.0+ native MenuUtil (no library needed).
 local PIN_COLOR_NAMES = {
     default   = "Default (Gold)",
-    green     = "Green",
-    blue      = "Blue",
+    green     = "Bright Green",
+    blue      = "Ice Blue",
     lightblue = "Light Blue",
     cyan      = "Cyan",
     purple    = "Purple",
@@ -2555,6 +2686,20 @@ local PIN_COLOR_NAMES = {
     yellow    = "Yellow",
     white     = "White",
 }
+
+-- Hover tooltip for a context-menu entry: label as the title, text as the body.
+local function AttachMenuTooltip(element, title, text)
+    element:SetOnEnter(function(button)
+        local tooltip = GetPanelTooltip()
+        tooltip:ClearAllPoints()
+        tooltip:SetPoint("RIGHT", button, "LEFT", -3, 0)
+        tooltip:SetOwner(button, "ANCHOR_PRESERVE")
+        GameTooltip_SetTitle(tooltip, title)
+        GameTooltip_AddNormalLine(tooltip, text)
+        tooltip:Show()
+    end)
+    element:SetOnLeave(HidePanelTooltip)
+end
 
 local PIN_COLOR_ORDER = {
     "default", "green", "blue", "lightblue", "cyan",
@@ -2634,9 +2779,9 @@ local function CreateOverlayButton()
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         GameTooltip_SetTitle(tooltip, "Homestead")
         if State.isPoppedOut and State.panelFrame and State.panelFrame:IsShown() then
-            GameTooltip_AddNormalLine(tooltip, "Left-click: Show vendor panel")
+            GameTooltip_AddNormalLine(tooltip, "Left-click: Show Homestead Panel")
         else
-            GameTooltip_AddNormalLine(tooltip, "Left-click: Toggle vendor panel")
+            GameTooltip_AddNormalLine(tooltip, "Left-click: Toggle Homestead Panel")
         end
         GameTooltip_AddNormalLine(tooltip, "Right-click: Pin options")
         tooltip:Show()
@@ -2664,69 +2809,10 @@ local function GetVendorsForCurrentMap(mapID)
     if not VendorData then return {} end
 
     local vendors = {}
-    local seen = {}
-    local isNeighborhoodMap = (mapID == 2351 or mapID == 2352)
-
-    -- Get vendors for this map + more-specific sub-zone child maps, in any season: the ones not selling now are
-    -- listed marked and left out of the zone's totals.
-    local mapsToCheck = { [mapID] = true }
-    local childMapIDs = MPP:GetMoreSpecificChildMapIDs(mapID)
-    for _, childMapID in ipairs(childMapIDs) do
-        mapsToCheck[childMapID] = true
-    end
-
     local showOpposite = VendorFilter.ShouldShowOppositeFaction()
-
-    local function TryAddVendor(vendor)
-        if not vendor or not vendor.npcID or seen[vendor.npcID] then
-            return
-        end
-        seen[vendor.npcID] = true
-
-        if VendorFilter.ShouldHideVendor(vendor) then
-            return
-        end
-
-        local isOpposite = VendorFilter.IsOppositeFaction(vendor)
-        if showOpposite or not isOpposite then
-            vendors[#vendors + 1] = {
-                vendor = vendor,
-                isOpposite = isOpposite,
-                notSelling = not VendorData:IsVendorSellingNow(vendor),
-            }
-        end
-    end
-
-    for queryMapID in pairs(mapsToCheck) do
-        local mapVendors = VendorData:GetVendorsInMap(queryMapID, true)
-        if mapVendors then
-            for _, vendor in ipairs(mapVendors) do
-                TryAddVendor(vendor)
-            end
-        end
-    end
-
-    -- Neighborhood maps are split across 2351/2352.
-    -- Inject only active endeavor vendor(s) from the sibling map.
-    if isNeighborhoodMap then
-        local endeavorsData = HA.EndeavorsData
-        for _, endeavorMapID in ipairs({2351, 2352}) do
-            if endeavorMapID ~= mapID then
-                local mapVendors = VendorData:GetVendorsInMap(endeavorMapID)
-                if mapVendors then
-                    for _, vendor in ipairs(mapVendors) do
-                        if vendor.endeavor then
-                            local isActive
-                            if endeavorsData and endeavorsData.IsVendorActive then
-                                isActive = endeavorsData:IsVendorActive(vendor)
-                            end
-                            if isActive == true then
-                                TryAddVendor(vendor)
-                            end
-                        end
-                    end
-                end
-            end
+    for _, entry in ipairs(VendorFilter.GetVendorsOnMap(mapID, VendorFilter.ShouldHideFromPanel)) do
+        if showOpposite or not entry.isOpposite then
+            vendors[#vendors + 1] = entry
         end
     end
 
@@ -2815,9 +2901,7 @@ local function UpdateProgressBar(collected, total, locked)
 
         -- Green fill for collected items
         State.progressBar:SetStatusBarColor(0.0, 0.7, 0.0)
-        local pct = collected / total
-        local pctDisplay = math.floor(pct * 100)
-        State.progressBarText:SetText(string.format("%d/%d (%d%%)", collected, total, pctDisplay))
+        State.progressBarText:SetText(string.format("Collected: %d/%d", collected, total))
 
         -- Store locked metadata for tooltip and OnUpdate layout
         State.progressBar.lockedValue = locked
@@ -2992,7 +3076,7 @@ function MapSidePanel:RefreshZoneSummaries(mapID, mapInfo)
 
     -- Summary line
     if totalItems > 0 then
-        State.summaryText:SetText(string.format("%d zones | %s items",
+        State.summaryText:SetText(string.format("%d zones | %s decor",
             zoneCount, FormatPurchasabilityCountText(totalCollected, totalItems, totalLocked)))
     else
         State.summaryText:SetText(string.format("%d zones", zoneCount))
@@ -3100,7 +3184,7 @@ function MapSidePanel:RefreshContinentSummaries(mapID, mapInfo)
 
     -- Summary line
     if totalItems > 0 then
-        State.summaryText:SetText(string.format("%d continents | %s items",
+        State.summaryText:SetText(string.format("%d continents | %s decor",
             contCount, FormatPurchasabilityCountText(totalCollected, totalItems, totalLocked)))
     else
         State.summaryText:SetText(string.format("%d continents", contCount))
@@ -3114,17 +3198,14 @@ end
 -- Search Results Refresh
 -------------------------------------------------------------------------------
 
--- Header labels keyed by source-section identifier. The vendor
--- section always shows when any vendor result is present; item sections only
--- show when at least one item-first row in that source type is present.
-local SEARCH_SECTION_LABELS = {
-    vendor      = L["Vendors"] or "Vendors",
-    profession  = L["Profession"] or "Profession",
-    quest       = L["Quest"] or "Quest",
-    achievement = L["Achievement"] or "Achievement",
-    event       = L["Event"] or "Event",
-    drop        = L["Drop"] or "Drop",
-}
+-- The empty state: the Decor Browser's two lines for a search that finds nothing.
+local function ShowNoSearchResults()
+    State.emptyText:SetText(L["No results"] .. "\n" .. L["Nothing matches your search."])
+    State.emptyText:Show()
+    State.summaryText:SetText("")
+    State.headerText:SetText("Search Results")
+    SetListRows({})
+end
 
 function MapSidePanel:RefreshSearchResults()
     -- Self-healing: re-query if index was invalidated since last results
@@ -3142,11 +3223,7 @@ function MapSidePanel:RefreshSearchResults()
     -- closing search returns to whatever was expanded before it.
 
     if not State.searchResults or #State.searchResults == 0 then
-        State.emptyText:SetText("No results found")
-        State.emptyText:Show()
-        State.summaryText:SetText("")
-        State.headerText:SetText("Search Results")
-        SetListRows({})
+        ShowNoSearchResults()
         return
     end
 
@@ -3164,7 +3241,7 @@ function MapSidePanel:RefreshSearchResults()
         rows[#rows + 1] = {
             kind = "header",
             height = Layout.SEARCH_HEADER_HEIGHT,
-            label = SEARCH_SECTION_LABELS[sectionKey] or sectionKey,
+            label = HA.DecorBrowser.Style.sourceLabel[sectionKey .. "s"] or HA.DecorBrowser.Style.sourceLabel[sectionKey] or sectionKey,
         }
     end
 
@@ -3188,40 +3265,19 @@ function MapSidePanel:RefreshSearchResults()
                 isExpanded = isExpanded,
                 sourceCount = sourceCount,
             }
-        else
+        elseif BC:IsListedVendor(result.vendor) and not VendorFilter.IsOffPanel(result.vendor) then
             EmitHeader("vendor")
             vendorCount = vendorCount + 1
             local vendor = result.vendor
 
-            -- Collection stats (uses State.panelSourceFilter for display only)
-            local stats = BC:GetVendorStats(vendor, State.panelSourceFilter)
-            local collected = stats.collected or 0
-            local total = stats.total or 0
-            local locked = stats.locked or 0
-
-            local countText, countColor
-            if total > 0 then
-                countColor = Layout.COLOR_WHITE
-                if result.matchType == "item" then
-                    countText = string.format("%d match%s | %s",
-                        result.matchCount, result.matchCount == 1 and "" or "es",
-                        FormatPurchasabilityCountText(collected, total, locked))
-                else
-                    countText = FormatPurchasabilityCountText(collected, total, locked)
-                end
-            else
-                countColor = Layout.COLOR_DIM
-                local dataLabel = (State.panelSourceFilter ~= "all") and "No matching items" or "No item data"
-                if result.matchType == "item" then
-                    countText = string.format("%d match%s | %s",
-                        result.matchCount, result.matchCount == 1 and "" or "es",
-                        dataLabel)
-                else
-                    countText = dataLabel
-                end
+            -- The row's state, counts and count text, as the zone list describes them
+            local described = BC:DescribeRow({ vendor = vendor },
+                { filter = State.panelSourceFilter, readState = "ready" })
+            local countText = described.countText
+            if result.matchType == "item" then
+                local text = result.matchCount == 1 and L["%d match, %s"] or L["%d matches, %s"]
+                countText = text:format(result.matchCount, countText)
             end
-            -- Found in any season, marked as the zone list marks it.
-            if not VendorData:IsVendorSellingNow(vendor) then countText = countText .. HA.NotActiveTag() end
 
             local isExpanded = (State.expandedVendorID == vendor.npcID)
             local itemIDs
@@ -3235,29 +3291,36 @@ function MapSidePanel:RefreshSearchResults()
                 vendor = vendor,
                 searchMode = true,
                 matchedItems = result.matchedItems,
-                collected = collected,
-                total = total,
-                locked = locked,
+                collected = described.collected,
+                total = described.total,
+                locked = described.locked,
                 countText = countText,
-                countColor = countColor,
+                countColor = described.countColor,
                 nameColor = Layout.COLOR_WHITE,
+                state = described.state,
+                stateArg = described.stateArg,
+                canGet = described.canGet,
+                gridCan = itemIDs and GridCanKey(vendor, itemIDs) or nil,
                 isExpanded = isExpanded,
                 itemIDs = itemIDs,
             }
         end
     end
 
+    if #rows == 0 then
+        ShowNoSearchResults()
+        return
+    end
+
     SetListRows(rows)
     if vendorCount > 0 and itemCount > 0 then
-        State.summaryText:SetText(string.format("%d vendor%s, %d item%s found",
-            vendorCount, vendorCount == 1 and "" or "s",
-            itemCount, itemCount == 1 and "" or "s"))
+        State.summaryText:SetText(string.format("%d vendor%s, %d decor found",
+            vendorCount, vendorCount == 1 and "" or "s", itemCount))
     elseif vendorCount > 0 then
         State.summaryText:SetText(string.format("%d vendor%s found",
             vendorCount, vendorCount == 1 and "" or "s"))
     else
-        State.summaryText:SetText(string.format("%d item%s found",
-            itemCount, itemCount == 1 and "" or "s"))
+        State.summaryText:SetText(string.format("%d decor found", itemCount))
     end
 end
 
@@ -3292,19 +3355,7 @@ function MapSidePanel:RefreshInstanceDropSources(mapID, mapInfo, encounters)
     local rows = {}
 
     for _, group in ipairs(groups) do
-        local stats = BC:GetDropGroupStats(group.records)
-        local collected = stats.collected or 0
-        local total = stats.total or 0
-        local locked = stats.locked or 0
-
-        local countText, countColor
-        if total > 0 then
-            countText = FormatPurchasabilityCountText(collected, total, locked)
-            countColor = Layout.COLOR_WHITE
-        else
-            countText = "No item data"
-            countColor = Layout.COLOR_DIM
-        end
+        local described = BC:DescribeRow({ records = group.records, kind = "drops" })
 
         local isExpanded = (State.expandedBossKey == group.encounterID)
 
@@ -3313,11 +3364,13 @@ function MapSidePanel:RefreshInstanceDropSources(mapID, mapInfo, encounters)
             height = Layout.ROW_HEIGHT + (isExpanded and ComputeItemGridHeight(#group.records) or 0),
             dropGroup = group,
             name = HA.SourceManager:GetDropGroupName(group.records[1].drop),
-            collected = collected,
-            total = total,
-            locked = locked,
-            countText = countText,
-            countColor = countColor,
+            collected = described.collected,
+            total = described.total,
+            locked = described.locked,
+            countText = described.countText,
+            countColor = described.countColor,
+            state = described.state,
+            stateArg = described.stateArg,
             isExpanded = isExpanded,
         }
         rows[#rows + 1] = rec
@@ -3343,7 +3396,7 @@ function MapSidePanel:RefreshInstanceDropSources(mapID, mapInfo, encounters)
     end
 
     if totalItems > 0 then
-        State.summaryText:SetText(string.format("%d boss%s | %s items",
+        State.summaryText:SetText(string.format("%d boss%s | %s decor",
             #groups, #groups == 1 and "" or "es",
             FormatPurchasabilityCountText(totalCollected, totalItems, totalLocked)))
     elseif #groups > 0 then
@@ -3471,26 +3524,8 @@ function MapSidePanel:RefreshContent()
         -- Set name with color coding
         local nameColor = entry.isOpposite and Layout.COLOR_DIM or Layout.COLOR_WHITE
 
-        -- Get collection stats (includes purchasable/locked breakdown)
-        local stats = BC:GetVendorStats(vendor, sourceFilter)
-        local collected = stats.collected or 0
-        local total = stats.total or 0
-        local locked = stats.locked or 0
-
-        local countText, countColor
-        if total > 0 then
-            countText = FormatPurchasabilityCountText(collected, total, locked)
-            -- White base color — inline escapes handle segment coloring
-            countColor = Layout.COLOR_WHITE
-        else
-            if sourceFilter ~= "all" then
-                countText = "No matching items"
-            else
-                countText = "No item data"
-            end
-            countColor = Layout.COLOR_DIM
-        end
-        if entry.notSelling then countText = countText .. HA.NotActiveTag() end
+        -- The row's state, counts and count text (white base colour: inline escapes colour the segments)
+        local described = BC:DescribeRow({ vendor = vendor }, { filter = sourceFilter, readState = "ready" })
 
         -- Check if this vendor is expanded (item grid visible)
         local isExpanded = (State.expandedVendorID == vendor.npcID)
@@ -3505,11 +3540,15 @@ function MapSidePanel:RefreshContent()
             vendor = vendor,
             searchMode = false,
             nameColor = nameColor,
-            collected = collected,
-            total = total,
-            locked = locked,
-            countText = countText,
-            countColor = countColor,
+            collected = described.collected,
+            total = described.total,
+            locked = described.locked,
+            countText = described.countText,
+            countColor = described.countColor,
+            state = described.state,
+            stateArg = described.stateArg,
+            canGet = described.canGet,
+            gridCan = itemIDs and GridCanKey(vendor, itemIDs) or nil,
             isExpanded = isExpanded,
             itemIDs = itemIDs,
         }
@@ -3523,7 +3562,8 @@ function MapSidePanel:RefreshContent()
         end
     end
 
-    local childRowCount = AppendChildMapRows(mapID, rows)
+    -- Child-map rows stand in only for a zone with no vendors of its own.
+    local childRowCount = #rows == 0 and AppendChildMapRows(mapID, rows) or 0
     SetListRows(rows)
 
     -- Empty state
@@ -3536,7 +3576,7 @@ function MapSidePanel:RefreshContent()
 
     -- Summary line
     if totalItems > 0 then
-        State.summaryText:SetText(string.format("%d vendors | %s items",
+        State.summaryText:SetText(string.format("%d vendors | %s decor",
             counted, FormatPurchasabilityCountText(totalCollected, totalItems, totalLocked)))
     elseif counted > 0 then
         State.summaryText:SetText(string.format("%d vendors", counted))
@@ -4092,9 +4132,16 @@ end
 -- PLAYER_REGEN_ENABLED when combat ends.
 -------------------------------------------------------------------------------
 
+local CheckWalletRows  -- defined with the wallet events, after ScheduleContentRefresh
+
 State.combatFrame = CreateFrame("Frame")
 State.combatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 State.combatFrame:SetScript("OnEvent", function()
+    -- Gold, currencies or items that moved during combat are checked against the rows once it ends.
+    if State.walletDirty then
+        State.walletDirty = false
+        CheckWalletRows()
+    end
     if not State.pendingDockedAction then return end
     local action = State.pendingDockedAction
     State.pendingDockedAction = nil
@@ -4692,6 +4739,54 @@ local function ScheduleContentRefresh()
     end)
 end
 
+-- An item row drawn with a stand-in name waits here for the client to load the real one. The event is listened to
+-- only while a name is out; names arriving together share ScheduleContentRefresh's debounce, and nothing is
+-- redrawn while the panel is hidden (showing it draws the rows again).
+WatchItemName = function(itemID)
+    State.pendingItemNames[itemID] = true
+    if not State.itemNameFrame then
+        State.itemNameFrame = CreateFrame("Frame")
+        State.itemNameFrame:SetScript("OnEvent", function(frame, _, arrivedID, success)
+            if not State.pendingItemNames[arrivedID] then return end
+            State.pendingItemNames[arrivedID] = nil
+            if next(State.pendingItemNames) == nil then frame:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end
+            if success ~= false and State.panelFrame and State.panelFrame:IsShown() then
+                ScheduleContentRefresh()
+            end
+        end)
+    end
+    State.itemNameFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+end
+
+-- Redraws the list when the wallet now gives a shown count or border a different answer. A wallet that has
+-- not changed since the list was drawn costs one comparison.
+CheckWalletRows = function()
+    if not BC or not State.panelFrame or not State.panelFrame:IsShown() then return end
+    local gen = BC:WalletGen()
+    if gen == State.walletGen then return end
+    State.walletGen = gen
+    if WalletMovedRows() then ScheduleContentRefresh() end
+end
+
+-- Gold, currency and bag changes: re-read what the wallet already holds of that kind, then check the rows (which
+-- does nothing while the panel is hidden). During combat only the re-read happens; the check waits for the combat
+-- to end.
+local function OnWalletEvent(event, arg1)
+    if not BC then return end
+    if event == "PLAYER_MONEY" then
+        BC:WalletReread("gold")
+    elseif event == "BAG_UPDATE_DELAYED" then
+        BC:WalletReread("item")
+    elseif event == "CURRENCY_DISPLAY_UPDATE" and BC:WalletHasRead(arg1) then
+        BC:WalletReread("cur")
+    end
+    if InCombatLockdown() then
+        State.walletDirty = true
+        return
+    end
+    CheckWalletRows()
+end
+
 -------------------------------------------------------------------------------
 -- Initialization
 -------------------------------------------------------------------------------
@@ -4893,6 +4988,14 @@ function MapSidePanel:Initialize()
         HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", ScheduleContentRefresh)
     end
 
+    State.walletFrame = CreateFrame("Frame")
+    State.walletFrame:RegisterEvent("PLAYER_MONEY")
+    State.walletFrame:RegisterEvent("BAG_UPDATE_DELAYED")
+    State.walletFrame:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
+    State.walletFrame:SetScript("OnEvent", function(_, event, arg1)
+        OnWalletEvent(event, arg1)
+    end)
+
     -- Initialize SearchProvider
     if HA.SearchProvider and HA.SearchProvider.Initialize then
         HA.SearchProvider:Initialize()
@@ -4909,7 +5012,7 @@ function MapSidePanel:Initialize()
                 rootDescription:CreateTitle("Homestead")
 
                 -- Toggle: Show map pins
-                rootDescription:CreateCheckbox("Show Map Pins", function()
+                local showPinsCheckbox = rootDescription:CreateCheckbox("Show Map Pins", function()
                     return HA.Addon.db.profile.vendorTracer.showMapPins ~= false
                 end, function()
                     local newVal = HA.Addon.db.profile.vendorTracer.showMapPins == false
@@ -4922,6 +5025,7 @@ function MapSidePanel:Initialize()
                         end
                     end
                 end)
+                AttachMenuTooltip(showPinsCheckbox, "Show Map Pins", "Shows vendor locations on the world map.")
 
                 -- Submenu: Pin color
                 local colorSubmenu = rootDescription:CreateButton("Pin Color")
@@ -4952,7 +5056,7 @@ function MapSidePanel:Initialize()
 
                 -- Detach / Attach panel toggle (only when panel is visible or popped out)
                 if State.panelFrame and (State.panelFrame:IsShown() or State.isPoppedOut) then
-                    rootDescription:CreateCheckbox(
+                    local detachCheckbox = rootDescription:CreateCheckbox(
                         State.isPoppedOut and "Attach to Map" or "Detach Panel",
                         function() return State.isPoppedOut end,
                         function()
@@ -4963,6 +5067,11 @@ function MapSidePanel:Initialize()
                             end
                         end
                     )
+                    if State.isPoppedOut then
+                        AttachMenuTooltip(detachCheckbox, "Attach to Map", "Puts the Homestead Panel back on the edge of the world map.")
+                    else
+                        AttachMenuTooltip(detachCheckbox, "Detach Panel", "Moves the Homestead Panel into its own window. Choose Attach to Map to put it back.")
+                    end
                 end
 
                 -- Open full settings

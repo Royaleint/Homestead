@@ -23,10 +23,12 @@ local KIND = {
     end },
     quests = { L["Quest"], function(d)
         local where = MapName(HA.SourceManager:GetQuestMap(d.questID))
-        return { title = d.questName, sub = where or L["Location not recorded"], where = where, questID = d.questID }
+        return { title = d.questName, sub = where or L["Location unknown"], where = where, questID = d.questID }
     end },
     professions = { L["Profession"], function(d)
-        return { title = d.recipeName, sub = d.skillTier or d.profession, group = d.profession, tier = d.skillTier }
+        return { title = d.recipeName, sub = d.skillTier or d.profession, group = d.profession, tier = d.skillTier,
+            spellID = d.spellID,
+            line = d.skillLevel and L["Requires %s"]:format(("%s (%d)"):format(d.skillTier or d.profession, d.skillLevel)) or nil }
     end },
     drops = { L["Drop"], function(d) return { sub = d.zone, drop = d } end },
     events = { L["Event"], function(d) return { title = d.event, sub = L["Holiday event"], namesKind = true } end },
@@ -50,7 +52,7 @@ local FLOOR, GAP, LIFT = 2 * S.ware.size + S.ware.gap, SP.s, 20
 local INSET, XSIZE, XPAD, XRES = LO.wellPad, S.card.close, S.card.closePad, S.card.reserve
 local GLYPH = 14
 
--- Beside an open card the list is narrowed to its names and what can be got now; under a covering card it keeps its rows.
+-- Beside an open card the list narrows to names and what can be got now; under a covering card it keeps its rows.
 local function Narrow()
     return vid ~= nil and not cover
 end
@@ -100,11 +102,16 @@ local function VendorEntry(v)
     return s
 end
 
--- One entry per listed vendor, for all vendors or one expansion.
+local maps
 local function VendorList(home)
-    local out = {}
-    for _, v in ipairs(D.ListedVendors()) do
-        if not home or D.VendorHome(v) == home then out[#out + 1] = VendorEntry(v) end
+    local out, all = {}, D.ListedVendors()
+    maps = HA.VendorFilter.GetVendorMaps(all, maps)
+    for _, v in ipairs(all) do
+        if not home or D.VendorHome(v) == home then
+            for i, a in ipairs(maps[v.npcID]) do
+                out[#out + 1] = setmetatable({ mapID = a.mapID, zone = a.zone, again = i > 1 }, { __index = VendorEntry(v) })
+            end
+        end
     end
     return out
 end
@@ -115,7 +122,7 @@ local function DecorName(id)
     return D.ItemName(id, e and e.info or D.CatalogInfo(id, B.State.catalogMemo)) or L["Item %d"]:format(id)
 end
 
--- Titles that can arrive after the list was built: a shop item's name, a vendor's or a drop group's client name.
+-- Titles that can arrive after the list was built: a shop item's, vendor's or drop group's name.
 -- A vendor row sorts by st, the name its list is ordered by.
 local function Retitle(s)
     if s.type == "shop" then s.title = DecorName(s.items[1])
@@ -136,6 +143,7 @@ local function QuestRows(s, data)
     local giver = SM:GetQuestStarter(s.questID)
     local at = SM:GetTreasureSpot(s.questID) or SM:GetQuestStart(s.questID)
     local where = at and s.where and s.where .. " " .. HA.Waypoints:FormatCoords(at.x, at.y) or s.sub
+    if s.line then where = L["%s · %s"]:format(s.line, where) end
     table.sort(s.pick)
     for _, id in ipairs(s.pick) do
         local e = CG.Entry(id)
@@ -164,7 +172,6 @@ local function Stats(s)
         got, n = D.VendorCounts(v, asked)
         -- A holiday vendor's count is warmed on its own, so it leaves the ask for the others.
         if n ~= nil then total = n elseif D.HolidayActive(v) == nil then asked = true end
-        can = CG.VendorCanCount(v)
     else
         got, total = 0, 0
         for _, id in ipairs(s.items) do
@@ -179,21 +186,45 @@ local function Stats(s)
     return total, got, can
 end
 
--- A source other than a vendor whose decor is all left out of the counts gets no row.
-local function AllLeftOut(s)
-    return cs == "ready" and not s.vendor and s.items[1] ~= nil and Stats(s) == 0
+-- Whether an achievement or quest is done (nil when the game gives no answer), and whether only the account has it.
+local function Done(s)
+    if s.type == "achievements" then
+        local r = HA.SourceManager:GetCompletionStatus(s.items[1], "achievement", s)
+        return r and r.met, r and r.account
+    end
+    local q = s.type == "quests" and s.questID and C_QuestLog
+    if not (q and q.IsQuestFlaggedCompleted) then return nil end
+    if q.IsQuestFlaggedCompleted(s.questID) then return true end
+    if q.IsQuestFlaggedCompletedOnAccount and q.IsQuestFlaggedCompletedOnAccount(s.questID) then return true, true end
+    return false
 end
 
--- Why a vendor with nothing counted says so: its wares are left out.
-local function LeftOutMark(v)
-    local _, left = D.VendorWares(v)
-    return left and (left.unknown[1] and L["Collection unknown"] or left.promotion[1] and L["Promotion"])
+local function Words(done, acct)
+    if done == nil then return nil end
+    if not done then return L["Incomplete"] end
+    return acct and L["%s · %s"]:format(L["Completed"], L["Account"]) or L["Completed"]
+end
+
+-- A source other than a vendor or a drop whose decor is all left out of the counts gets no row.
+local function AllLeftOut(s)
+    return cs == "ready" and not s.vendor and s.type ~= "drops" and s.items[1] ~= nil and Stats(s) == 0
+end
+
+-- A drop group's wares as the shared description takes them, sorted by item.
+local function DropRecords(s)
+    if not s.records then
+        local out = {}
+        for i, id in ipairs(s.items) do out[i] = { itemID = id } end
+        table.sort(out, function(a, b) return a.itemID < b.itemID end)
+        s.records = out
+    end
+    return s.records
 end
 
 local function Head(t)
     local w = cs == "ready" and CG.Walk()
     local p = w and w.progress.src[t]
-    return p and L["%d of %d collected"]:format(p.owned, p.total) or L["Counting…"]
+    return p and L["Collected: %d/%d"]:format(p.owned, p.total) or L["Counting…"]
 end
 
 -- An expansion's head counts each ware once, however many of its vendors sell it.
@@ -210,26 +241,38 @@ local function ExpansionHead(vendors)
             end
         end
     end
-    return L["%d of %d collected"]:format(owned, total)
+    return L["Collected: %d/%d"]:format(owned, total)
 end
 
 local Rows
 
 local function RowData(s)
-    local total, got, can = Stats(s)
-    local v, state, arg = s.vendor
-    local oneLine = s.type ~= "vendors" and s.type ~= "drops"
-    if v and D.IsOppositeFaction(v) then state, arg = "faction", D.VendorFactionLabel(v)
-    elseif (s.type == "events" and not Live(s.key)) or (v and not Facts.OnSale(v)) then state = "idle"
-    elseif cs == "counting" then state = "counting"
-    elseif CG.HiddenBy(v and { vendor = v } or { items = s.items }) == "collected" then state = "allDone"
-    elseif can and can > 0 then state, arg = "some", can
-    elseif s.type == "events" or (v and (D.HolidayActive(v) or Facts.EndeavorActive(v))) then state = "live" end
+    local BC, v = HA.BadgeCalculation, s.vendor
+    local drops = s.type == "drops"
+    local oneLine = s.type ~= "vendors" and not drops
+    local state, arg, right, color
+    if v or drops then
+        -- The vendor stats are asked for here so a cold count warms; the description only peeks, and before the
+        -- read builds them out of the pins' cache.
+        if v then Stats(s) end
+        local r = BC:DescribeRow(v and { vendor = v } or { records = DropRecords(s), kind = "drops" },
+            { peek = v and (cs == "ready" or "unread") or nil, readState = CG.Checking() and "counting" or nil })
+        state, arg, right, color = r.state, r.stateArg, r.countText, r.countColor
+    else
+        local total, got, can = Stats(s)
+        if s.type == "events" and not Live(s.key) then state = "idle"
+        elseif cs == "counting" then state = "counting"
+        elseif CG.HiddenBy({ items = s.items }) == "collected" then state = "allDone"
+        elseif can and can > 0 then state, arg = "some", can
+        elseif s.type == "events" then state = "live" end
+        right = total == 0 and L["No decor"] or got and BC.FormatCountText(got, total, 0) or L["%d decor"]:format(total)
+        color = total == 0 and BC.COUNT_COLORS.words or BC.COUNT_COLORS.number
+    end
     return {
-        kind = "row", key = s.key, name = v and HA.VendorData:GetVendorName(v) or s.title, line2 = not oneLine and s.sub or s.where, noTile = true, state = state, arg = arg,
+        kind = "row", key = s.key, name = v and HA.VendorData:GetVendorName(v) or s.title, line2 = not oneLine and s.sub or s.where or s.line, noTile = true, state = state, arg = arg,
         iconsOf = oneLine and function() return Rows(s, true) end or nil,
         selected = vid ~= nil and s.key == vid or nil, narrow = Narrow() or nil,
-        right = total == 0 and (v and LeftOutMark(v) or L["No decor"]) or got and L["%d of %d"]:format(got, total) or L["%d decor"]:format(total),
+        right = right, rightColor = color,
         onClick = function()
             if not v then B.Go({ kind = "source", key = s.type, id = s.key })
             elseif vid == s.key then Page:CloseCard()
@@ -242,7 +285,7 @@ end
 -- A vendor's row on another page's list, read as this page reads its own; it opens the card over all vendors.
 -- fill: a missing count may ask for the counts again, once per draw of that list.
 function B.VendorRow(v, fill)
-    cs = HA.CatalogScanner:GetReadState()
+    cs = D.ReadState()
     if fill then asked = false end
     local d = RowData(VendorEntry(v))
     d.selected, d.narrow = nil, nil
@@ -261,7 +304,7 @@ local function QuestGroup(s)
         if rowExp and D.ExpansionRank(rowExp) then
             s.qt, s.qo = D.ExpansionLabel(rowExp), D.ExpansionRank(rowExp)
         elseif not mapID then
-            s.qt, s.qo = L["Location not recorded"], 2e6
+            s.qt, s.qo = L["Location unknown"], 2e6
         else
             local continent = HA.MapPinProvider.ContinentOf(mapID) or zoneRow and zoneRow.turnIn
             local exp = HA.Constants.ContinentToExpansion[continent]
@@ -288,8 +331,8 @@ local function Place(s, order)
     s.o, s.g, s.late, s.top, s.p = 0, nil, nil, nil, nil
     local v, t = s.vendor, s.type
     if v then
-        local _, zone = Facts.Place(v)
-        s.e, s.g, s.late = D.VendorHome(v), zone or L["Location not recorded"], zone == nil
+        local zone = s.zone or select(2, Facts.Place(v))
+        s.e, s.g, s.late = D.VendorHome(v), zone or L["Location unknown"], zone == nil
         s.o = order and order[s.e] or 0
     elseif t == "events" then
         s.o = Live(s.key) and 0 or 1
@@ -331,7 +374,10 @@ end
 
 local function Extent(d)
     if d.kind == "quest" then return W.QuestRowHeight() end
-    if d.kind == "header" then return W.HeaderExtent(d, list.box:GetWidth() - (d.fold and GLYPH + SP.xs or 0)) end
+    if d.kind == "header" then
+        return W.HeaderExtent(d, list.box:GetWidth() - (d.fold and GLYPH + SP.xs or 0)
+            - (d.count and W.TextWidth("body", d.count) + SP.s or 0))
+    end
     if d.kind == "foot" then
         local w = list.box:GetWidth()
         return d.text and W.TextHeight("body", d.text, w - 2 * SP.s) + W.TextHeight("body") + 3 * SP.s
@@ -385,7 +431,7 @@ end
 -- Returns the index of the header of the zone (a map id) when given and the list has a vendor in it, then
 -- the index of the open card's row.
 local function BuildList(keep, zone)
-    asked, cs = false, HA.CatalogScanner:GetReadState()
+    asked, cs = false, D.ReadState()
     local t, hide = wide and "vendors" or st.type, B.State.hideNA
     -- In the player's own zone the seed means everything the Overview "Here" line counts: the zone and its child maps.
     local here = zone and Facts.Here()
@@ -425,14 +471,14 @@ local function BuildList(keep, zone)
             end
         elseif grid or not AllLeftOut(s) then
             local why = hide and CG.HiddenBy(v and { vendor = v } or { items = s.items })
-            if why then
+            if why and not s.again then
                 hidden.hidden = hidden.hidden + 1
                 hidden[why] = hidden[why] + 1
                 if why == "faction" then
-                    local label = v and D.VendorFactionLabel(v) or ""
+                    local label = v and HA.BadgeCalculation:FactionLabel(v) or ""
                     seen[label] = (seen[label] or 0) + 1
                 end
-            else
+            elseif not why then
                 out[#out + 1] = s
                 Place(s, order)
             end
@@ -448,8 +494,27 @@ local function BuildList(keep, zone)
         local tk = order and tostring(s.e) or tops and t .. "\1" .. s.top or nil
         return tk, s.g and (wide and tostring(s.e) .. "\1" .. s.g or tops and tk .. "\1" .. s.g) or nil
     end
+    -- Achievements and quests carry their state, and each header counts the sources under it that have one.
+    local have, got = {}, {}
+    local function Tally(k, done)
+        if k then have[k], got[k] = (have[k] or 0) + 1, (got[k] or 0) + (done and 1 or 0) end
+    end
+    if tops and t ~= "professions" then
+        for _, s in ipairs(out) do
+            local done, acct = Done(s)
+            s.line = Words(done, acct)
+            if done ~= nil then
+                local tk, sk = KeysOf(s)
+                Tally(tk, done)
+                Tally(sk, done)
+            end
+        end
+    end
+    local function Count(k)
+        return have[k] and L["Completed: %d/%d"]:format(got[k], have[k]) or nil
+    end
     local function Near(s)
-        local at = s.vendor and Facts.Place(s.vendor)
+        local at = s.vendor and (s.mapID or Facts.Place(s.vendor))
         return at and (nearby and nearby[at] or HA.MapPinProvider.ZoneOf(at) == zone)
     end
     if zone and fold then
@@ -475,7 +540,7 @@ local function BuildList(keep, zone)
             keys[tk] = true
             canShut = canShut or (fold and not topShut)
             data[#data + 1] = { kind = "header", text = order and D.ExpansionLabel(top) or top, top = true, zone = tk,
-                big = (order or t == "quests") and true or nil, fold = fold or nil, folded = topShut }
+                big = (order or t == "quests") and true or nil, fold = fold or nil, folded = topShut, count = Count(tk) }
         end
         if s.g and s.g ~= group then
             group = s.g
@@ -483,7 +548,7 @@ local function BuildList(keep, zone)
             shut = fold and folded[sk]
             if not topShut then
                 data[#data + 1] = { kind = "header", text = group, nested = (order or tops) and true or nil, zone = sk,
-                    fold = fold or nil, folded = shut }
+                    fold = fold or nil, folded = shut, count = Count(sk) }
                 headAt = #data
                 canShut = canShut or (fold and not shut)
             end
@@ -526,7 +591,7 @@ local function FoldAll(on)
     BuildList(true)
 end
 
--- Lights the open card's row, or none, and narrows or widens the rows for the mode, without rebuilding the list.
+-- Lights the open card's row and narrows or widens the rows for the mode, without rebuilding the list.
 local function Scroller()
     return not wide and st.type == "shop" and tiles or list
 end
@@ -558,7 +623,10 @@ local headerKind = {
         f.fold = f:CreateTexture(nil, "OVERLAY")
         f.fold:SetSize(GLYPH, GLYPH)
         f.text = S.Text(f, "bodyGold", "OVERLAY")
-        f.text:SetPoint("RIGHT", -SP.s, 0)
+        f.count = S.Text(f, "body", "OVERLAY")
+        f.count:SetPoint("RIGHT", -SP.s, 0)
+        f.count:SetTextColor(unpack(K.body))
+        f.count:SetWordWrap(false)
         f.text:SetJustifyH("LEFT")
         f.text:SetWordWrap(true)
         f:SetScript("OnMouseUp", function(self, button)
@@ -583,6 +651,9 @@ local headerKind = {
         f.fold:SetShown(f.zone ~= nil)
         f.fold:SetPoint("LEFT", x, 0)
         if f.zone then f.fold:SetAtlas(d.folded and S.atlas.expand or S.atlas.collapse) end
+        f.count:SetShown(d.count ~= nil)
+        f.count:SetText(d.count or "")
+        f.text:SetPoint("RIGHT", -(SP.s + (d.count and W.TextWidth("body", d.count) + SP.s or 0)), 0)
         f.text:SetPoint("LEFT", f.zone and x + GLYPH + SP.xs or x, 0)
         f.text:SetFontObject(S.font[d.big and "subheader" or "bodyGold"])
         f.text:SetTextColor(unpack(cap and K.body or K.gold))
@@ -590,17 +661,16 @@ local headerKind = {
     end,
 }
 
--- The width the card's text takes: the page less the list beside it and the card's own well and gutter.
+-- The width the card's text takes: the page less the list, the card's well and its gutter.
 local function BodyWidth()
     return P:GetWidth() - (cover and 0 or colW + SP.xs) - FRAME
 end
 
--- The card's own width: the page less the narrowed list and the gap beside it.
 local function CardWidth()
     return P:GetWidth() - (colNow > 0 and colNow + SP.xs or 0)
 end
 
--- Reads the mode from the page's width; false while the page has none, when the draw is owed.
+-- Reads the mode from the page's width; false while it has none, when the draw is owed.
 local function Layout()
     local room = P:GetWidth()
     if room <= 0 then return false end
@@ -608,7 +678,7 @@ local function Layout()
     return true
 end
 
--- Places the list and the card for the mode: the list narrowed with the card beside it, or the card over the page.
+-- Places the list and the card for the mode.
 local function Arrange()
     local narrow = Narrow()
     colNow = narrow and colW or 0
@@ -631,8 +701,8 @@ local function Arrange()
 end
 
 -- Arranges an already-built list for the mode. Header and footer heights follow the width, and frames on screen
--- keep their old extent until their initializers run again, so a width change rebuilds the box in place, keeping
--- the scroll position. Rebuild raises on a box that was never given data.
+-- keep their old extent until re-initialized, so a width change rebuilds the box in place, keeping the scroll
+-- position. Rebuild raises on a box never given data.
 local function Fit()
     local was = colNow
     Arrange()
@@ -661,7 +731,8 @@ function Rows(s, cells)
     for _, itemID in ipairs(s.items) do
         local e = CG.Entry(itemID)
         local info = e and e.info
-        local state, arg = B.ItemState(itemID, v and v.npcID)
+        local state, arg
+        if v then state, arg = B.CardState(itemID, v) else state, arg = B.ItemState(itemID) end
         rows[#rows + 1] = {
             kind = "row", name = D.ItemName(itemID, info) or L["Item %d"]:format(itemID),
             rank = state == "can" and 1 or state == "owned" and 3 or 2,
@@ -670,12 +741,12 @@ function Rows(s, cells)
             onClick = function() B.Go({ kind = "item", id = itemID }) end,
         }
     end
-    table.sort(rows, function(a, b)
+    if not v then table.sort(rows, function(a, b)
         if a.rank ~= b.rank then return a.rank < b.rank end
         local ka, kb = NK(a.name), NK(b.name)
         if ka ~= kb then return ka < kb end
         return a.itemID < b.itemID
-    end)
+    end) end
     return rows
 end
 
@@ -690,7 +761,7 @@ local function Report(s)
     local v = s.vendor
     local mapID, x, y = Loc(s)
     local build, number = GetBuildInfo()
-    HA.OutputWindow:Show(L["Report a data error"], D.ReportText({
+    HA.OutputWindow:Show(L["Report a Problem"], D.ReportText({
         head = not v and { L["%s: %s"]:format(KIND[s.type][1], s.title) } or {},
         vendors = { v and { npcID = v.npcID, name = v.name, zone = select(2, Facts.Place(v)), mapID = mapID, x = x, y = y } },
         build = build, buildNumber = number, version = HA.Constants.VERSION,
@@ -728,7 +799,7 @@ function Page:Build(parent)
     local th = CreateFrame("Frame", nil, lh)
     th:SetPoint("TOPLEFT", shopNote, "BOTTOMLEFT", 0, -SP.xs)
     th:SetPoint("BOTTOMRIGHT")
-    tiles = W.NewTileGrid(th, S.tile.min, S.tile.gap, ShopTile, function(s) return s.title end)
+    tiles = W.NewTileGrid(th, ShopTile)
     P = parent
     Vend:Build(parent)
 end
@@ -757,8 +828,8 @@ function Page:ListOf(route)
     return self:Has(over) and over or { kind = "allVendors" }
 end
 
--- A forward Show starts from the route's seed (a zone); Back gives saved. A vendor route is a card over
--- its list (route.list): with keep, that list is already up, and opening, swapping and closing the card leave it.
+-- A forward Show starts from the route's seed (a zone); Back gives saved. A vendor route is a card over its list
+-- (route.list): with keep, that list is already up, and opening, swapping and closing the card leave it.
 function Page:Show(route, saved, keep)
     local card = route.kind == "vendor"
     local over = card and route.list or route
@@ -805,7 +876,6 @@ end
 
 function Page:Refresh(reason)
     if not (list and now) then return end
-    if reason == "data" then B.Walk() end
     if reason == "layout" and vid and Layout() then Arrange() end
     local was = torn
     if reason == "paint" and not torn then
@@ -858,9 +928,8 @@ local function SetFace(v)
 end
 
 -- The card is an opaque well that takes the mouse and the wheel, with a close button that stays still while the
--- card scrolls.
--- The template puts the button at frame level 510, above the window's trim.
--- The clip frame places, shows and clips the card, and reaches 1 px below it for the well's bottom corners.
+-- card scrolls (the template puts it at frame level 510, above the window's trim). The clip frame places, shows
+-- and clips the card, and reaches 1 px below it for the well's bottom corners.
 function Vend:Build(parent)
     local clip = CreateFrame("Frame", nil, parent)
     clip:SetClipsChildren(true)
@@ -931,14 +1000,13 @@ function Draw(fresh, saved)
     local s = { vendor = v, type = "vendors", title = HA.VendorData:GetVendorName(v) or L["Unknown"], items = items }
     V.s = s
     local rows = Rows(s, true)
-    local ready = HA.CatalogScanner:GetReadState() == "ready"
+    local ready = D.ReadState() == "ready"
     local act = D.HolidayActive(v) and v.event or Facts.EndeavorActive(v) == true or nil
     local live = act ~= nil
-    local n, owned = #rows, 0
+    local n = #rows
     for _, r in ipairs(rows) do
         local e = CG.Entry(r.itemID)
         r.bonus, r.active, r.copies = e and e.bonus, act, select(2, D.IconData(r.itemID, true, B.State.catalogMemo))
-        if r.state == "owned" then owned = owned + 1 end
     end
     -- Wares left out of the count follow it, greyed and named on hover.
     for _, why in ipairs(left and LEFT_OUT or {}) do
@@ -948,6 +1016,10 @@ function Draw(fresh, saved)
         end
     end
 
+    -- A check under way leaves the counts to the walk: neither the count nor the can-get line comes from the saved record.
+    local checking = CG.Checking()
+    local got, total
+    if not checking then got, total = D.VendorCounts(v) end
     local cw, nh, bh = w - PORTRAIT - SP.m - XRES, W.TextHeight("subheader"), W.TextHeight("body")
     SetFace(v)
     V.name:SetText(s.title)
@@ -966,10 +1038,10 @@ function Draw(fresh, saved)
     V.wp:SetShown(mapID ~= nil)
     V.wp.wp = { mapID = mapID, x = mx, y = my, title = s.title, data = { type = "vendor", npcID = v.npcID } }
     -- The count and the can-get line sit under the location, beside the portrait.
-    Line(V.count, "body", n > 0 and (ready and L["%d of %d collected"]:format(owned, n) or L["Counting…"]) or nil, cw)
+    Line(V.count, "body", n > 0 and (got and L["Collected: %d/%d"]:format(got, total) or L["Counting…"]) or nil, cw)
     V.count:ClearAllPoints()
     V.count:SetPoint("TOPLEFT", V.where, "BOTTOMLEFT", 0, -SP.xs)
-    SetCan(V.can, ready and CG.VendorCanCount(v) or 0, cw)
+    SetCan(V.can, not checking and HA.BadgeCalculation:VendorCanGet(v, "all", ready or "unread") or 0, cw)
     V.can:ClearAllPoints()
     V.can:SetPoint("TOPLEFT", n > 0 and V.count or V.where, "BOTTOMLEFT", 0, -SP.xs)
     V.head:SetSize(w, math.max(PORTRAIT, nh + (live and tagH + 2 or 0) + SP.xs + bh
@@ -986,7 +1058,7 @@ function Draw(fresh, saved)
     Line(V.req, "body", parts[1] and L["%s: %s"]:format(S.Colored(K.gold, L["Requires"]), W.Join(parts, L["%s; %s"]))
         .. (unknown and "\n" .. L["Can't check this requirement yet"] or ""), w)
     Line(V.stop, "body", D.IsOppositeFaction(v)
-        and S.Colored(K.stop, L["%s only: can't buy on this character"]:format(D.VendorFactionLabel(v) or "")), w)
+        and S.Colored(K.stop, L["%s only: can't buy on this character"]:format(HA.BadgeCalculation:FactionLabel(v) or "")), w)
     Line(V.hdr, "bodyGold", L["Wares"], w)
     Line(V.key, "body", rows[1] and L["Corners: state top right, bonus top left, event bottom left, copies bottom right."]
         .. (#rows > n and " " .. L["Greyed: promotion item, or collection status unknown. Not counted in totals."] or ""), w)
@@ -1039,8 +1111,8 @@ function Vend:Refresh(reason, wasTorn)
     Draw(W.Owed(V.wait))
 end
 
--- The page of one other source: the achievement, quest, recipe, drop, event or shop item. Its elements
--- hang from the one above, so a wrapped line pushes the rest down.
+-- The page of one other source (achievement, quest, recipe, drop, event or shop item). Its elements hang from
+-- the one above, so a wrapped line pushes the rest down.
 local Src, A = {}, {}
 local srcID, srcType, srcTorn
 
@@ -1055,8 +1127,8 @@ local function PinLine(parent, role)
     return f
 end
 
--- No text hides the line; a spot puts the waypoint icon at the end of the text. The text is one line, cut off
--- where the icon and the page edge leave room.
+-- No text hides the line; a spot puts the waypoint icon at the end of the text, which is one line cut off where
+-- the icon and the page edge leave room.
 local function SetPinLine(f, text, spot, title)
     f:SetShown(text ~= nil)
     if not text then return end
@@ -1067,6 +1139,92 @@ local function SetPinLine(f, text, spot, title)
     f:SetHeight(math.max(f.wp:GetHeight(), W.TextHeight(f.role)))
     f.wp:SetShown(spot ~= nil)
     f.wp.wp = spot and { mapID = spot.mapID, x = spot.x, y = spot.y, title = title } or nil
+end
+
+-- A recipe's Basic reagents as { itemID, count }, kept for the session. A read the game cannot answer, or that
+-- leaves a Basic slot with no item, gives nil and is made again next time.
+local kept = {}
+local function Reagents(spellID)
+    if kept[spellID] then return kept[spellID] end
+    if not (C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic) then return nil end
+    local ok, schematic = pcall(C_TradeSkillUI.GetRecipeSchematic, spellID, false)
+    if not (ok and schematic and schematic.reagentSlotSchematics) then return nil end
+    local out = {}
+    for _, slot in ipairs(schematic.reagentSlotSchematics) do
+        -- Enum.CraftingReagentType.Basic is 1; modifying, finishing and automatic slots are not listed.
+        if (slot.reagentType or 1) == 1 then
+            local r = slot.reagents and slot.reagents[1]
+            if not (r and r.currencyID) then
+                if not (r and r.itemID) then return nil end
+                out[#out + 1] = { r.itemID, slot.quantityRequired or 1 }
+            end
+        end
+    end
+    kept[spellID] = out[1] and out or nil
+    return kept[spellID]
+end
+
+local function ReagentRow(r)
+    local id = r[1]
+    return { kind = "row", itemID = id, name = D.ItemName(id) or RETRIEVING_ITEM_INFO, icon = D.ItemIcon(id),
+        quality = C_Item.GetItemQualityByID(id), right = L["%d needed"]:format(r[2]), rightColor = K.body,
+        onEnter = function(self) B.ShowLinkTooltip(self, "item:" .. id) end }
+end
+
+-- The decor rows, then the Reagents header and a row for each reagent.
+local function WithReagents(decor, reagents)
+    local rows = {}
+    for i, d in ipairs(decor) do rows[i] = d end
+    rows[#rows + 1] = { kind = "header", text = L["Reagents"] }
+    for _, r in ipairs(reagents) do rows[#rows + 1] = ReagentRow(r) end
+    return rows
+end
+
+-- The reagent section waits until every reagent item has loaded, so a row is never drawn without its name. A
+-- load that does not arrive within REAGENT_WAIT draws the section anyway, the game's waiting words standing in
+-- for each name still out; the names replace them if the load arrives while the recipe is on screen. An item
+-- the game has no record of cannot be waited on (asking raises an error) and keeps the waiting words. wait is
+-- the recipe's load, its time limit and whether that has passed; a redraw of the same recipe keeps the last two.
+local REAGENT_WAIT = 3
+local wait = {}
+
+local function StopWait()
+    if wait.load then wait.load:Cancel() end
+    if wait.timer then wait.timer:Cancel() end
+    wait = {}
+end
+
+-- Draws the section under the decor rows of the page's last draw, keeping the list's scroll if it had rows.
+local function PlaceReagents(spellID, reagents)
+    if not (A.page:IsVisible() and A.s and A.s.spellID == spellID) then return end
+    A.list:SetShown(true)
+    A.list:SetData(WithReagents(A.decor, reagents), A.decor[1] ~= nil)
+end
+
+-- Starts the wait for a recipe's reagents; true when they have all loaded and the section can be drawn now.
+local function WaitReagents(spellID, reagents)
+    local same = wait.spellID == spellID
+    if wait.load then wait.load:Cancel() end
+    if wait.timer and not same then wait.timer:Cancel() end
+    local load = ContinuableContainer:Create()
+    wait = { spellID = spellID, load = load, timer = same and wait.timer or nil, late = same and wait.late }
+    for _, r in ipairs(reagents) do
+        if C_Item.DoesItemExistByID(r[1]) then load:AddContinuable(Item:CreateFromItemID(r[1])) end
+    end
+    local drawing, ready = true, false
+    load:ContinueOnLoad(function()
+        if wait.load ~= load then return end
+        if wait.timer then wait.timer:Cancel() end
+        wait.load, wait.timer = nil, nil
+        if drawing then ready = true else PlaceReagents(spellID, reagents) end
+    end)
+    drawing = false
+    if ready or wait.late then return true end
+    wait.timer = wait.timer or C_Timer.NewTimer(REAGENT_WAIT, function()
+        wait.timer, wait.late = nil, true
+        PlaceReagents(spellID, reagents)
+    end)
+    return false
 end
 
 -- The source of that type and key, named as the page and the crumb show it; nil when the data has none.
@@ -1098,7 +1256,10 @@ function Src:Build(parent)
     A.count = Text(parent)
     A.can = CanLine(parent)
     A.holder = CreateFrame("Frame", nil, parent)
-    A.list = W.NewList(A.holder, { extent = W.RowHeight, kinds = { row = W.rowKind }, reclaim = true })
+    A.list = W.NewList(A.holder, {
+        extent = function(d) return d.kind == "header" and W.HeaderExtent(d, A.list.box:GetWidth()) or W.RowHeight() end,
+        kinds = { row = W.rowKind, header = headerKind }, reclaim = true,
+    })
     A.report = W.ReportLink(parent, function() Report(A.s) end)
     A.report:SetPoint("BOTTOMLEFT")
     A.stack = { A.head, A.start, A.dig, A.event, A.notes, A.count, A.can, A.hdr }
@@ -1123,7 +1284,7 @@ end
 
 local function DrawSource(keep)
     local s = Source(srcType, srcID)
-    cs, A.s = HA.CatalogScanner:GetReadState(), s
+    cs, A.s = D.ReadState(), s
     local kind = KIND[srcType][1]
     A.name:SetText(s.title)
     local mapID, x, y = Loc(s)
@@ -1136,18 +1297,25 @@ local function DrawSource(keep)
     local start, dig = s.questID and SM:GetQuestStart(s.questID), s.questID and SM:GetTreasureSpot(s.questID)
     SetPinLine(A.start, start and L["Starts in %s"]:format(MapName(start.mapID) or L["Unknown"]), start, s.title)
     SetPinLine(A.dig, dig and L["Dig site in %s"]:format(MapName(dig.mapID) or L["Unknown"]), dig, s.title)
-    Para(A.event, "body", srcType == "events" and (Live(s.key) and S.Colored(K.badge, L["Active now"]) or L["Not active"]) or nil)
+    Para(A.event, "body", srcType == "events" and (Live(s.key) and S.Colored(K.badge, L["Active Now"]) or L["Not Active"]) or Words(Done(s)))
     Para(A.notes, "body", s.drop and s.drop.notes)
 
     local rows = Rows(s)
     local total, got, can = Stats(s)
-    Para(A.count, "body", total > 0 and (got and L["%d of %d collected"]:format(got, total) or L["Counting…"]) or nil)
+    Para(A.count, "body", total > 0 and (got and L["Collected: %d/%d"]:format(got, total) or L["Counting…"]) or nil)
     SetCan(A.can, can or 0)
     Para(A.hdr, #rows > 0 and "bodyGold" or "body",
         #rows > 0 and L["Decor from this source"] or L["No decor is recorded here. If this source gives decor, report it below."])
     A.report:Fit()
-    A.list:SetShown(#rows > 0)
-    if #rows > 0 then A.list:SetData(rows, keep) end
+    A.decor = rows
+    local reagents = srcType == "professions" and s.spellID and Reagents(s.spellID)
+    if not reagents then
+        StopWait()
+    elseif WaitReagents(s.spellID, reagents) then
+        rows = WithReagents(rows, reagents)
+    end
+    A.list:SetShown(rows[1] ~= nil)
+    if rows[1] then A.list:SetData(rows, keep) end
     Stack()
 end
 
@@ -1167,12 +1335,12 @@ end
 
 function Src:Hide()
     srcTorn = true
+    StopWait()
     B.HideTooltip()
 end
 
 function Src:Refresh(reason)
     if not (A.list and srcID) then return end
-    if reason == "data" then B.Walk() end
     if not srcTorn and reason == "hide" then return end
     if not srcTorn and reason == "paint" then return W.RepaintRows(A.list) end
     srcTorn = false

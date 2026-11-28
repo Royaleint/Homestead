@@ -2,6 +2,68 @@
 
 ---
 
+## Homestead v2.19.0 (11-26-2026)
+
+Purchase requirements, shop decor in search, and price fixes.
+
+---
+
+## Vendors
+
+- More than 100 vendor decor items now show the quest, renown rank or treasure that unlocks them.
+- Taifa's Beguiling Memories of the Sea now shows its price.
+- The "Shu'halo Perspective" Painting shows its full price, with a note on how to buy it for 999 gold.
+- The Goldshire Wardrobe shows the quest that unlocks it and where to find Maybell Maclure-Stonefield.
+- Materialist Ophinell has left the game and is no longer listed. Dethelin in Silvermoon City sells her items.
+- Corrected the map pins for First Arcanist Thalyssra and Hilseth Travelstride.
+- The map side panel lists a city, such as Silvermoon City under Eversong Woods, only when the zone has no vendors of its own.
+
+---
+
+## Search and Collection
+
+- Search on the map panel now finds decor sold in the in-game shop.
+- More decor items are recognized, so they can be searched and counted as collected.
+
+---
+
+## Fixes
+
+- Fixed missing minimap translations.
+
+---
+
+## Homestead v2.18.0 (11-20-2026)
+
+Profession shop signs, crafted decor, and vendor fixes.
+
+---
+
+## Vendors
+
+- Added the thirteen Midnight profession shop-sign vendors, and the Counterfeit Dark Heart of Galakrond at Stacks Topskimmer.
+- More vendor decor items show the achievement, quest or reputation they need.
+- Quest-locked vendor items unlock once you finish the quest.
+- About twenty vendors show a location note, and search finds it.
+- Corrected three vendor pins and the price of Moonclasp Satchel.
+
+---
+
+## Sources
+
+- Twenty-three crafted decor items show the profession that makes them.
+- Eleven more decor items list the quest or achievement that rewards them.
+- Eight Cuddly Grrgles show as ended Twitch drops.
+- Shop items carry current prices, and promotion items are labelled as promotions.
+
+---
+
+## Fixes
+
+- Fixed vendor item markers appearing on the Buyback tab.
+
+---
+
 ## Homestead v2.17.0 (11-10-2026)
 
 Celestine follows the Dreamsurge, plus vendor fixes.

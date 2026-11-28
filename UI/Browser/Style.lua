@@ -61,9 +61,9 @@ S.layout = {
 S.row = { pad = 6, gap = 2, tile = 30, icon = 22, iconPad = 4, maxIcons = 14, dim = 0.6,
     flag = 30, check = 11, checkLift = 1 }
 S.ware = { size = 48, gap = 4 }
--- The catalog tile: its narrowest width (the columns share out the grid's width), the gap, and the pad round the
--- icon, which fills the tile, and the name under it.
-S.tile = { min = 92, gap = 3, pad = 2 }
+-- The catalog tile, a square picture: its narrowest width (the columns share out the grid's width), the gaps
+-- across and down, the flat icon's inset and the frame atlas.
+S.tile = { min = 93, gapX = 5, gapY = 10, inset = 5, atlas = "house-chest-list-item-default" }
 -- Overview bars: a source's slim track, the gap between a bar's text and its track, the collection bar's height
 -- (the Housing Dashboard's Endeavor bar), a source's icon and its card's width.
 S.bar = { track = 8, gap = SP.xs, big = 25, icon = 32, card = 184 }
@@ -169,20 +169,21 @@ local K = S.color
 
 -- The words and second signal of each row state. Locked, short and faction/event take their argument; the
 -- last four are Sources' list rows.
+local WORDS = HA.BadgeCalculation.ROW_WORDS
 S.state = {
     owned = { word = L["Collected"], glyph = "check", color = K.body },
     can = { word = L["Can get now"], glyph = "dot", color = K.can },
     short = { word = L["Not enough: %s"], glyph = "coin", color = K.stop },
-    unpriced = { word = L["Price not recorded"], color = K.body },
+    unpriced = { word = L["Price unknown"], color = K.body },
     locked = { word = L["Requires: %s"], glyph = "lock", color = K.body },
-    faction = { word = L["%s only"], glyph = "stop", color = K.stop },
+    faction = { word = WORDS.faction, glyph = "stop", color = K.stop },
     event = { word = L["%s only"], glyph = "clock", color = K.body },
-    notOwned = { word = L["Not collected"], color = K.body },
-    counting = { word = L["Counting…"], color = K.body },
-    allDone = { word = "", glyph = "check", color = K.body },
-    some = { word = L["%d can get now"], glyph = "dot", color = K.can },
-    idle = { word = L["Not active"], glyph = "clock", color = K.body },
-    live = { word = L["Active now"], glyph = "clock", color = K.badge },
+    notOwned = { word = L["Not Collected"], color = K.body },
+    counting = { word = WORDS.counting, color = K.body },
+    allDone = { word = WORDS.allDone, glyph = "check", color = K.body },
+    some = { word = WORDS.some, glyph = "dot", color = K.can },
+    idle = { word = WORDS.idle, glyph = "clock", color = K.body },
+    live = { word = WORDS.live, glyph = "clock", color = K.badge },
 }
 
 S.sourceLabel = {
@@ -205,5 +206,5 @@ S.chrome = { linePad = SP.s, shadowHeight = SP.m, wellShadowHeight = SP.l, wellS
 S.model = { thumb = 44, preview = { 220, 160 } }
 
 S.plate = {
-    windowTitle = L["Homestead Decor"],
+    windowTitle = L["Homestead Hub"],
 }

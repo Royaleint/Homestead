@@ -87,14 +87,14 @@ local function Draw(keep)
             hidden.hidden = hidden.hidden + 1
             hidden[why] = hidden[why] + 1
             if why == "faction" then
-                local label = v and D.VendorFactionLabel(v) or not v and CG.FactionLabel(r.itemID) or ""
+                local label = v and HA.BadgeCalculation:FactionLabel(v) or not v and CG.FactionLabel(r.itemID) or ""
                 seen[label] = (seen[label] or 0) + 1
             end
         else
             local t = v and "vendor" or r.sourceType
             if t ~= group then
                 group = t
-                data[#data + 1] = { kind = "header", text = S.sourceLabel[t .. "s"] }
+                data[#data + 1] = { kind = "header", text = S.sourceLabel[t .. "s"] or S.sourceLabel[t] }
             end
             data[#data + 1] = { kind = "row", r = r }
         end
@@ -197,9 +197,14 @@ end
 function Page:Refresh(reason)
     if not results then return end
     active = true
-    if reason == "paint" and rev == Engine():GetRevision() then
-        W.RepaintRows(list)
-        return
+    if rev == Engine():GetRevision() then
+        if reason == "paint" then
+            W.RepaintRows(list)
+            return
+        elseif reason == "return" then
+            Draw(true)
+            return
+        end
     end
     Run()
     Draw(true)

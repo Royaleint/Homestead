@@ -14,6 +14,7 @@
 ]]
 
 local _, HA = ...
+local excludedDecorItems = HA.Constants and HA.Constants.ExcludedDecorItems or {}
 
 local VendorPinTooltips = {}
 HA.VendorPinTooltips = VendorPinTooltips
@@ -180,7 +181,7 @@ end)
 -- item 264500 class — C_Item.DoesItemExistByID true, but the server
 -- never volunteers the data, so GetItemInfo stays nil forever and
 -- GET_ITEM_INFO_RECEIVED never arrives to drive a rebuild; the tooltip line
--- was stuck on "Unknown Item" across hovers AND sessions. The existing precedent
+-- was stuck on "Unknown Decor" across hovers AND sessions. The existing precedent
 -- (Overlay/Tooltips.lua's cold-cache re-render on OnTooltipSetItem) is the
 -- idiom reused here verbatim: Item:CreateFromItemID(itemID):ContinueOnItemLoad
 -- rather than a manual C_Item.RequestLoadItemDataByID + GET_ITEM_INFO_RECEIVED
@@ -204,7 +205,7 @@ end)
 -- then simply never fires. That's not a leak: nothing is polling or holding
 -- a ticker open waiting for it, the closure just sits inert as part of
 -- Blizzard's own item-load callback registry until the item (if ever) loads,
--- and the tooltip correctly keeps showing the honest "Unknown Item" fallback
+-- and the tooltip correctly keeps showing the honest "Unknown Decor" fallback
 -- in the meantime.
 local requestedItemDataIDs = {}
 
@@ -297,7 +298,7 @@ local function AddPinTooltipItemLine(tooltip, item, options, suffix)
     if not resolvedName and itemID then
         RequestItemDataForTooltip(itemID)
     end
-    local itemName = resolvedName or "Unknown Item"
+    local itemName = resolvedName or "Unknown Decor"
     local availabilityState = nil
     local allSources = nil
     local SM = HA.SourceManager
@@ -344,7 +345,7 @@ local function AddPinTooltipItemLine(tooltip, item, options, suffix)
     return availabilityState
 end
 
--- "Vendor pin item details" toggle (default ON) gates the whole
+-- "Show Pin Decor Details" toggle (default ON) gates the whole
 -- pin-tooltip enrichment as a unit -- source icons, cost
 -- column, and the vendor-only summary line. Read fresh per tooltip build
 -- (cheap -- tooltip content already rebuilds per hover), not cached at load.
@@ -387,7 +388,7 @@ end
 
 local function AddVendorWareLines(tooltip, vendor, wares, first, last, itemDetailsEnabled)
     tooltip:AddLine(" ")
-    tooltip:AddLine("Items Sold:", 1, 1, 0)
+    tooltip:AddLine("Decor Sold:", 1, 1, 0)
 
     for index = first, last do
         AddPinTooltipItemLine(tooltip, wares[index], {
@@ -414,7 +415,7 @@ local function AddVendorFooterLines(tooltip, vendor, isOpposite, itemDetailsEnab
     local stats = HA.VendorMapPins:GetVendorStats(vendor, HA.VendorMapPins:GetActiveSourceFilter())
     if stats.total > 0 then
         tooltip:AddLine(" ")
-        BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked, stats.unverified)
+        BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked)
 
         -- count of items at this vendor with no non-vendor source
         -- type. Read from stats.vendorOnly (BadgeCalculation) rather than
@@ -793,7 +794,7 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     local scannedCostByItemID = {}
     local scannedCostKnownByItemID = {}
     -- Rows of one item with different priced bundles have no single scanned
-    -- cost: such an item shows its cost as unverified, whatever the row order.
+    -- cost: such an item shows its price as unknown, whatever the row order.
     -- A whole-set pair is decided by its set state first, exactly as the item
     -- tooltip's SourceManager path does; the disagreement fallback applies
     -- only to pairs without one (an approved set's own rows always differ).
@@ -801,14 +802,14 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     local scannedConflictByItemID = {}
     if scannedItems and itemDetailsEnabled then
         for _, item in ipairs(scannedItems) do
-            if item.itemID then
+            if item.itemID and not excludedDecorItems[item.itemID] then
                 scannedCostKnownByItemID[item.itemID] = true
-            end
-            if item.itemID and scannedCostByItemID[item.itemID] == nil then
+                if scannedCostByItemID[item.itemID] == nil then
                     scannedCostByItemID[item.itemID] = HA.VendorData and HA.VendorData:NormalizeScannedCost(item)
                     scannedRowByItemID[item.itemID] = item
-            elseif item.itemID and HA.VendorData:ScannedRowsDisagree(scannedRowByItemID[item.itemID], item) then
-                scannedConflictByItemID[item.itemID] = true
+                elseif HA.VendorData:ScannedRowsDisagree(scannedRowByItemID[item.itemID], item) then
+                    scannedConflictByItemID[item.itemID] = true
+                end
             end
         end
     end
@@ -817,7 +818,7 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     local vendorItems = HA.VendorData and HA.VendorData.GetItemsForVendor and HA.VendorData:GetItemsForVendor(vendor) or {}
     for _, item in ipairs(vendorItems) do
         local itemID = HA.VendorData:GetItemID(item)
-        if itemID and not itemsSeen[itemID] then
+        if itemID and not excludedDecorItems[itemID] and not itemsSeen[itemID] then
             itemsSeen[itemID] = true
             -- preserve cost on the wrapped record so the right column
             -- can format it. Previously stripped, which is why the cost column
@@ -846,7 +847,7 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     -- Add scanned items (new format: items = {...}, old format: decor = {...})
     if scannedItems then
         for _, item in ipairs(scannedItems) do
-            if item.itemID and not itemsSeen[item.itemID] then
+            if item.itemID and not excludedDecorItems[item.itemID] and not itemsSeen[item.itemID] then
                 itemsSeen[item.itemID] = true
                 local cost = scannedCostByItemID[item.itemID]
                 local costStatus
@@ -883,7 +884,7 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     else
         -- No item data available
         tooltip:AddLine(" ")
-        tooltip:AddLine("Item data unknown - visit vendor to scan", 1, 0.82, 0)
+        tooltip:AddLine("Decor unknown - visit vendor to scan", 1, 0.82, 0)
     end
     AddVendorFooterLines(tooltip, vendor, isOpposite, itemDetailsEnabled)
     tooltip:Show()
@@ -921,7 +922,7 @@ function VendorPinTooltips:ShowZoneBadgeTooltip(pin, zoneInfo)
     end
 
     -- Collection summary
-    BC.AddSummaryLine(tooltip, zoneInfo.collectedItems, zoneInfo.totalItems, zoneInfo.lockedItems, zoneInfo.unverifiedItems)
+    BC.AddSummaryLine(tooltip, zoneInfo.collectedItems, zoneInfo.totalItems, zoneInfo.lockedItems)
 
     if zoneInfo.unknownCount and zoneInfo.unknownCount > 0 then
         tooltip:AddLine(format("Unknown status: %d vendor(s) (visit to scan)", zoneInfo.unknownCount), 1, 0.82, 0)
@@ -930,7 +931,7 @@ function VendorPinTooltips:ShowZoneBadgeTooltip(pin, zoneInfo)
     local knownVendors = zoneInfo.vendorCount - (zoneInfo.unknownCount or 0)
     local allCollected = (zoneInfo.uncollectedCount or 0) == 0 and knownVendors > 0
     if allCollected and (zoneInfo.unknownCount or 0) == 0 then
-        tooltip:AddLine("All items collected!", 0.5, 0.5, 0.5)
+        tooltip:AddLine("All decor collected!", 0.5, 0.5, 0.5)
     end
 
     tooltip:AddLine(" ")
@@ -1043,7 +1044,7 @@ function VendorPinTooltips:ShowDropPinTooltip(pin, record)
     end
 
     tooltip:AddLine(" ")
-    BC.AddSummaryLine(tooltip, collected, #record.records - excluded, locked, 0)
+    BC.AddSummaryLine(tooltip, collected, #record.records - excluded, locked)
 
     tooltip:Show()
 end

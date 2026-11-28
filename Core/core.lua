@@ -165,7 +165,7 @@ function HousingAddon:OnInitialize()
     local cmd = F.Commands:New({
         name = "Homestead",
         slashes = { "/hs", "/homestead" },
-        defaultHandler = function() self:ToggleBrowser() end,
+        defaultHandler = function() self:ToggleMainWindow(true) end,
         description = L["Homestead Commands:"] or "Homestead Commands:",
         unknownMessage = function(input)
             local msg = format(L["Unknown command: %s"] or "Unknown command: %s", input)
@@ -185,7 +185,7 @@ function HousingAddon:OnInitialize()
         help = "Clear the current map waypoint.",
         handler = function() self:ClearWaypoint() end })
     cmd:Register({ name = "scan",
-        help = "Scan the catalog for owned items.",
+        help = "Scan the catalog for collected decor.",
         handler = function() self:ScanCatalog() end })
     cmd:Register({ name = "vendors",
         help = "Show scanned vendor data.",
@@ -197,7 +197,7 @@ function HousingAddon:OnInitialize()
         help = "Clear the ownership cache.",
         handler = function() self:ClearOwnershipCache() end })
     cmd:Register({ name = "panel",
-        help = "Toggle the detached vendor panel.",
+        help = "Toggle the Homestead Panel in its own window.",
         handler = function()
             if HA.MapSidePanel then
                 HA.MapSidePanel:ToggleDetached()
@@ -368,7 +368,7 @@ function HousingAddon:OnEnable()
     end
 
     -- At login, before the browser's window exists: its key propagation cannot be set in combat
-    if HA.DecorBrowser then
+    if HA.DecorBrowser and Constants.IsDecorBrowserAvailable() then
         HA.DecorBrowser.Window.Prepare()
     end
 
@@ -401,9 +401,13 @@ function HousingAddon:InitializeMinimapButton()
         icon = Constants.Icons.MINIMAP,
         OnClick = function(_, button)
             if button == "LeftButton" then
-                self:ToggleBrowser()
+                self:ToggleMainWindow()
             elseif button == "RightButton" then
-                self:OpenOptions()
+                if Constants.IsDecorBrowserAvailable() then
+                    self:OpenOptions()
+                elseif HA.MapSidePanel then
+                    HA.MapSidePanel:ToggleDetached()
+                end
             end
         end,
         OnTooltipShow = function(tooltip)
@@ -414,8 +418,7 @@ function HousingAddon:InitializeMinimapButton()
                 local owned = C_HousingCatalog.GetDecorTotalOwnedCount()
                 local total = C_HousingCatalog.GetDecorMaxOwnedCount()
                 if owned and total and total > 0 then
-                    local percent = math.floor((owned / total) * 100)
-                    tooltip:AddLine(format(L["Collection: %d / %d (%d%%)"] or "Collection: %d / %d (%d%%)", owned, total, percent), 1, 1, 1)
+                    tooltip:AddLine(format(L["Collection: %d/%d"] or "Collection: %d/%d", owned, total), 1, 1, 1)
                 end
             end
 
@@ -440,8 +443,16 @@ function HousingAddon:InitializeMinimapButton()
             end
 
             tooltip:AddLine(" ")
-            tooltip:AddLine(L["Left-Click: Toggle Decor Browser"] or "|cFFFFFFFFLeft-Click:|r Toggle Decor Browser")
-            tooltip:AddLine(L["Right-Click: Open options"] or "|cFFFFFFFFRight-Click:|r Open options")
+            if Constants.IsDecorBrowserAvailable() then
+                tooltip:AddLine(L["Left-Click: Toggle Homestead Hub"] or "|cFFFFFFFFLeft-Click:|r Toggle Homestead Hub")
+            else
+                tooltip:AddLine(L["Left-Click: Toggle options"] or "|cFFFFFFFFLeft-Click:|r Toggle options")
+            end
+            if Constants.IsDecorBrowserAvailable() then
+                tooltip:AddLine(L["Right-Click: Open options"] or "|cFFFFFFFFRight-Click:|r Open options")
+            else
+                tooltip:AddLine(L["Right-Click: Toggle Homestead Panel in Own Window"] or "|cFFFFFFFFRight-Click:|r Toggle Homestead Panel in Own Window")
+            end
         end,
     })
 
@@ -461,10 +472,11 @@ function HousingAddon:InitializeMinimapButton()
             icon = Constants.Icons.MINIMAP,
             -- Blizzard passes the mouse button in menuInputData.buttonName.
             func = function(_, menuInputData)
-                if menuInputData and menuInputData.buttonName == "RightButton" then
+                if menuInputData and menuInputData.buttonName == "RightButton"
+                    and Constants.IsDecorBrowserAvailable() then
                     self:OpenOptions()
                 else
-                    self:ToggleBrowser()
+                    self:ToggleMainWindow()
                 end
             end,
             funcOnEnter = function(btn)
@@ -620,7 +632,7 @@ end
 -- Show scanned vendor data
 function HousingAddon:ShowScannedVendors()
     if not self.db or not self.db.global then
-        self:Print("SavedVariables not initialized.")
+        self:Print("Homestead's saved data is not loaded yet.")
         return
     end
 
@@ -801,11 +813,33 @@ function HousingAddon:OpenOptions()
     end
 end
 
+function HousingAddon:ToggleOptions()
+    if HA.OptionsFrame and HA.OptionsFrame.Toggle then
+        HA.OptionsFrame:Toggle()
+    else
+        self:Print("Options are not available yet.")
+    end
+end
+
+-- The player's main entry (slash, minimap left click, addon menu): the Decor Browser
+-- where it is available, otherwise the options window.
+function HousingAddon:ToggleMainWindow(openOnly)
+    if Constants.IsDecorBrowserAvailable() then
+        self:ToggleBrowser()
+    elseif openOnly then
+        self:OpenOptions()
+    else
+        self:ToggleOptions()
+    end
+end
+
 function HousingAddon:ToggleBrowser()
-    if HA.DecorBrowser and HA.DecorBrowser.Toggle then
+    if not Constants.IsDecorBrowserAvailable() then
+        self:Print(L["The Homestead Hub is not available yet."] or "The Homestead Hub is not available yet.")
+    elseif HA.DecorBrowser and HA.DecorBrowser.Toggle then
         HA.DecorBrowser:Toggle()
     else
-        self:Print(L["The Decor Browser is not available yet."] or "The Decor Browser is not available yet.")
+        self:Print(L["The Homestead Hub is not available yet."] or "The Homestead Hub is not available yet.")
     end
 end
 
