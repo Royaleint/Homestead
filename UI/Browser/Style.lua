@@ -162,7 +162,7 @@ S.color = {
     source = {
         vendors = { 0.80, 0.69, 0.50 }, achievements = { 0.90, 0.62, 0.22 }, quests = { 0.95, 0.82, 0.35 },
         professions = { 0.38, 0.58, 0.92 }, drops = { 0.64, 0.42, 0.86 }, events = { 0.88, 0.42, 0.32 },
-        shop = { 0.42, 0.72, 0.95 },
+        shop = { 0.42, 0.72, 0.95 }, talebound = { 0.55, 0.85, 0.70 },
     },
 }
 local K = S.color
@@ -188,7 +188,7 @@ S.state = {
 
 S.sourceLabel = {
     vendors = L["Vendors"], achievements = L["Achievements"], quests = L["Quests"], professions = L["Professions"],
-    drops = L["Drops"], events = L["Events"], shop = L["Shop"],
+    drops = L["Drops"], events = L["Events"], shop = L["Shop"], talebound = L["Talebound"],
 }
 
 S.kind = { [1] = L["Furnishings"], [2] = L["Structural"], [3] = L["Accents"], [4] = L["Lighting"], other = L["Other"] }

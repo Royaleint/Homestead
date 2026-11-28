@@ -146,6 +146,7 @@ Constants.SourceBadgeAtlas = {
     event       = "UI-HUD-Calendar-1-Up",
     drop        = "Crosshair_lootall_64",
     shop        = "hearthsteel-icon-32x32",
+    talebound   = "UI-HUD-MicroMenu-GameMenu-Mouseover",
     hearthsteel = "hearthsteel-icon-32x32",
     treasure    = "VignetteLoot",
 }

@@ -243,7 +243,7 @@ local function IsOwnershipExcluded(itemID, presentation)
 end
 
 -- True when the item has no source types other than vendor-like
--- (vendor/event/shop). Approximation of "this vendor-NPC is the only path."
+-- (vendor/event/shop/talebound). Approximation of "this vendor-NPC is the only path."
 -- Moved here from VendorMapPins.lua so BuildVendorStats' item
 -- loop can produce the "Vendor-only" count from the same population as
 -- collected/total/locked, instead of a second differently-filtered pass over
@@ -261,7 +261,8 @@ local function IsItemVendorOnly(itemID, sources)
     if not sources or #sources == 0 then return true end
     for _, src in ipairs(sources) do
         local normalizedType = SM.NormalizeSourceType and SM:NormalizeSourceType(src.type) or src.type
-        if normalizedType ~= "vendor" and normalizedType ~= "event" and normalizedType ~= "shop" then
+        if normalizedType ~= "vendor" and normalizedType ~= "event" and normalizedType ~= "shop"
+                and normalizedType ~= "talebound" then
             return false
         end
     end

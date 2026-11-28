@@ -133,6 +133,7 @@ local SOURCE_FILTER_LABELS = {
     profession = L["Profession"] or "Profession",
     event = L["Event"] or "Event",
     shop = L["Shop"] or "Shop",
+    talebound = L["Talebound"] or "Talebound",
     drop = L["Drop"] or "Drop",
     treasure = L["Treasure"] or "Treasure",
 }
@@ -368,6 +369,7 @@ end
 -- and there's no plan to.
 local MAP_DROPDOWN_HIDDEN_TYPES = {
     shop = true,
+    talebound = true,
 }
 
 local function AddSourceFilterMenuEntries(rootDescription)

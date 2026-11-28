@@ -656,6 +656,11 @@ function HA.FormatSourceLine(source, decorateName)
         local where = vendor and place and (L["%s, %s"] or "%s, %s"):format(vendor, place) or vendor or place
         if where then return (L["Event: %s - %s"] or "Event: %s - %s"):format(Name(decorateName, event), where) end
         return (L["Event: %s"] or "Event: %s"):format(Name(decorateName, event))
+    elseif t == "talebound" then
+        local line = (L["Game Mode: %s"] or "Game Mode: %s"):format(Name(decorateName, L["Talebound"] or "Talebound"))
+        local cost = data.cost and HA.VendorData and HA.VendorData:FormatCost(data.cost)
+        if cost then line = (L["%s, %s"] or "%s, %s"):format(line, cost) end
+        return line
     elseif t == "shop" then
         local summary = Name(decorateName, ShopSummary(data))
         if data.expires then summary = (L["%s (until %s)"] or "%s (until %s)"):format(summary, data.expires) end
@@ -826,6 +831,10 @@ local function RenderDropSourceLines(tooltip, source, _itemID, _completion, deta
     end
 end
 
+local function RenderTaleboundSourceLines(tooltip, source)
+    tooltip:AddLine(HA.FormatSourceLine(source, WhiteName), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+end
+
 local function RenderShopSourceLines(tooltip, source, _itemID, _completion, detailed)
     local data = source.data
     local method = data.method or "hearthsteel"
@@ -867,6 +876,7 @@ local SOURCE_RENDERERS = {
     profession = RenderProfessionSourceLines,
     event = RenderEventSourceLines,
     shop = RenderShopSourceLines,
+    talebound = RenderTaleboundSourceLines,
     drop = RenderDropSourceLines,
 }
 

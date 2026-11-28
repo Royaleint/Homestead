@@ -10,7 +10,8 @@
     4. Profession (craftable)
     5. Event (seasonal holiday vendor - time-gated)
     6. Shop (in-game shop)
-    7. Drop (RNG-based)
+    7. Talebound (Talebound game mode store)
+    8. Drop (RNG-based)
 
     For availability-aware selection (requirements met "right now"):
         local source = HA.SourceManager:GetBestAvailableSource(itemID)
@@ -18,7 +19,7 @@
     Usage:
         local source = HA.SourceManager:GetSource(itemID)
         if source then
-            print(source.type)  -- "vendor", "quest", "achievement", "profession", "event", "shop", "drop"
+            print(source.type)  -- "vendor", "quest", "achievement", "profession", "event", "shop", "talebound", "drop"
             print(source.data)  -- Source-specific data table
         end
 ]]
@@ -39,7 +40,7 @@ local sourceProviders = {}  -- name → provider table
 local providerOrder = {}    -- ordered list of provider names (rebuilt on registration)
 local providersRegistered = false
 local sourceManagerInitialized = false
-local SOURCE_TYPE_ORDER = { "vendor", "quest", "achievement", "profession", "event", "shop", "drop" }
+local SOURCE_TYPE_ORDER = { "vendor", "quest", "achievement", "profession", "event", "shop", "talebound", "drop" }
 local EMPTY_SOURCES = {}
 
 -- Cache for completion status checks used by tooltip rendering.
@@ -141,7 +142,7 @@ function SourceManager:RegisterProvider(name, provider)
     end
 end
 
--- Register the 6 built-in source types as providers.
+-- Register the 8 built-in source types as providers.
 -- Called once from Initialize(). Each closure captures its data source
 -- reference at call time — no per-lookup allocation.
 local function RegisterDefaultProviders()
@@ -243,6 +244,20 @@ local function RegisterDefaultProviders()
             return EMPTY_SOURCES
         end,
     })
+
+    SourceManager:RegisterProvider("talebound", {
+        getSource = function(itemID)
+            if HA.TaleboundSources and HA.TaleboundSources[itemID] then
+                return {type = "talebound", data = HA.TaleboundSources[itemID]}
+            end
+        end,
+        getSources = function(itemID)
+            if HA.TaleboundSources and HA.TaleboundSources[itemID] then
+                return {{type = "talebound", data = HA.TaleboundSources[itemID]}}
+            end
+            return EMPTY_SOURCES
+        end,
+    })
 end
 
 local function EnsureProvidersRegistered()
@@ -260,7 +275,7 @@ end
 -- This intentionally does NOT derive the result from GetAllSources()[1].
 -- Vendor primary selection remains proximity-based via GetClosestVendorForItem().
 -- Walks registered providers in priority order (SOURCE_TYPE_ORDER).
--- Returns: {type = "vendor|quest|achievement|profession|event|shop|drop", data = {...}} or nil
+-- Returns: {type = "vendor|quest|achievement|profession|event|shop|talebound|drop", data = {...}} or nil
 function SourceManager:GetSource(itemID)
     if excludedDecorItems[itemID] then return nil end
     if not itemID then return nil end
@@ -1951,6 +1966,7 @@ local CANONICAL_SOURCE_TYPES = {
     profession = true,
     event = true,
     shop = true,
+    talebound = true,
     drop = true,
     treasure = true,
 }
@@ -1965,6 +1981,7 @@ local SOURCE_TYPE_ICONS = {
     quest = HA.Constants.Icons.QUEST_REWARD,
     event = HA.Constants.Icons.PURCHASABLE,
     shop = HA.Constants.Icons.PURCHASABLE,
+    talebound = HA.Constants.Icons.PURCHASABLE,
     reputation = HA.Constants.Icons.REPUTATION,
     treasure = HA.Constants.Icons.TREASURE_SOURCE,
 }
@@ -2129,6 +2146,7 @@ function SourceManager:GetItemSourceTypes(itemID, isVendorContext)
         profession = false,
         event = false,
         shop = false,
+        talebound = false,
         drop = false,
     }
     if not itemID then
@@ -2141,6 +2159,7 @@ function SourceManager:GetItemSourceTypes(itemID, isVendorContext)
     flags.profession = self:IsProfessionItem(itemID)
     flags.event = self:IsEventItem(itemID)
     flags.shop = self:IsShopItem(itemID)
+    flags.talebound = self:IsTaleboundItem(itemID)
     flags.drop = self:IsDropItem(itemID)
 
     return flags
@@ -2176,6 +2195,8 @@ function SourceManager:ItemMatchesSourceFilter(itemID, filterType, isVendorConte
         return self:IsEventItem(itemID)
     elseif normalizedType == "shop" then
         return self:IsShopItem(itemID)
+    elseif normalizedType == "talebound" then
+        return self:IsTaleboundItem(itemID)
     elseif normalizedType == "drop" then
         return self:IsDropItem(itemID)
     end
@@ -2201,6 +2222,7 @@ function SourceManager:CountItemsBySourceType(itemIDs, mode, isVendorContext)
         profession = 0,
         event = 0,
         shop = 0,
+        talebound = 0,
         drop = 0,
         unknown = 0,
     }
@@ -3145,6 +3167,10 @@ function SourceManager:IsShopItem(itemID)
     return HA.ShopSources and HA.ShopSources[itemID] ~= nil
 end
 
+function SourceManager:IsTaleboundItem(itemID)
+    return HA.TaleboundSources and HA.TaleboundSources[itemID] ~= nil
+end
+
 function SourceManager:IsDropItem(itemID)
     return HA.DropSources and HA.DropSources[itemID] ~= nil
 end
@@ -3277,9 +3303,10 @@ end
 local SOURCE_TABLES = {
     achievements = "AchievementSources", quests = "QuestSources", professions = "ProfessionSources",
     drops = "DropSources", events = "EventSources", shop = "ShopSources",
+    talebound = "TaleboundSources",
 }
 
--- The shipped item rows of one source kind (achievements, quests, professions, drops, events or shop).
+-- The shipped item rows of one source kind (achievements, quests, professions, drops, events, shop or talebound).
 function SourceManager:GetSourceTable(kind)
     local name = SOURCE_TABLES[kind]
     return name and HA[name] or nil

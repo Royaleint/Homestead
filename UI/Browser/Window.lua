@@ -78,7 +78,7 @@ local TREE = {
     Row("catalog", L["Decor"], { kind = "catalog", key = "all" }, CatalogKids),
     Row("vendors", L["Vendors"], { kind = "allVendors" }, VendorKids),
 }
-for _, t in ipairs({ "achievements", "quests", "professions", "drops", "events", "shop" }) do
+for _, t in ipairs({ "achievements", "quests", "professions", "drops", "events", "shop", "talebound" }) do
     TREE[#TREE + 1] = Row(t, S.sourceLabel[t], { kind = "sources", key = t })
 end
 

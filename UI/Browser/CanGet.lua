@@ -173,7 +173,7 @@ end
 
 local PRIORITY = { can = 1, short = 2, unpriced = 3, locked = 4, unlisted = 5, faction = 6, unobtainable = 7, unknown = 8 }
 
-local SOURCE_KEYS = { "vendors", "achievements", "quests", "professions", "drops", "events", "shop" }
+local SOURCE_KEYS = { "vendors", "achievements", "quests", "professions", "drops", "events", "shop", "talebound" }
 CG.SOURCE_KEYS = SOURCE_KEYS
 
 function CG.LowGold(...) return HA.BadgeCalculation:LowGold(...) end

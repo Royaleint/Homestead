@@ -24,7 +24,7 @@ HA.SourceTextParser = SourceTextParser
 -- re-parse even though their sourceText hash is unchanged (see
 -- SourceTextScanner:ProcessScannedItem's parserVersion check). First value —
 -- not a bump from a prior version, since no such gate existed before.
-SourceTextParser.VERSION = 1
+SourceTextParser.VERSION = 2
 
 local strmatch = string.match
 local strfind = string.find
@@ -274,6 +274,16 @@ local function ParseSourceBlock(block, profile)
         source.sourceType = "unknown"
         source.name = block
         return source
+    end
+
+    if source.sourceType == "gameMode" then
+        local mode = profile.gameModes and profile.gameModes[source.name]
+        if not mode then
+            source.sourceType = "unknown"
+            source.name = block
+            return source
+        end
+        source.sourceType = mode
     end
 
     -- Process remaining lines as field:value pairs
