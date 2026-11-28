@@ -93,7 +93,8 @@ end
 
 local function ByName(a, b)
     if a.hasName ~= b.hasName then return a.hasName end
-    if a.lname ~= b.lname then return a.lname < b.lname end
+    local c = a.hasName and HA.CompareNames(a.name, b.name) or 0
+    if c ~= 0 then return c < 0 end
     return a.id < b.id
 end
 
@@ -218,9 +219,8 @@ local function Sync(force)
         end
         local g, done = walk and Group(e) or 1, e.own == "owned"
         if r.name ~= e.name or not r.e then
-            local lname = e.name and HA.NameSortKey(e.name) or ""
-            if r.lname ~= lname then r.moving = true end
-            r.name, r.lname, r.hasName = e.name, lname, e.name ~= nil
+            r.moving = true
+            r.name, r.hasName = e.name, e.name ~= nil
         end
         if r.g ~= g or r.done ~= done then r.moving = true end
         if r.moving then moved[#moved + 1] = r end

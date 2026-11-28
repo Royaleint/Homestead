@@ -454,8 +454,8 @@ function SearchProvider:Search(query, options)
         local bo = SOURCE_TYPE_ORDER[b.sourceType] or 99
         if ao ~= bo then return ao < bo end
         local an, bn = a.itemName or "", b.itemName or ""
-        local ka, kb = HA.NameSortKey(an), HA.NameSortKey(bn)
-        if ka ~= kb then return ka < kb end
+        local c = HA.CompareNames(an, bn)
+        if c ~= 0 then return c < 0 end
         if an ~= bn then return an < bn end
         return a.itemID < b.itemID
     end)

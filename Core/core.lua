@@ -131,6 +131,23 @@ function HA.NameSortKey(name)
     return key
 end
 
+local NAME_COLLATED = { koKR = true, ruRU = true, zhCN = true, zhTW = true }
+
+-- Negative, zero or positive for names a and b in list order. The Korean, Russian and Chinese clients order names
+-- with the client's own collation, as Blizzard's lists do; every other client compares HA.NameSortKey keys.
+local collated
+
+function HA.CompareNames(a, b)
+    if collated == nil then collated = NAME_COLLATED[GetLocale()] or false end
+    if collated then return strcmputf8i(a, b) end
+    local ka, kb = HA.NameSortKey(a), HA.NameSortKey(b)
+    if ka < kb then return -1 end
+    return ka > kb and 1 or 0
+end
+
+-- Forgets the client's collation, read once on the first comparison; for tests that switch locale.
+function HA.ResetNameCollation() collated = nil end
+
 -------------------------------------------------------------------------------
 -- Addon Lifecycle
 -------------------------------------------------------------------------------

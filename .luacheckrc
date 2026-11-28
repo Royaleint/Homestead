@@ -124,7 +124,7 @@ read_globals = {
     "GetCoinTextureString",
     "GetCVarBool",  -- dungeon/delve entrance map-legend filter check
     "GetMerchantItemInfo", "GetMerchantItemLink", "GetMerchantNumItems",
-    "GetLocale",
+    "GetLocale", "strcmputf8i",
     "GetMoney",
     "GetProfessions", "GetProfessionInfo", -- professionRank requirements
     "GetRealZoneText",
