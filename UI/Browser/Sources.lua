@@ -1048,7 +1048,12 @@ function Draw(fresh, saved)
         + (n > 0 and SP.xs + V.count:GetHeight() or 0) + (V.can:IsShown() and SP.xs + V.can:GetHeight() or 0)))
 
     Line(V.note, "body", (D.VendorNote(v)), w)
-    local cur = D.VendorCurrencies(v)
+    -- A currency whose name is still loading shows the game's waiting words; the name's arrival draws the card again.
+    local cur, loading = D.VendorCurrencies(v)
+    if loading then
+        cur = { unpack(cur) }
+        cur[#cur + 1] = RETRIEVING_ITEM_INFO
+    end
     Line(V.cur, "body", cur[1] and L["%s: %s"]:format(S.Colored(K.gold, L["Currency"]), W.Join(cur, L["%s, %s"])), w)
     local parts, unknown = {}, false
     for _, r in ipairs(D.VendorRequirements(v)) do

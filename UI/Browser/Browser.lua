@@ -28,7 +28,7 @@ local DATA_EVENTS = {
 }
 B.DATA_EVENTS = DATA_EVENTS
 local GAME_EVENTS = {
-    "GET_ITEM_INFO_RECEIVED", "PORTRAITS_UPDATED", "COLOR_OVERRIDE_UPDATED", "COLOR_OVERRIDES_RESET",
+    "PORTRAITS_UPDATED", "COLOR_OVERRIDE_UPDATED", "COLOR_OVERRIDES_RESET",
     "ZONE_CHANGED_NEW_AREA", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "PLAYER_MONEY", "CURRENCY_DISPLAY_UPDATE", "BAG_UPDATE_DELAYED", "ACCOUNT_CHARACTER_CURRENCY_DATA_RECEIVED",
@@ -240,17 +240,23 @@ function B.SetHideNA(on)
     if page then page:Refresh("hide") end
 end
 
--- Pending refresh: stale (data changed: ask for a check), names (item or creature names arrived), wallet (money, a currency or a bag
--- changed: judge again, no walk), walletPaint (account data arrived: draw again), plain (any other request),
--- prewarm (a data change or a name may ask for the vendor-count fill; a fill-only repaint must not, or fill and
--- repaint loop).
+-- Pending refresh: stale (data changed: ask for a check), wallet (money, a currency or a bag changed: judge again,
+-- no walk), walletPaint (account data arrived: draw again), plain (any other request), prewarm (a data change may
+-- ask for the vendor-count fill; a fill-only repaint must not, or fill and repaint loop). Names have their own
+-- redraw (RequestNames).
 local timer
-local stale, names, wallet, walletPaint, plain, prewarm = false, false, false, false, false, false
+local stale, wallet, walletPaint, plain, prewarm = false, false, false, false, false
+
+-- Item or creature names that arrived are drawn on the next frame, every arrival before it in the one redraw. A
+-- names redraw sorts the page again, so a stream of arrivals redraws at most once per NAMES_GAP.
+local NAMES_GAP = 0.1
+local namesTimer, namesAt
 
 local function ClearPending()
     if timer then timer:Cancel() end
-    timer = nil
-    stale, names, wallet, walletPaint, plain, prewarm = false, false, false, false, false, false
+    if namesTimer then namesTimer:Cancel() end
+    timer, namesTimer, namesAt = nil, nil, nil
+    stale, wallet, walletPaint, plain, prewarm = false, false, false, false, false
 end
 
 local function Repaint(reason)
@@ -290,13 +296,12 @@ end
 -- until the check publishes, except that the Catalog keeps tiles it drew from the last finished check. A wallet
 -- change judges the offers again and draws only if one changed.
 local function RunRefresh()
-    local wasStale, hadNames, allowed, moved, account, other = stale, names, prewarm, wallet, walletPaint, plain
+    local wasStale, allowed, moved, account, other = stale, prewarm, wallet, walletPaint, plain
     timer = nil
-    stale, names, wallet, walletPaint, plain, prewarm = false, false, false, false, false, false
+    stale, wallet, walletPaint, plain, prewarm = false, false, false, false, false
     if not (Shown() and curRoute) then return end
     if wasStale then B.CanGet.Recheck() end
-    if hadNames then B.CanGet.RefreshNames() end
-    local reason = wasStale and "data" or hadNames and "names" or nil
+    local reason = wasStale and "data" or nil
     local changed = moved and not B.CanGet.Building() and Trace("browser_rejudge", nil, B.CanGet.Rejudge)
     reason = reason or (changed or account) and "wallet" or other and "stats"
     if not reason then return end
@@ -315,6 +320,20 @@ function B.RequestRefresh(fromStatsFill, newData, fromWallet)
     timer = C_Timer.NewTimer(REFRESH_DELAY, RunRefresh)
 end
 
+-- The kept entries take their names before the page draws, so the can-get order sorts by them.
+local function RunNames()
+    namesTimer = nil
+    if not (Shown() and curRoute) then return end
+    namesAt = GetTime()
+    B.CanGet.RefreshNames()
+    Trace("browser_refresh", "names", Repaint, "names")
+end
+
+local function RequestNames()
+    if namesTimer then return end
+    namesTimer = C_Timer.NewTimer(namesAt and math.max(namesAt + NAMES_GAP - GetTime(), 0) or 0, RunNames)
+end
+
 local function BuildCallbacks()
     callbacks = {
         -- What changed is the always-on listener's to record (CanGet); this only asks for the check.
@@ -327,19 +346,18 @@ local function BuildCallbacks()
             end
         end,
         stats = function() if Shown() then B.RequestRefresh(true) end end,
-        names = function() names = true B.RequestRefresh() end,
+        names = RequestNames,
+        itemName = function()
+            B.Data.NameArrived()
+            RequestNames()
+        end,
     }
     textScaleOwner = {}
 end
 
 local function OnEvent(_, event, arg1, arg2)
     if not Shown() then return end
-    if event == "GET_ITEM_INFO_RECEIVED" then
-        if B.Data.NameArrived(arg1, arg2) then
-            names = true
-            B.RequestRefresh()
-        end
-    elseif event == "PLAYER_REGEN_DISABLED" then
+    if event == "PLAYER_REGEN_DISABLED" then
         SetCombat(true)
     elseif event == "PLAYER_REGEN_ENABLED" then
         Win.AssertPropagation()
@@ -378,6 +396,7 @@ local function OnShow()
     HA.Events:RegisterCallback("VENDOR_SCANNED", callbacks.scan)
     HA.Events:RegisterCallback("HS_VENDOR_STATS_WARMED", callbacks.stats)
     HA.Events:RegisterCallback("NPC_NAMES_ARRIVED", callbacks.names)
+    HA.Events:RegisterCallback("ITEM_NAME_ARRIVED", callbacks.itemName)
     HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", B.CanGet.ResetFactionOnly)
     B.CanGet.ResetFactionOnly()
     for _, name in ipairs(GAME_EVENTS) do events:RegisterEvent(name) end
@@ -405,6 +424,7 @@ local function OnHide()
     HA.Events:UnregisterCallback("VENDOR_SCANNED", callbacks.scan)
     HA.Events:UnregisterCallback("HS_VENDOR_STATS_WARMED", callbacks.stats)
     HA.Events:UnregisterCallback("NPC_NAMES_ARRIVED", callbacks.names)
+    HA.Events:UnregisterCallback("ITEM_NAME_ARRIVED", callbacks.itemName)
     HA.Events:UnregisterCallback("SOURCE_CACHES_INVALIDATED", B.CanGet.ResetFactionOnly)
     events:UnregisterAllEvents()
     asked = false

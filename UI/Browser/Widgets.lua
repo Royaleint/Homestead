@@ -260,10 +260,28 @@ function W.NewTile(parent, size)
     return tile
 end
 
--- d = { icon (file) or atlas }; the border, if the tile has one, takes the colour r, g, b. Sets every field, so a
--- recycled tile keeps nothing.
+-- A placeholder drawn for an item waits for that item's data and then draws its own icon, unless the tile was set
+-- again first. An item the game has no record of cannot be waited on (asking raises an error).
+local function WatchIcon(tile, itemID)
+    if tile.cancelIcon then tile.cancelIcon() end
+    tile.cancelIcon, tile.iconFor = nil, itemID
+    if not (itemID and C_Item.DoesItemExistByID(itemID)) then return end
+    local cancel = Item:CreateFromItemID(itemID):ContinueWithCancelOnItemLoad(function()
+        if tile.iconFor ~= itemID then return end
+        tile.cancelIcon, tile.iconFor = nil, nil
+        local icon = C_Item.GetItemIconByID(itemID)
+        if icon then tile.icon:SetTexture(icon) end
+    end)
+    -- An item already loaded ran the callback inside the call, leaving nothing to cancel.
+    if tile.iconFor == itemID then tile.cancelIcon = cancel end
+end
+
+-- d = { icon (file) or atlas, itemID }; the border, if the tile has one, takes the colour r, g, b. Sets every field,
+-- so a recycled tile keeps nothing.
 function W.SetTile(tile, d, r, g, b)
-    if d.atlas then tile.icon:SetAtlas(d.atlas) else tile.icon:SetTexture(d.icon or T.placeholderIcon) end
+    local icon = not d.atlas and (d.icon or T.placeholderIcon)
+    if d.atlas then tile.icon:SetAtlas(d.atlas) else tile.icon:SetTexture(icon) end
+    WatchIcon(tile, icon == T.placeholderIcon and d.itemID or nil)
     if tile.border then tile.border:SetVertexColor(r, g, b, 1) end
 end
 

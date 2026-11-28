@@ -79,19 +79,33 @@ local format = string.format
 -- Items whose name was asked for: true while the load is out, "loaded" or "failed" once the client answered.
 local itemNameLoads = {}
 
+-- The one listener for the loads asked for here, started by the first ask. Each answer is recorded, then announced
+-- to every surface as ITEM_NAME_ARRIVED (itemID, success); an item Homestead did not ask for, or one already
+-- answered, announces nothing.
+local nameFrame
+local function ListenForNames()
+    if nameFrame then return end
+    nameFrame = CreateFrame("Frame")
+    nameFrame:SetScript("OnEvent", function(_, _, itemID, success)
+        if HA.ItemNameArrived(itemID, success) then HA.Events:Fire("ITEM_NAME_ARRIVED", itemID, success) end
+    end)
+    nameFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+end
+
 -- An item's name from the client, or fallback; nil (and true as the second result) while a requested load is
 -- still out. The load is requested once per item. The second result is false once the client reported it failed.
 function HA.GetItemName(itemID, fallback)
     local name = C_Item.GetItemNameByID(itemID) or fallback
     if name then return name, false end
     if itemNameLoads[itemID] == nil then
+        ListenForNames()
         itemNameLoads[itemID] = true
         C_Item.RequestLoadItemDataByID(itemID)
     end
     return nil, itemNameLoads[itemID] ~= "failed"
 end
 
--- The client answered a load GetItemName asked for; true when it was one of ours.
+-- The client answered a load GetItemName asked for; true when it was one of ours and not yet answered.
 function HA.ItemNameArrived(itemID, success)
     if itemNameLoads[itemID] ~= true then return false end
     itemNameLoads[itemID] = success == false and "failed" or "loaded"

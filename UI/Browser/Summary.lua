@@ -90,7 +90,7 @@ local function SetRow(r, d)
     local e = d.e
     r.itemID, r.npcID = d.itemID, d.npcID
     local cr, cg, cb = W.QualityRGB(e and D.IconData(e.itemID, true, B.State.catalogMemo))
-    W.SetTile(r.tile, { icon = e and D.ItemIcon(e.itemID) }, cr, cg, cb)
+    W.SetTile(r.tile, { icon = e and D.ItemIcon(e.itemID), itemID = e and e.itemID }, cr, cg, cb)
     r.name:SetText(e and (e.name or L["Item %d"]:format(e.itemID)) or W.StateWords("counting"))
     r.name:SetTextColor(cr, cg, cb)
     r.why:SetText(d.why)
