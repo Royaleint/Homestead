@@ -16,7 +16,9 @@ local DOT = " \194\183 "
 local Page = {}
 local scroll, main, title, lede, tip, zone, empty, seeAll, strip, cards
 local rows, bars = {}, {}
-local at, tipForced, fill, filledFor, filledWalk
+local at, tipForced, fill, filledFor
+-- The rows picked from one walk and one settling of its verdicts, in their places: { e, c (a "not yet" pick) }.
+local picked, pickedWalk, pickedGen = {}
 
 local function Text(parent, role, text, wrap)
     local fs = S.Text(parent, role, "OVERLAY")
@@ -393,21 +395,14 @@ local function DrawEmpty(kind, d, button)
     Put(empty, button and h + W.TextHeight("body") + 2 * SP.s or h)
 end
 
--- A name landing on the walk the rows came from is drawn in its row: names alone never reorder the rows.
-function Page.Draw(_, reason)
+function Page.Draw()
     if not main then return end
     if scroll:GetWidth() > 0 then main:SetWidth(scroll:GetWidth()) end
     for _, f in ipairs({ tip, zone.btn, zone.more, empty, seeAll, rows[1], rows[2], rows[3] }) do f:Hide() end
     for _, f in ipairs(bars) do f:Hide() end
     DrawStrip()
     local ranked = CG.Rank()
-    if ranked ~= filledFor then
-        if reason == "names" and fill and filledWalk == CG.Walk() then
-            filledFor = ranked
-        else
-            fill, filledFor, filledWalk = ranked and CG.Fill(), ranked, CG.Walk()
-        end
-    end
+    if ranked ~= filledFor then fill, filledFor = ranked and CG.Fill(), ranked end
     local state = fill and "ready" or D.ReadState()
     at = 0
     -- The title with the vendor buttons at its right, its row as tall as they are even when hidden so the rows
@@ -446,8 +441,20 @@ function Page.Draw(_, reason)
                     and L["Everything you're missing needs a reputation, achievement or quest first, or is sold only during an event."] or nil,
                 onMissing = function() B.Go({ kind = "catalog", key = "all", seed = { filters = { notCollected = true } } }) end }, true)
         end
-        for i, e in ipairs(fill.rows) do list[i] = CanData(e) end
-        for _, c in ipairs(fill.notYet) do list[#list + 1] = NextData(c) end
+        -- A name only breaks ties, or lets a "not yet" row in: the rows already picked keep their places and the
+        -- new picks take the free ones.
+        if pickedWalk ~= CG.Walk() or pickedGen ~= CG.VerdictGen() then
+            picked, pickedWalk, pickedGen = {}, CG.Walk(), CG.VerdictGen()
+        end
+        local taken = {}
+        for _, p in ipairs(picked) do taken[p.e] = true end
+        for _, e in ipairs(fill.rows) do
+            if #picked < 3 and not taken[e] then picked[#picked + 1] = { e = e } end
+        end
+        for _, c in ipairs(fill.notYet) do
+            if #picked < 3 and not taken[c.entry] then picked[#picked + 1] = { e = c.entry, c = c } end
+        end
+        for i, p in ipairs(picked) do list[i] = p.c and NextData(p.c) or CanData(p.e) end
     elseif state == "notRead" then
         DrawEmpty("notRead")
     else
