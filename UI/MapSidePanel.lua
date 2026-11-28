@@ -1392,7 +1392,7 @@ local function RenderItemRow(row, rec)
     local itemID = result.itemID
     local itemName, loading = HA.GetItemName(itemID, result.itemName)
     if not itemName then
-        itemName = "Item " .. tostring(itemID)
+        itemName = RETRIEVING_ITEM_INFO or ("Item " .. tostring(itemID))
         if loading then WatchItemName(itemID) end
     end
     local itemIcon = C_Item.GetItemIconByID(itemID)
