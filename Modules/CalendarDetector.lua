@@ -221,15 +221,24 @@ local function ScanTodaysHolidays()
     -- filter menu, so leave the setting alone and keep prior state.
     if IsBlizzardCalendarShown() then return nil, "filter_off_window_open" end
 
-    -- Switch each off filter on for the read and back off on every path.
+    -- Switch each off filter on for the read and back off on every path. A
+    -- switch that did not take would read a filtered list and clear a running
+    -- holiday, so the read only happens once every filter reads on.
     scanning = true
     local ok, found, reason = pcall(function()
         for _, cvar in ipairs(switched) do C_CVar.SetCVar(cvar, "1") end
+        for _, cvar in ipairs(switched) do
+            if C_CVar.GetCVar(cvar) ~= "1" then return nil, "filter_switch_failed" end
+        end
         return ReadTodaysEvents(today, movedView)
     end)
-    for _, cvar in ipairs(switched) do C_CVar.SetCVar(cvar, "0") end
+    local failed, failure = not ok, not ok and found or nil
+    for _, cvar in ipairs(switched) do
+        local restored, err = pcall(C_CVar.SetCVar, cvar, "0")
+        if not restored and not failed then failed, failure = true, err end
+    end
     scanning = false
-    if not ok then error(found, 0) end
+    if failed then error(failure, 0) end
     return found, reason
 end
 
