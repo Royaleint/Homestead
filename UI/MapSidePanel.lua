@@ -1390,10 +1390,10 @@ local function RenderItemRow(row, rec)
     local sourceFilter = State.panelSourceFilter
 
     local itemID = result.itemID
-    local itemName = HA.GetItemName(itemID, result.itemName)
+    local itemName, loading = HA.GetItemName(itemID, result.itemName)
     if not itemName then
         itemName = "Item " .. tostring(itemID)
-        WatchItemName(itemID)
+        if loading then WatchItemName(itemID) end
     end
     local itemIcon = C_Item.GetItemIconByID(itemID)
     local presentation = GetPanelItemPresentation(itemID, nil, sourceFilter, result)

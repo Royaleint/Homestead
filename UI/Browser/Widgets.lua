@@ -261,8 +261,10 @@ function W.NewTile(parent, size)
 end
 
 -- A placeholder drawn for an item waits for that item's data and then draws its own icon, unless the tile was set
--- again first. An item the game has no record of cannot be waited on (asking raises an error).
+-- again first. A tile set again for the item it already waits on keeps that wait. An item the game has no record of
+-- cannot be waited on (asking raises an error).
 local function WatchIcon(tile, itemID)
+    if itemID and tile.iconFor == itemID and tile.cancelIcon then return end
     if tile.cancelIcon then tile.cancelIcon() end
     tile.cancelIcon, tile.iconFor = nil, itemID
     if not (itemID and C_Item.DoesItemExistByID(itemID)) then return end

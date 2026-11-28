@@ -92,12 +92,29 @@ local function ListenForNames()
     nameFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 end
 
+-- Items asked for again after the client dropped a name it had answered. One ask per eviction: an item stays in
+-- this set from its re-ask until the client gives its name again, and answering success with the name still
+-- missing in that time marks it failed, so a redraw cannot ask forever.
+local reasked = {}
+
 -- An item's name from the client, or fallback; nil (and true as the second result) while a requested load is
--- still out. The load is requested once per item. The second result is false once the client reported it failed.
+-- still out. The load is requested once per item, and once more if the client evicts a name it had answered. The
+-- second result is false once the client reported it failed.
 function HA.GetItemName(itemID, fallback)
-    local name = C_Item.GetItemNameByID(itemID) or fallback
+    local clientName = C_Item.GetItemNameByID(itemID)
+    if clientName then reasked[itemID] = nil end
+    local name = clientName or fallback
     if name then return name, false end
-    if itemNameLoads[itemID] == nil then
+    local record = itemNameLoads[itemID]
+    if record == "loaded" then
+        if reasked[itemID] then
+            itemNameLoads[itemID] = "failed"
+        else
+            reasked[itemID] = true
+            itemNameLoads[itemID] = true
+            C_Item.RequestLoadItemDataByID(itemID)
+        end
+    elseif record == nil then
         ListenForNames()
         itemNameLoads[itemID] = true
         C_Item.RequestLoadItemDataByID(itemID)
