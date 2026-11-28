@@ -4741,7 +4741,6 @@ WatchItemName = function(itemID)
         State.itemNameFrame:SetScript("OnEvent", function(frame, _, arrivedID, success)
             if not State.pendingItemNames[arrivedID] then return end
             State.pendingItemNames[arrivedID] = nil
-            HA.ItemNameArrived(arrivedID, success)
             if next(State.pendingItemNames) == nil then frame:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end
             if success ~= false and State.panelFrame and State.panelFrame:IsShown() then
                 ScheduleContentRefresh()
