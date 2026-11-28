@@ -47,7 +47,7 @@ local holidayIDToEvent = {
     ["201"] = "Children's Week",
     ["398"] = "Pirates' Day",
     ["409"] = "Day of the Dead",
-    -- Timewalking weeks: the Holidays table rows named "Timewalking Dungeon Event", one per region group.
+    -- Timewalking weeks: the Holidays table rows named "Timewalking Dungeon Event", one or more per region group.
     ["1508"] = "Classic Timewalking",
     ["1583"] = "Classic Timewalking",
     ["1584"] = "Classic Timewalking",
