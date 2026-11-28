@@ -1,6 +1,6 @@
 --[[
     Homestead - CalendarDetector
-    Detects active seasonal holidays via C_Calendar API
+    Detects active seasonal holidays and Timewalking weeks via C_Calendar API
 
     Uses CALENDAR_UPDATE_EVENT_LIST as primary reactive detection,
     with a periodic re-check as safety net for missed events.
@@ -47,6 +47,55 @@ local holidayIDToEvent = {
     ["201"] = "Children's Week",
     ["398"] = "Pirates' Day",
     ["409"] = "Day of the Dead",
+    -- Timewalking weeks: the Holidays table rows named "Timewalking Dungeon Event", one per region group.
+    ["1508"] = "Classic Timewalking",
+    ["1583"] = "Classic Timewalking",
+    ["1584"] = "Classic Timewalking",
+    ["1585"] = "Classic Timewalking",
+    ["559"] = "Burning Crusade Timewalking",
+    ["622"] = "Burning Crusade Timewalking",
+    ["623"] = "Burning Crusade Timewalking",
+    ["624"] = "Burning Crusade Timewalking",
+    ["562"] = "Wrath Timewalking",
+    ["616"] = "Wrath Timewalking",
+    ["617"] = "Wrath Timewalking",
+    ["618"] = "Wrath Timewalking",
+    ["587"] = "Cataclysm Timewalking",
+    ["628"] = "Cataclysm Timewalking",
+    ["629"] = "Cataclysm Timewalking",
+    ["630"] = "Cataclysm Timewalking",
+    ["643"] = "Mists of Pandaria Timewalking",
+    ["652"] = "Mists of Pandaria Timewalking",
+    ["654"] = "Mists of Pandaria Timewalking",
+    ["656"] = "Mists of Pandaria Timewalking",
+    ["1056"] = "Warlords of Draenor Timewalking",
+    ["1063"] = "Warlords of Draenor Timewalking",
+    ["1065"] = "Warlords of Draenor Timewalking",
+    ["1068"] = "Warlords of Draenor Timewalking",
+    ["1263"] = "Legion Timewalking",
+    ["1265"] = "Legion Timewalking",
+    ["1267"] = "Legion Timewalking",
+    ["1269"] = "Legion Timewalking",
+    ["1271"] = "Legion Timewalking",
+    ["1273"] = "Legion Timewalking",
+    ["1275"] = "Legion Timewalking",
+    ["1277"] = "Legion Timewalking",
+    ["1666"] = "Battle for Azeroth Timewalking",
+    ["1667"] = "Battle for Azeroth Timewalking",
+    ["1668"] = "Battle for Azeroth Timewalking",
+    ["1669"] = "Battle for Azeroth Timewalking",
+    ["1703"] = "Shadowlands Timewalking",
+    ["1704"] = "Shadowlands Timewalking",
+    ["1705"] = "Shadowlands Timewalking",
+    ["1706"] = "Shadowlands Timewalking",
+    ["1707"] = "Shadowlands Timewalking",
+    ["1708"] = "Shadowlands Timewalking",
+    ["1709"] = "Shadowlands Timewalking",
+    ["1710"] = "Shadowlands Timewalking",
+    ["1719"] = "Dragonflight Timewalking",
+    ["1720"] = "Dragonflight Timewalking",
+    ["1721"] = "Dragonflight Timewalking",
+    ["1722"] = "Dragonflight Timewalking",
 }
 
 
