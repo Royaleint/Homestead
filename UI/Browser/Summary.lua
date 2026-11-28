@@ -16,7 +16,7 @@ local DOT = " \194\183 "
 local Page = {}
 local scroll, main, title, lede, tip, zone, empty, seeAll, strip, cards
 local rows, bars = {}, {}
-local at, tipForced, fill, filledFor
+local at, tipForced, fill, filledFor, filledWalk
 
 local function Text(parent, role, text, wrap)
     local fs = S.Text(parent, role, "OVERLAY")
@@ -393,14 +393,21 @@ local function DrawEmpty(kind, d, button)
     Put(empty, button and h + W.TextHeight("body") + 2 * SP.s or h)
 end
 
-function Page.Draw()
+-- A name landing on the walk the rows came from is drawn in its row: names alone never reorder the rows.
+function Page.Draw(_, reason)
     if not main then return end
     if scroll:GetWidth() > 0 then main:SetWidth(scroll:GetWidth()) end
     for _, f in ipairs({ tip, zone.btn, zone.more, empty, seeAll, rows[1], rows[2], rows[3] }) do f:Hide() end
     for _, f in ipairs(bars) do f:Hide() end
     DrawStrip()
     local ranked = CG.Rank()
-    if ranked ~= filledFor then fill, filledFor = ranked and CG.Fill(), ranked end
+    if ranked ~= filledFor then
+        if reason == "names" and fill and filledWalk == CG.Walk() then
+            filledFor = ranked
+        else
+            fill, filledFor, filledWalk = ranked and CG.Fill(), ranked, CG.Walk()
+        end
+    end
     local state = fill and "ready" or D.ReadState()
     at = 0
     -- The title with the vendor buttons at its right, its row as tall as they are even when hidden so the rows
