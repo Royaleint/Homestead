@@ -212,10 +212,16 @@ local requestedItemDataIDs = {}
 local function RequestItemDataForTooltip(itemID)
     if requestedItemDataIDs[itemID] then return end
     requestedItemDataIDs[itemID] = true
+    -- ContinueOnItemLoad throws for an ID the game has no record of.
+    if not C_Item.DoesItemExistByID(itemID) then return end
     Item:CreateFromItemID(itemID):ContinueOnItemLoad(function()
         RebuildActivePinTooltip()
     end)
 end
+
+-- A purchase or scan that changes ownership leaves an open tooltip showing the old owned colour.
+-- RebuildActivePinTooltip does nothing while no pin tooltip is tracked, and its debounce folds a burst into one.
+HA.Events:RegisterCallback("OWNERSHIP_UPDATED", RebuildActivePinTooltip)
 
 -- Called by PinFrameFactory OnLeave scripts to clear tooltip tracking state
 function VendorPinTooltips:OnPinLeave()

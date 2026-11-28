@@ -1392,7 +1392,7 @@ local function RenderItemRow(row, rec)
     local itemID = result.itemID
     local itemName = HA.GetItemName(itemID, result.itemName)
     if not itemName then
-        itemName = "Item " .. tostring(itemID)
+        itemName = RETRIEVING_ITEM_INFO or ("Item " .. tostring(itemID))
         WatchItemName(itemID)
     end
     local itemIcon = C_Item.GetItemIconByID(itemID)
@@ -4741,6 +4741,7 @@ WatchItemName = function(itemID)
         State.itemNameFrame:SetScript("OnEvent", function(frame, _, arrivedID, success)
             if not State.pendingItemNames[arrivedID] then return end
             State.pendingItemNames[arrivedID] = nil
+            HA.ItemNameArrived(arrivedID, success)
             if next(State.pendingItemNames) == nil then frame:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end
             if success ~= false and State.panelFrame and State.panelFrame:IsShown() then
                 ScheduleContentRefresh()
