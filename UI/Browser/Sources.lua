@@ -9,7 +9,6 @@ local L, S, W = HA.L, B.Style, B.Widgets
 local D, CG, Facts = B.Data, B.CanGet, B.Facts
 local SP, K, LO = S.space, S.color, S.layout
 local Vis = B.Vis
-local NK = HA.NameSortKey
 
 local function MapName(mapID)
     return mapID and HA.VendorFilter.GetMapName(mapID)
@@ -352,11 +351,11 @@ local function Place(s, order)
     end
 end
 
--- nil for equal names; otherwise names in list order, accented Latin letters with their base letter.
+-- nil for equal names; otherwise names in list order (HA.CompareNames).
 local function Lt(x, y)
     if x == y then return nil end
-    local kx, ky = NK(x), NK(y)
-    if kx ~= ky then return kx < ky end
+    local c = HA.CompareNames(x, y)
+    if c ~= 0 then return c < 0 end
     return x < y
 end
 
@@ -369,8 +368,8 @@ local function Before(a, b)
     if pa ~= pb then return pa < pb end
     lt = Lt(a.g or "", b.g or "")
     if lt ~= nil then return lt end
-    local na, nb = NK(a.st or a.title), NK(b.st or b.title)
-    if na ~= nb then return na < nb end
+    local c = HA.CompareNames(a.st or a.title, b.st or b.title)
+    if c ~= 0 then return c < 0 end
     return tostring(a.key) < tostring(b.key)
 end
 
@@ -745,8 +744,8 @@ function Rows(s, cells)
     end
     if not v then table.sort(rows, function(a, b)
         if a.rank ~= b.rank then return a.rank < b.rank end
-        local ka, kb = NK(a.name), NK(b.name)
-        if ka ~= kb then return ka < kb end
+        local c = HA.CompareNames(a.name, b.name)
+        if c ~= 0 then return c < 0 end
         return a.itemID < b.itemID
     end) end
     return rows
@@ -1050,7 +1049,12 @@ function Draw(fresh, saved)
         + (n > 0 and SP.xs + V.count:GetHeight() or 0) + (V.can:IsShown() and SP.xs + V.can:GetHeight() or 0)))
 
     Line(V.note, "body", (D.VendorNote(v)), w)
-    local cur = D.VendorCurrencies(v)
+    -- A currency whose name is still loading shows the game's waiting words; the name's arrival draws the card again.
+    local cur, loading = D.VendorCurrencies(v)
+    if loading then
+        cur = { unpack(cur) }
+        cur[#cur + 1] = RETRIEVING_ITEM_INFO
+    end
     Line(V.cur, "body", cur[1] and L["%s: %s"]:format(S.Colored(K.gold, L["Currency"]), W.Join(cur, L["%s, %s"])), w)
     local parts, unknown = {}, false
     for _, r in ipairs(D.VendorRequirements(v)) do
