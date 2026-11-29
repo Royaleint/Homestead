@@ -17,6 +17,10 @@ local Page = {}
 local scroll, main, title, lede, tip, zone, empty, seeAll, strip, cards
 local rows, bars = {}, {}
 local at, tipForced, fill, filledFor
+-- The rows picked from one walk and one settling of its verdicts, in their places: { e, c (a "not yet" pick) }.
+local picked, pickedWalk, pickedGen = {}
+-- What the fill drew, living and dying with it: { btn, more (the zone buttons shown), rows, total, who }.
+local last
 
 local function Text(parent, role, text, wrap)
     local fs = S.Text(parent, role, "OVERLAY")
@@ -90,8 +94,10 @@ local function SetRow(r, d)
     local e = d.e
     r.itemID, r.npcID = d.itemID, d.npcID
     local cr, cg, cb = W.QualityRGB(e and D.IconData(e.itemID, true, B.State.catalogMemo))
-    W.SetTile(r.tile, { icon = e and D.ItemIcon(e.itemID) }, cr, cg, cb)
-    r.name:SetText(e and (e.name or L["Item %d"]:format(e.itemID)) or W.StateWords("counting"))
+    W.SetTile(r.tile, { icon = e and D.ItemIcon(e.itemID), itemID = e and e.itemID }, cr, cg, cb)
+    -- A reading row is the tile's frame with no icon in it.
+    if not e then r.tile.icon:SetTexture(nil) end
+    r.name:SetText(e and (e.name or L["Item %d"]:format(e.itemID)) or "")
     r.name:SetTextColor(cr, cg, cb)
     r.why:SetText(d.why)
     r.why:SetTextColor(unpack(d.color or K.body))
@@ -398,29 +404,47 @@ function Page.Draw()
     for _, f in ipairs(bars) do f:Hide() end
     DrawStrip()
     local ranked = CG.Rank()
-    if ranked ~= filledFor then fill, filledFor = ranked and CG.Fill(), ranked end
+    -- With nothing ranked (a check under way, or one stopped before the next starts) the last ranked draw stays,
+    -- until a publish ranks again or the collection reads as not read.
+    if ranked ~= filledFor and (ranked or D.ReadState(true) == "notRead") then
+        fill, filledFor, last = ranked and CG.Fill(), ranked, nil
+    end
+    local kept = fill and not ranked
+    if fill and not kept then last = { total = CG.Walk().progress.total } end
     local state = fill and "ready" or D.ReadState()
     at = 0
     -- The title with the vendor buttons at its right, its row as tall as they are even when hidden so the rows
     -- never move with the zone; then the lede with See all at its right.
-    if fill then DrawZone(D.NearYou()) end
+    if kept then
+        zone.btn:SetShown(last.btn)
+        zone.more:SetShown(last.more)
+    elseif fill then
+        DrawZone(D.NearYou())
+        last.btn, last.more = zone.btn:IsShown(), zone.more:IsShown()
+    end
     zone.more:Fit()
     local titleH = math.max(W.TextHeight("header"), zone.more:GetHeight())
     Put(title, titleH, true)
     zone.more:SetPoint("TOPRIGHT", main, "TOPRIGHT", 0, -(titleH - zone.more:GetHeight()) / 2)
-    local seeW = 0
+    -- The lede leaves See all its room on every draw, at a four-digit count or the count shown if wider, so it
+    -- never wraps again when the button comes.
+    local seeText = L["See all you can get now (%d)"]
+    seeAll:SetText(seeText:format(9999))
+    seeAll:Fit()
+    local seeW = seeAll:GetWidth()
     if fill and fill.count > 0 then
-        seeAll:SetText(L["See all you can get now (%d)"]:format(fill.count))
+        seeAll:SetText(seeText:format(fill.count))
         seeAll:Fit()
         seeAll:Show()
-        seeW = seeAll:GetWidth() + SP.m
+        seeW = math.max(seeW, seeAll:GetWidth())
     end
+    seeW = seeW + SP.m
     local ledeText = L["Decor this character can buy or earn today, best first."]
     if select(2, D.ReadState()) then ledeText = ledeText .. DOT .. L["Collection not refreshed this session"] end
     lede:SetText(ledeText)
     local ledeW = (main:GetWidth() > 0 and math.min(MEASURE_W, main:GetWidth()) or MEASURE_W) - seeW
     lede:SetWidth(ledeW)
-    local ledeH = math.max(W.TextHeight("body", ledeText, ledeW), seeW > 0 and seeAll:GetHeight() or 0)
+    local ledeH = math.max(W.TextHeight("body", ledeText, ledeW), seeAll:GetHeight())
     seeAll:SetPoint("TOPRIGHT", main, "TOPRIGHT", 0, -at)
     Put(lede, ledeH, true)
     local saved = B.Saved()
@@ -429,20 +453,38 @@ function Page.Draw()
     end
     local list = {}
     if fill then
+        if not kept then
+            -- A name only breaks ties, or lets a "not yet" row in: the rows already picked keep their places and
+            -- the new picks take the free ones.
+            if pickedWalk ~= CG.Walk() or pickedGen ~= CG.VerdictGen() then
+                picked, pickedWalk, pickedGen = {}, CG.Walk(), CG.VerdictGen()
+            end
+            local taken = {}
+            for _, p in ipairs(picked) do taken[p.e] = true end
+            for _, e in ipairs(fill.rows) do
+                if #picked < 3 and not taken[e] then picked[#picked + 1] = { e = e } end
+            end
+            for _, c in ipairs(fill.notYet) do
+                if #picked < 3 and not taken[c.entry] then picked[#picked + 1] = { e = c.entry, c = c } end
+            end
+            for i, p in ipairs(picked) do list[i] = p.c and NextData(p.c) or CanData(p.e) end
+            last.rows = list
+            if fill.count == 0 then last.who = Facts.OtherFaction(CG.MissingFactions()) end
+        end
+        list = last.rows
         if fill.allCollected then
-            DrawEmpty("nothingMissing", { arg = CG.Walk().progress.total })
+            DrawEmpty("nothingMissing", { arg = last.total })
         elseif fill.count == 0 then
-            local who = Facts.OtherFaction(CG.MissingFactions())
+            local who = last.who
             DrawEmpty("nothingNow", { arg = who, text = not who
                     and L["Everything you're missing needs a reputation, achievement or quest first, or is sold only during an event."] or nil,
                 onMissing = function() B.Go({ kind = "catalog", key = "all", seed = { filters = { notCollected = true } } }) end }, true)
         end
-        for i, e in ipairs(fill.rows) do list[i] = CanData(e) end
-        for _, c in ipairs(fill.notYet) do list[#list + 1] = NextData(c) end
     elseif state == "notRead" then
         DrawEmpty("notRead")
     else
-        for i = 1, 3 do list[i] = { why = L["Reading your collection"] } end
+        -- Reading: three rows shaped as the ready ones, the first saying so.
+        for i = 1, 3 do list[i] = { why = i == 1 and L["Reading your collection"] or "" } end
     end
     -- Only the rows that fit above the strip: the page never scrolls for them.
     local height = math.max(TILE + 2 * R.pad, 2 * R.pad + 2 * R.gap + W.TextHeight("subheader") + 2 * W.TextHeight("body"))

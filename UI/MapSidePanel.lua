@@ -91,7 +91,7 @@ State.isInitialized = false
 -- immediately and never actually debounce.
 State.pendingContentRefresh = false
 State.pendingItemNames = {}     -- itemID -> true: item rows drawn with a stand-in name
-State.itemNameFrame = nil
+State.watchingItemNames = false -- WatchItemName holds the ITEM_NAME_ARRIVED callback
 -- One free-list bucket per record kind, acquired and released through FramePoolUtils.
 -- Replaces the six per-kind row pools the manual scroll layout used.
 State.rowPool = { vendor = {}, summary = {}, subrow = {}, boss = {}, item = {}, header = {} }
@@ -1390,10 +1390,10 @@ local function RenderItemRow(row, rec)
     local sourceFilter = State.panelSourceFilter
 
     local itemID = result.itemID
-    local itemName = HA.GetItemName(itemID, result.itemName)
+    local itemName, loading = HA.GetItemName(itemID, result.itemName)
     if not itemName then
-        itemName = "Item " .. tostring(itemID)
-        WatchItemName(itemID)
+        itemName = RETRIEVING_ITEM_INFO or ("Item " .. tostring(itemID))
+        if loading then WatchItemName(itemID) end
     end
     local itemIcon = C_Item.GetItemIconByID(itemID)
     local presentation = GetPanelItemPresentation(itemID, nil, sourceFilter, result)
@@ -4739,23 +4739,27 @@ local function ScheduleContentRefresh()
     end)
 end
 
--- An item row drawn with a stand-in name waits here for the client to load the real one. The event is listened to
--- only while a name is out; names arriving together share ScheduleContentRefresh's debounce, and nothing is
--- redrawn while the panel is hidden (showing it draws the rows again).
+-- An item row drawn with a stand-in name waits here for the client to load the real one, as told by the shared
+-- ITEM_NAME_ARRIVED (the row asked through HA.GetItemName). The callback is held only while a name is out; names
+-- arriving together share ScheduleContentRefresh's debounce, and nothing is redrawn while the panel is hidden
+-- (showing it draws the rows again).
+local function OnItemName(arrivedID, success)
+    if not State.pendingItemNames[arrivedID] then return end
+    State.pendingItemNames[arrivedID] = nil
+    if next(State.pendingItemNames) == nil then
+        HA.Events:UnregisterCallback("ITEM_NAME_ARRIVED", OnItemName)
+        State.watchingItemNames = false
+    end
+    if success ~= false and State.panelFrame and State.panelFrame:IsShown() then
+        ScheduleContentRefresh()
+    end
+end
+
 WatchItemName = function(itemID)
     State.pendingItemNames[itemID] = true
-    if not State.itemNameFrame then
-        State.itemNameFrame = CreateFrame("Frame")
-        State.itemNameFrame:SetScript("OnEvent", function(frame, _, arrivedID, success)
-            if not State.pendingItemNames[arrivedID] then return end
-            State.pendingItemNames[arrivedID] = nil
-            if next(State.pendingItemNames) == nil then frame:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end
-            if success ~= false and State.panelFrame and State.panelFrame:IsShown() then
-                ScheduleContentRefresh()
-            end
-        end)
-    end
-    State.itemNameFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    if State.watchingItemNames then return end
+    State.watchingItemNames = true
+    HA.Events:RegisterCallback("ITEM_NAME_ARRIVED", OnItemName)
 end
 
 -- Redraws the list when the wallet now gives a shown count or border a different answer. A wallet that has
