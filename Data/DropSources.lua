@@ -1,7 +1,7 @@
 --[[
     Homestead - DropSources
     Generated: 2026-11-22 09:26:22
-    Total entries: 114
+    Total entries: 115
     Rows for patch 12.1.5 added by hand.
 
     World drop source data for housing decor items.
@@ -124,4 +124,6 @@ HA.DropSources = {
     [284194] = {mobName = "Yalnu", zone = "The Everbloom", journalInstanceID = 556, journalEncounterID = 1210},
     [284357] = {mobName = "Ancient Chest", zone = "The Labyrinth of Kindo'jan", notes = "After first looting the decor, additional copies can be purchased from Telemancer Astrandis."},
     [284359] = {mobName = "Ancestral Bounty", notes = "Chance from Ancestral Bounty reward chests. Other world loot routes are unconfirmed."},
+    [284605] = {mobName = "Cordana Felsong", zone = "Vault of the Wardens", journalInstanceID = 707, journalEncounterID = 1470},
+    [285096] = {mobName = "Keristrasza", zone = "The Nexus", journalInstanceID = 281, journalEncounterID = 621},
 }
