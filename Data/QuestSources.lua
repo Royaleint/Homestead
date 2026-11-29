@@ -1,10 +1,10 @@
 --[[
     Homestead - QuestSources
-    Generated: 2026-11-22 09:22:57
-    Total entries: 121
+    Generated: 2026-11-29 16:27:49
+    Total entries: 124
     Hand-corrected (2026-09-13): one refuted entry removed.
     Rows for patch 12.1.5 added by hand.
-    HA.QuestFacts: start spot, starter and zone for 21 quests.
+    HA.QuestFacts: start spot, starter and zone for 23 quests.
 
     Quest source data for housing decor items.
     DO NOT EDIT — this file is generated and changes will be overwritten.
@@ -129,11 +129,14 @@ HA.QuestSources = {
     [264477] = {questID = 39487, questName = "Crystal Fury"},
     [264718] = {questID = 95203, questName = "The Ties That Bind"},
     [279067] = {questID = 95200, questName = "An Offering for Halazzi"},
+    [281399] = {questID = 95305, questName = "Synthesis Scrap"},
+    [281401] = {questID = 95307, questName = "Worldcore Revealed"},
     [283269] = {questID = 49676, questName = "Dressed for Battle"},
     [283341] = {questID = 60778, questName = "Wildseed Rescue"},
     [283343] = {questID = 51364, questName = "An Explosive Exit"},
     [284500] = {questID = 57982, questName = "Breaking Down Barriers"},
     [284542] = {questID = 59426, questName = "Your Personal Assistant"},
+    [285091] = {questIDs = {Alliance = 27502, Horde = 27503}, questName = "Up to the Citadel"},
 }
 
 function HA.RefreshFactionQuestSources()
@@ -147,6 +150,8 @@ HA.RefreshFactionQuestSources()
 HA.QuestFacts = {
     [13103] = {zone = {mapID = 125, expansion = "Wrath of the Lich King"}},
     [13115] = {zone = {mapID = 125, expansion = "Wrath of the Lich King"}},
+    [27502] = {zone = {mapID = 241, expansion = "Cataclysm"}},
+    [27503] = {zone = {mapID = 241, expansion = "Cataclysm"}},
     [30000] = {start = {mapID = 371, x = 0.580, y = 0.590}},
     [36685] = {zone = {mapID = 582}},
     [38197] = {starter = {id = 122415, kind = "item"}, zone = {mapID = 582}},

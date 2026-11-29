@@ -1,6 +1,6 @@
 --[[
     Homestead - PrerequisiteSources
-    Generated: 2026-11-29 02:39:20
+    Generated: 2026-11-29 16:20:16
     Prerequisite rows: 652
     Total prerequisite entries: 703
 
@@ -651,7 +651,7 @@ HA.PrerequisiteSources = {
     [284648] = {{type = "quest", id = 42430, name = "The Fangs of Ashamane"}},
     [284650] = {{type = "quest", id = 40838, name = "The Dark Riders"}},
     [284652] = {{type = "quest", id = 41689, name = "Cleansing the Mother Tree"}},
-    [285091] = {{type = "quest", id = 27502, name = "Up to the Citadel"}},
+    [285091] = {{type = "quest", name = "Up to the Citadel"}},
     [285166] = {{type = "reputation", faction = "The Golden Lotus", standing = "Revered", factionID = 1269}},
     ["106901:251494"] = {{type = "reputation", faction = "Dreamweavers", standing = "Friendly", factionID = 1883}},
     ["135459:257394"] = {{type = "reputation", faction = "Talanji's Expedition", standing = "Honored", factionID = 2156}},
