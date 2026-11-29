@@ -17112,6 +17112,7 @@ local ManualOverrides = {
         [280160] = { price = 1000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = false, displayOrder = 10 }, -- Large Wooden Wall Tile (was 0/none)
         [280162] = { price = 750000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 12, hasExtendedCost = false, displayOrder = 11 }, -- Wide Wooden Staircase (was 0/none)
         [280164] = { price = 750000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = false, displayOrder = 12 }, -- Spiral Wooden Stairs (was 0/none)
+        [287521] = { price = 750000, currencies = {}, isUsable = true }, -- Counterspiral Wooden Stairs
     },
     [258181] = { -- Construct Ali'a
         [265681] = { price = 0, currencies = {{id = 3392, amount = 600}}, isUsable = true, isPurchasable = false, merchantSlot = 18, hasExtendedCost = true, displayOrder = 1 }, -- Preyseeker's Magister Effigy (was 0/c3392:1200)
@@ -17229,6 +17230,8 @@ local ManualOverrides = {
     },
     [219318] = { -- Jorid (1)
         [246867] = { price = 0, currencies = {{id = 2815, amount = 500}}, isUsable = true, isPurchasable = false, merchantSlot = 1, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Tome of Earthen Directives (was g=0 c2815:750)
+        [281399] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true }, -- Ancient Uldaman Tome
+        [281401] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true }, -- Broken Uldaman Statue
     },
     [223728] = { -- Auditor Balwurz (4)
         [245295] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 13, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Literature of Dornogal (was g=0 c2815:1000)
@@ -17269,6 +17272,7 @@ local ManualOverrides = {
         [253037] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, isPurchasable = false, merchantSlot = 3, hasExtendedCost = true, displayOrder = 5, costBuild = "12.1.0.69299" }, -- Dornogal Brazier (was g=0 c2815:600)
         [253038] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 2, hasExtendedCost = true, displayOrder = 6, costBuild = "12.1.0.69299" }, -- Dornogal Hanging Lantern (was g=0 c2815:500)
         [253163] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = true, displayOrder = 7, costBuild = "12.1.0.69299" }, -- Fallside Storage Tent (was g=0 c2815:900)
+        [268727] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true }, -- Boulder Springs Chaise
     },
     [221390] = { -- Waxmonger Squick (1)
         [253162] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 10, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Earthen Chain Wall Shelf (was g=0 c2815:600)
@@ -17717,6 +17721,7 @@ local ManualOverrides = {
         [238863] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
     },
     [252313] = {
+        [284654] = { price = 0, currencies = {{id = 1560, amount = 200}}, isUsable = true }, -- Stormsong Kraken Sconce
     },
     [252316] = {
         [252392] = { price = 0, currencies = {{id = 1560, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
@@ -17754,14 +17759,18 @@ local ManualOverrides = {
     [231405] = { -- Boatswain Hardee
         [248758] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
         [255642] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
+        [284632] = { price = 0, currencies = {{id = 2815, amount = 100}}, isUsable = true }, -- Goblins & Grummles Four-Sided Die
+        [284630] = { price = 0, currencies = {{id = 2815, amount = 150}}, isUsable = true }, -- Goblins & Grummles Dice Set
     },
     [231407] = { -- Shredz the Scrapper
         [245311] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
         [255647] = { price = 0, currencies = {{id = 2815, amount = 300}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
+        [284634] = { price = 0, currencies = {{id = 2815, amount = 150}}, isUsable = true }, -- Empty Cartel Supply Bin
     },
     [231408] = { -- Lab Assistant Laszly
         [245321] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
         [255641] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
+        [284628] = { price = 0, currencies = {{id = 2815, amount = 150}}, isUsable = true }, -- Gathering Goblins Game Deck
     },
     [246721] = { -- Janey Forrest
         [252390] = { price = 0, currencies = {{id = 1560, amount = 200}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
@@ -18258,6 +18267,72 @@ local ManualOverrides = {
         [263234] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true },
         [264264] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true },
         [264265] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true },
+    },
+    -- Offers new in the 12.1.7 client. Rows at existing vendors carry the client's price; Ayan'wu, Torm Swindel
+    -- and Zin'nin are priced from the 2026-11 scans.
+    [62088] = { -- Lali the Assistant (Vale of Eternal Blossoms)
+        [281626] = { price = 20000000, currencies = {}, isUsable = true }, -- Tale of the First Warchief
+        [283453] = { price = 20000000, currencies = {}, isUsable = true }, -- Tome of the Sea
+        [283463] = { price = 20000000, currencies = {}, isUsable = true }, -- Origin of the Silver Hand
+        [283475] = { price = 20000000, currencies = {}, isUsable = true }, -- A Brief History of the Titans
+    },
+    [231406] = { -- Rocco Razzboom (Undermine)
+        [284636] = { price = 0, currencies = {{id = 2815, amount = 300}}, isUsable = true }, -- Illuminated Undermine Shield Sign
+    },
+    [188623] = { -- Samia Inkling (The Waking Shores)
+        [284614] = { price = 0, currencies = {{id = 2003, amount = 100}}, isUsable = true }, -- Onyx Experimenter's Mortar and Pestle
+    },
+    [257257] = { -- Merki (Razorwind Shores)
+        [287521] = { price = 750000, currencies = {}, isUsable = true }, -- Counterspiral Wooden Stairs
+    },
+    [255298] = { -- Jehzar Starfall (Razorwind Shores)
+        [287524] = { price = 500000, currencies = {}, isUsable = true }, -- Elegant Tied-Left Curtain
+    },
+    [255216] = { -- Balen Starfinder (Founder's Point)
+        [287524] = { price = 500000, currencies = {}, isUsable = true }, -- Elegant Tied-Left Curtain
+    },
+    [255943] = { -- Torm Swindel (Founder's Point)
+        [288021] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Admiralty Theater Curtains
+        [288023] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Glorious Theater Curtains
+        [288025] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Regal Theater Curtains
+        [288027] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Improvised Theater Curtains
+        [288029] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Light Theater Curtains
+        [288031] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Student's Theater Curtains
+        [288033] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Traditional Theater Curtains
+        [288035] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Striped Theater Curtains
+        [288037] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Ruined Theater Curtains
+        [288039] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Tattered Theater Curtains
+    },
+    [255949] = { -- Zin'nin (Razorwind Shores)
+        [288021] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Admiralty Theater Curtains
+        [288023] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Glorious Theater Curtains
+        [288025] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Regal Theater Curtains
+        [288027] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Improvised Theater Curtains
+        [288029] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Light Theater Curtains
+        [288031] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Student's Theater Curtains
+        [288033] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Traditional Theater Curtains
+        [288035] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Striped Theater Curtains
+        [288037] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Ruined Theater Curtains
+        [288039] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Tattered Theater Curtains
+    },
+    [276134] = { -- Ayan'wu (Dazar'alor)
+        [269526] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Palm Sprout
+        [269527] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Mature Zuldazar Palm
+        [269528] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Growing Zuldazar Palm
+        [286367] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Pitcher Plant
+        [286369] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Trapper Plant
+        [286371] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Loa-Blessed Fan Palm
+        [286373] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Bursting Blossom
+        [286375] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zuldazar Ambush Vine
+        [286377] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Banner Ivy
+        [286379] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Spiraling Zuldazar Rootvine
+        [286381] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Grasping Zuldazar Rootvine
+        [286383] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zanchuli Wall Moss
+        [286388] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Flowering Zuldazar Palm
+        [286390] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Palm of Pa'ku
+        [286392] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zuldazar Crestbloom
+        [286394] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zuldazar Thorncrown Tree
+        [286396] = { price = 0, currencies = {{id = 1560, amount = 25}}, isUsable = true }, -- Zuldazar Groundbloom Assortment
     },
 }
 

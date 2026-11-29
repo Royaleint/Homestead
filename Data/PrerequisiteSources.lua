@@ -1,8 +1,8 @@
 --[[
     Homestead - PrerequisiteSources
-    Generated: 2026-11-24 21:32:37
-    Prerequisite rows: 643
-    Total prerequisite entries: 694
+    Generated: 2026-11-28 21:26:08
+    Prerequisite rows: 646
+    Total prerequisite entries: 697
 
     Vendor purchase prerequisites: Blizzard web API rows plus hand-checked additions.
     Used by SourceManager:GetRequirements() as a high-confidence source.
@@ -591,6 +591,7 @@ HA.PrerequisiteSources = {
     [268339] = {{type = "promotion", name = "World of Warcraft: Forever Skyborne decor"}},
     [268340] = {{type = "promotion", name = "World of Warcraft: Forever Skyborne decor"}},
     [268722] = {{type = "promotion", name = "World of Warcraft: Forever Skyborne decor"}},
+    [268727] = {{type = "achievement", id = 20595, name = "Sojourner of Isle of Dorn"}},
     [268943] = {{type = "quest", name = "Cursed Keepsake"}},
     [269778] = {{type = "reputation", faction = "Zul'jarra's Forces", standing = "Renown 7", factionID = 2772, renownLevel = 7}},
     [269779] = {{type = "reputation", faction = "Zul'jarra's Forces", standing = "Renown 7", factionID = 2772, renownLevel = 7}},
@@ -634,6 +635,8 @@ HA.PrerequisiteSources = {
     [279508] = {{type = "quest", id = 93418, name = "The Venomous Abyss"}},
     [280218] = {{type = "quest", id = 96099, name = "La'una's Fate"}},
     [281107] = {{type = "promotion", name = "BlizzCon 2026 login reward", endsAt = "2026-09-27"}},
+    [281399] = {{type = "quest", name = "Synthesis Scrap"}},
+    [281401] = {{type = "quest", name = "Worldcore Revealed"}},
     [281580] = {{type = "unknown", text = "You must discover the treasure \"Stinking Vessel\" to purchase this."}},
     [281582] = {{type = "unknown", text = "You must discover the treasure \"Crumbling Urn\" to purchase this."}},
     [281682] = {{type = "achievement", id = 12102, name = "To Kill Demons..."}},
