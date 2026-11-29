@@ -18098,6 +18098,60 @@ local ManualOverrides = {
         [288059] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Purple Gift Bow
         [288063] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Winter Veil Mistletoe
     },
+    -- Timewalking vendors (shown only during their expansion's Timewalking week). Currency 1166 is Timewarped Badge.
+    -- Prices are the catalog text's; none of these vendors has been scanned.
+    [234555] = { -- Bobadormu (Stormwind City / Orgrimmar)
+        [287649] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Scarlet Crusade Cannon
+        [287652] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Scarlet Crusader's Shield
+        [287662] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Scarlet Crusade Banner
+        [287665] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Scarlet Cathedral Altar
+    },
+    [98685] = { -- Cupri (Shattrath City)
+        [287672] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Karazhan Library Stacks
+        [287674] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Romulo and Julianne Backdrop
+        [287676] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Red Riding Hood Backdrop
+        [287679] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Dorothee's Journey Backdrop
+    },
+    [98690] = { -- Auzin (Dalaran)
+        [287656] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Argent Crusade Command Tent
+        [287667] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Tuskarr Carved Anvil
+        [287669] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Argent Crusade Field Tent
+        [287681] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Replica Stone Elder
+    },
+    [101759] = { -- Kiatke (Stormwind City / Orgrimmar)
+        [287688] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Ammun'ari Ram Statue
+        [287690] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Rajh'ari Falcon Statue
+        [287699] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Anub'ari Jackal Statue
+        [287701] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Ramkahen Pyramid Fountain
+    },
+    [118828] = { -- Mistweaver Xia (Timeless Isle)
+        [287705] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Pearlfin Fisher's Font
+        [287707] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Jinyu Lotus Fountain
+        [287709] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Jinyu Mail Post
+        [287711] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Pearlfin Bubble Lampvine
+    },
+    [239840] = { -- Churbro (Boralus / Dazar'alor)
+        [287720] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Azsh'ari Treasure Chest
+        [287734] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Eternal Palace Serving Platter
+        [287736] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Eternal Palace Library Pillar
+        [287739] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Coralvine Nazjatari Lamppost
+    },
+    [252687] = { -- Collector Ta'steld (Oribos)
+        [287741] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Kyrian Aspirant's Training Dummy
+        [287743] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Maldraxxian Necrolord Arch
+        [287745] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Runed Night Fae Font
+        [287747] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Anima-Infused Venthyr Lamppost
+    },
+    [255019] = { -- Xydan (Valdrakken)
+        [287722] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Valdrakken Dragon Egg Cradle
+        [287724] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Bronze Dragon Egg
+        [287726] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Black Dragon Egg
+        [287728] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Green Dragon Egg
+        [287730] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Red Dragon Egg
+        [287732] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Blue Dragon Egg
+        [287749] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Valdrakken Walkway Arch
+        [287751] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Gardens of Unity Glass Arch
+    },
     [274062] = {
         [282661] = { price = 0, currencies = {{id = 1813, amount = 200}}, isUsable = true },
         [282663] = { price = 0, currencies = {{id = 1813, amount = 200}}, isUsable = true },

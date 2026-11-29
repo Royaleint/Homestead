@@ -1,7 +1,7 @@
 --[[
     Homestead - Event Sources
     Created: 2026-02-17
-    Total entries: 34
+    Total entries: 70
 
     Maps itemID to seasonal/holiday event vendor source information.
     These items are only purchasable during their respective holiday events.
@@ -23,6 +23,14 @@ local EventDefinitions = {
     ["Brewfest"] = {},
     ["Hallow's End"] = {},
     ["Feast of Winter Veil"] = {},
+    ["Classic Timewalking"] = {},
+    ["Burning Crusade Timewalking"] = {},
+    ["Wrath Timewalking"] = {},
+    ["Cataclysm Timewalking"] = {},
+    ["Mists of Pandaria Timewalking"] = {},
+    ["Battle for Azeroth Timewalking"] = {},
+    ["Shadowlands Timewalking"] = {},
+    ["Dragonflight Timewalking"] = {},
 }
 
 -------------------------------------------------------------------------------
@@ -69,6 +77,50 @@ HA.EventSources = {
     [288057] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
     [288059] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
     [288063] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    -- Classic Timewalking, Bobadormu [234555] (EventVendors below)
+    [287649] = {event = "Classic Timewalking", vendorName = "Bobadormu", zone = "Stormwind City / Orgrimmar", currency = "Timewarped Badge"},
+    [287652] = {event = "Classic Timewalking", vendorName = "Bobadormu", zone = "Stormwind City / Orgrimmar", currency = "Timewarped Badge"},
+    [287662] = {event = "Classic Timewalking", vendorName = "Bobadormu", zone = "Stormwind City / Orgrimmar", currency = "Timewarped Badge"},
+    [287665] = {event = "Classic Timewalking", vendorName = "Bobadormu", zone = "Stormwind City / Orgrimmar", currency = "Timewarped Badge"},
+    -- Burning Crusade Timewalking, Cupri [98685] (EventVendors below)
+    [287672] = {event = "Burning Crusade Timewalking", vendorName = "Cupri", zone = "Shattrath City", currency = "Timewarped Badge"},
+    [287674] = {event = "Burning Crusade Timewalking", vendorName = "Cupri", zone = "Shattrath City", currency = "Timewarped Badge"},
+    [287676] = {event = "Burning Crusade Timewalking", vendorName = "Cupri", zone = "Shattrath City", currency = "Timewarped Badge"},
+    [287679] = {event = "Burning Crusade Timewalking", vendorName = "Cupri", zone = "Shattrath City", currency = "Timewarped Badge"},
+    -- Wrath Timewalking, Auzin [98690] (EventVendors below)
+    [287656] = {event = "Wrath Timewalking", vendorName = "Auzin", zone = "Dalaran", currency = "Timewarped Badge"},
+    [287667] = {event = "Wrath Timewalking", vendorName = "Auzin", zone = "Dalaran", currency = "Timewarped Badge"},
+    [287669] = {event = "Wrath Timewalking", vendorName = "Auzin", zone = "Dalaran", currency = "Timewarped Badge"},
+    [287681] = {event = "Wrath Timewalking", vendorName = "Auzin", zone = "Dalaran", currency = "Timewarped Badge"},
+    -- Cataclysm Timewalking, Kiatke [101759] (EventVendors below)
+    [287688] = {event = "Cataclysm Timewalking", vendorName = "Kiatke", zone = "Stormwind City / Orgrimmar", currency = "Timewarped Badge"},
+    [287690] = {event = "Cataclysm Timewalking", vendorName = "Kiatke", zone = "Stormwind City / Orgrimmar", currency = "Timewarped Badge"},
+    [287699] = {event = "Cataclysm Timewalking", vendorName = "Kiatke", zone = "Stormwind City / Orgrimmar", currency = "Timewarped Badge"},
+    [287701] = {event = "Cataclysm Timewalking", vendorName = "Kiatke", zone = "Stormwind City / Orgrimmar", currency = "Timewarped Badge"},
+    -- Mists of Pandaria Timewalking, Mistweaver Xia [118828] (EventVendors below)
+    [287705] = {event = "Mists of Pandaria Timewalking", vendorName = "Mistweaver Xia", zone = "Timeless Isle", currency = "Timewarped Badge"},
+    [287707] = {event = "Mists of Pandaria Timewalking", vendorName = "Mistweaver Xia", zone = "Timeless Isle", currency = "Timewarped Badge"},
+    [287709] = {event = "Mists of Pandaria Timewalking", vendorName = "Mistweaver Xia", zone = "Timeless Isle", currency = "Timewarped Badge"},
+    [287711] = {event = "Mists of Pandaria Timewalking", vendorName = "Mistweaver Xia", zone = "Timeless Isle", currency = "Timewarped Badge"},
+    -- Battle for Azeroth Timewalking, Churbro [239840] (EventVendors below)
+    [287720] = {event = "Battle for Azeroth Timewalking", vendorName = "Churbro", zone = "Boralus / Dazar'alor", currency = "Timewarped Badge"},
+    [287734] = {event = "Battle for Azeroth Timewalking", vendorName = "Churbro", zone = "Boralus / Dazar'alor", currency = "Timewarped Badge"},
+    [287736] = {event = "Battle for Azeroth Timewalking", vendorName = "Churbro", zone = "Boralus / Dazar'alor", currency = "Timewarped Badge"},
+    [287739] = {event = "Battle for Azeroth Timewalking", vendorName = "Churbro", zone = "Boralus / Dazar'alor", currency = "Timewarped Badge"},
+    -- Shadowlands Timewalking, Collector Ta'steld [252687] (EventVendors below)
+    [287741] = {event = "Shadowlands Timewalking", vendorName = "Collector Ta'steld", zone = "Oribos", currency = "Timewarped Badge"},
+    [287743] = {event = "Shadowlands Timewalking", vendorName = "Collector Ta'steld", zone = "Oribos", currency = "Timewarped Badge"},
+    [287745] = {event = "Shadowlands Timewalking", vendorName = "Collector Ta'steld", zone = "Oribos", currency = "Timewarped Badge"},
+    [287747] = {event = "Shadowlands Timewalking", vendorName = "Collector Ta'steld", zone = "Oribos", currency = "Timewarped Badge"},
+    -- Dragonflight Timewalking, Xydan [255019] (EventVendors below)
+    [287722] = {event = "Dragonflight Timewalking", vendorName = "Xydan", zone = "Valdrakken", currency = "Timewarped Badge"},
+    [287724] = {event = "Dragonflight Timewalking", vendorName = "Xydan", zone = "Valdrakken", currency = "Timewarped Badge"},
+    [287726] = {event = "Dragonflight Timewalking", vendorName = "Xydan", zone = "Valdrakken", currency = "Timewarped Badge"},
+    [287728] = {event = "Dragonflight Timewalking", vendorName = "Xydan", zone = "Valdrakken", currency = "Timewarped Badge"},
+    [287730] = {event = "Dragonflight Timewalking", vendorName = "Xydan", zone = "Valdrakken", currency = "Timewarped Badge"},
+    [287732] = {event = "Dragonflight Timewalking", vendorName = "Xydan", zone = "Valdrakken", currency = "Timewarped Badge"},
+    [287749] = {event = "Dragonflight Timewalking", vendorName = "Xydan", zone = "Valdrakken", currency = "Timewarped Badge"},
+    [287751] = {event = "Dragonflight Timewalking", vendorName = "Xydan", zone = "Valdrakken", currency = "Timewarped Badge"},
 }
 
 -- Attach event definitions for CalendarDetector cross-reference
@@ -98,6 +150,25 @@ HA.EventSources.EventVendors = {
         x = 0.543, y = 0.327, event = "Feast of Winter Veil", _isEventVendor = true },
     [277592] = { npcID = 277592, name = "Roz Copperpinch", mapID = 2351, zone = "Razorwind Shores",
         x = 0.524, y = 0.544, event = "Feast of Winter Veil", _isEventVendor = true },
+    [234555] = { npcID = 234555, name = "Bobadormu", mapID = 84, zone = "Stormwind City",
+        x = 0.560, y = 0.190, faction = "Alliance", altMapID = 85, altX = 0.528, altY = 0.830, altZone = "Orgrimmar",
+        altFaction = "Horde", event = "Classic Timewalking", _isEventVendor = true },
+    [101759] = { npcID = 101759, name = "Kiatke", mapID = 84, zone = "Stormwind City",
+        x = 0.766, y = 0.166, faction = "Alliance", altMapID = 85, altX = 0.520, altY = 0.416, altZone = "Orgrimmar",
+        altFaction = "Horde", event = "Cataclysm Timewalking", _isEventVendor = true },
+    [239840] = { npcID = 239840, name = "Churbro", mapID = 1161, zone = "Boralus",
+        x = 0.709, y = 0.172, faction = "Alliance", altMapID = 1165, altX = 0.460, altY = 0.949, altZone = "Dazar'alor",
+        altFaction = "Horde", event = "Battle for Azeroth Timewalking", _isEventVendor = true },
+    [98685] = { npcID = 98685, name = "Cupri", mapID = 111, zone = "Shattrath City",
+        x = 0.546, y = 0.396, event = "Burning Crusade Timewalking", _isEventVendor = true },
+    [98690] = { npcID = 98690, name = "Auzin", mapID = 125, zone = "Dalaran",
+        x = 0.510, y = 0.476, event = "Wrath Timewalking", _isEventVendor = true },
+    [118828] = { npcID = 118828, name = "Mistweaver Xia", mapID = 554, zone = "Timeless Isle",
+        x = 0.430, y = 0.556, event = "Mists of Pandaria Timewalking", _isEventVendor = true },
+    [252687] = { npcID = 252687, name = "Collector Ta'steld", mapID = 1670, zone = "Oribos",
+        x = 0.5624, y = 0.6413, event = "Shadowlands Timewalking", _isEventVendor = true },
+    [255019] = { npcID = 255019, name = "Xydan", mapID = 2112, zone = "Valdrakken",
+        x = 0.814, y = 0.473, event = "Dragonflight Timewalking", _isEventVendor = true },
 }
 
 -- MapID index for EventVendors (mirrors VendorDatabase.ByMapID pattern)
