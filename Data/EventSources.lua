@@ -72,6 +72,10 @@ HA.EventSources.EventVendors = {
         x = 0.5431, y = 0.327, event = "Hallow's End", _isEventVendor = true, scanConfirmed = "2026-10-19" },
     [273470] = { npcID = 273470, name = "Spew Gutsout", mapID = 2351, zone = "Razorwind Shores",
         x = 0.5241, y = 0.5441, event = "Hallow's End", _isEventVendor = true, scanConfirmed = "2026-10-19" },
+    [271372] = { npcID = 271372, name = "Fizz Alechux", mapID = 2351, zone = "Razorwind Shores",
+        x = 0.524, y = 0.544, event = "Brewfest", _isEventVendor = true },
+    [271603] = { npcID = 271603, name = "Kay Stouthammer", mapID = 2352, zone = "Founder's Point",
+        x = 0.543, y = 0.327, event = "Brewfest", _isEventVendor = true },
 }
 
 -- MapID index for EventVendors (mirrors VendorDatabase.ByMapID pattern)

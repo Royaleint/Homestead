@@ -18020,6 +18020,19 @@ local ManualOverrides = {
         [282213] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Looming Heartsbane Effigy
         [282289] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Horrific Head of the Horseman
     },
+    -- Brewfest vendors (shown only while Brewfest runs). Costs are not captured, so the rows carry none.
+    [271372] = { -- Fizz Alechux (Razorwind Shores)
+        [280337] = { price = 0, currencies = {}, isUsable = true }, -- Traditional Brewfest Banner
+        [280339] = { price = 0, currencies = {}, isUsable = true }, -- Brewfest Fence
+        [280341] = { price = 0, currencies = {}, isUsable = true }, -- Brewfest Fencepost
+        [280343] = { price = 0, currencies = {}, isUsable = true }, -- Hanging Brewfest Wreath
+    },
+    [271603] = { -- Kay Stouthammer (Founder's Point)
+        [280337] = { price = 0, currencies = {}, isUsable = true }, -- Traditional Brewfest Banner
+        [280339] = { price = 0, currencies = {}, isUsable = true }, -- Brewfest Fence
+        [280341] = { price = 0, currencies = {}, isUsable = true }, -- Brewfest Fencepost
+        [280343] = { price = 0, currencies = {}, isUsable = true }, -- Hanging Brewfest Wreath
+    },
     [274062] = {
         [282661] = { price = 0, currencies = {{id = 1813, amount = 200}}, isUsable = true },
         [282663] = { price = 0, currencies = {{id = 1813, amount = 200}}, isUsable = true },
