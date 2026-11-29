@@ -19,9 +19,8 @@ local rows, bars = {}, {}
 local at, tipForced, fill, filledFor
 -- The rows picked from one walk and one settling of its verdicts, in their places: { e, c (a "not yet" pick) }.
 local picked, pickedWalk, pickedGen = {}
--- The last ranked draw (its rows, the collection's total, the other faction named, the zone buttons shown), drawn
--- again while a check runs.
-local lastRows, filledTotal, filledWho, zoneShown
+-- What the fill drew, living and dying with it: { btn, more (the zone buttons shown), rows, total, who }.
+local last
 
 local function Text(parent, role, text, wrap)
     local fs = S.Text(parent, role, "OVERLAY")
@@ -407,22 +406,23 @@ function Page.Draw()
     for _, f in ipairs(bars) do f:Hide() end
     DrawStrip()
     local ranked = CG.Rank()
-    -- A check under way keeps the last ranked draw, until its publish ranks again.
-    local kept = not ranked and lastRows ~= nil and CG.Checking()
-    if ranked ~= filledFor and not kept then
-        fill, filledFor = ranked and CG.Fill(), ranked
-        filledTotal = fill and CG.Walk().progress.total
+    -- With nothing ranked (a check under way, or one stopped before the next starts) the last ranked draw stays,
+    -- until a publish ranks again or the collection reads as not read.
+    if ranked ~= filledFor and (ranked or D.ReadState(true) == "notRead") then
+        fill, filledFor, last = ranked and CG.Fill(), ranked, nil
     end
+    local kept = fill and not ranked
+    if fill and not kept then last = { total = CG.Walk().progress.total } end
     local state = fill and "ready" or D.ReadState()
     at = 0
     -- The title with the vendor buttons at its right, its row as tall as they are even when hidden so the rows
     -- never move with the zone; then the lede with See all at its right.
     if kept then
-        zone.btn:SetShown(zoneShown[1])
-        zone.more:SetShown(zoneShown[2])
+        zone.btn:SetShown(last.btn)
+        zone.more:SetShown(last.more)
     elseif fill then
         DrawZone(D.NearYou())
-        zoneShown = { zone.btn:IsShown(), zone.more:IsShown() }
+        last.btn, last.more = zone.btn:IsShown(), zone.more:IsShown()
     end
     zone.more:Fit()
     local titleH = math.max(W.TextHeight("header"), zone.more:GetHeight())
@@ -455,34 +455,32 @@ function Page.Draw()
     end
     local list = {}
     if fill then
+        if not kept then
+            -- A name only breaks ties, or lets a "not yet" row in: the rows already picked keep their places and
+            -- the new picks take the free ones.
+            if pickedWalk ~= CG.Walk() or pickedGen ~= CG.VerdictGen() then
+                picked, pickedWalk, pickedGen = {}, CG.Walk(), CG.VerdictGen()
+            end
+            local taken = {}
+            for _, p in ipairs(picked) do taken[p.e] = true end
+            for _, e in ipairs(fill.rows) do
+                if #picked < 3 and not taken[e] then picked[#picked + 1] = { e = e } end
+            end
+            for _, c in ipairs(fill.notYet) do
+                if #picked < 3 and not taken[c.entry] then picked[#picked + 1] = { e = c.entry, c = c } end
+            end
+            for i, p in ipairs(picked) do list[i] = p.c and NextData(p.c) or CanData(p.e) end
+            last.rows = list
+            if fill.count == 0 then last.who = Facts.OtherFaction(CG.MissingFactions()) end
+        end
+        list = last.rows
         if fill.allCollected then
-            DrawEmpty("nothingMissing", { arg = filledTotal })
+            DrawEmpty("nothingMissing", { arg = last.total })
         elseif fill.count == 0 then
-            -- A check rebuilding the entries must not change the words it keeps.
-            if not kept then filledWho = Facts.OtherFaction(CG.MissingFactions()) end
-            local who = filledWho
+            local who = last.who
             DrawEmpty("nothingNow", { arg = who, text = not who
                     and L["Everything you're missing needs a reputation, achievement or quest first, or is sold only during an event."] or nil,
                 onMissing = function() B.Go({ kind = "catalog", key = "all", seed = { filters = { notCollected = true } } }) end }, true)
-        end
-        -- A name only breaks ties, or lets a "not yet" row in: the rows already picked keep their places and the
-        -- new picks take the free ones.
-        if kept then
-            list = lastRows
-        elseif pickedWalk ~= CG.Walk() or pickedGen ~= CG.VerdictGen() then
-            picked, pickedWalk, pickedGen = {}, CG.Walk(), CG.VerdictGen()
-        end
-        local taken = {}
-        for _, p in ipairs(picked) do taken[p.e] = true end
-        for _, e in ipairs(fill.rows) do
-            if #picked < 3 and not taken[e] then picked[#picked + 1] = { e = e } end
-        end
-        for _, c in ipairs(fill.notYet) do
-            if #picked < 3 and not taken[c.entry] then picked[#picked + 1] = { e = c.entry, c = c } end
-        end
-        if not kept then
-            for i, p in ipairs(picked) do list[i] = p.c and NextData(p.c) or CanData(p.e) end
-            lastRows = list
         end
     elseif state == "notRead" then
         DrawEmpty("notRead")

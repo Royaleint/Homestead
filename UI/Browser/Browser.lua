@@ -293,7 +293,7 @@ function B.RepaintData()
 end
 
 -- A data change asks for a check here, at most once per coalesced refresh, in combat too; pages show Counting
--- until the check publishes, except that the Catalog keeps tiles it drew from the last finished check. A wallet
+-- until the check publishes, except that the Catalog and Overview keep what the last finished check drew. A wallet
 -- change judges the offers again and draws only if one changed.
 local function RunRefresh()
     local wasStale, allowed, moved, account, other = stale, prewarm, wallet, walletPaint, plain
