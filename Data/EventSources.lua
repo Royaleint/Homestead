@@ -76,6 +76,11 @@ HA.EventSources.EventVendors = {
 
 -- MapID index for EventVendors (mirrors VendorDatabase.ByMapID pattern)
 HA.EventSources.EventVendorsByMapID = {}
+-- A row with a second position (altMapID differing from mapID) also gets a copy
+-- standing there, indexed on the alt map; the primary row stays the one every
+-- npcID lookup returns. The copy keeps the alt fields, so altMapID equals its own
+-- mapID, as on a VendorIdentity alt copy.
+HA.EventSources.EventVendorAltCopies = {}
 for npcID, vendor in pairs(HA.EventSources.EventVendors) do
     local mapID = vendor.mapID
     if mapID then
@@ -83,5 +88,19 @@ for npcID, vendor in pairs(HA.EventSources.EventVendors) do
             HA.EventSources.EventVendorsByMapID[mapID] = {}
         end
         table.insert(HA.EventSources.EventVendorsByMapID[mapID], vendor)
+    end
+    local altMapID = vendor.altMapID
+    if altMapID and altMapID ~= mapID then
+        local copy = {}
+        for key, value in pairs(vendor) do copy[key] = value end
+        copy.mapID, copy.x, copy.y = altMapID, vendor.altX, vendor.altY
+        copy.zone, copy.subzone = vendor.altZone, vendor.altSubzone
+        copy.faction, copy.altFaction = vendor.altFaction, vendor.faction
+        copy.areaID, copy.portal, copy.badgeMapID = nil, nil, nil
+        HA.EventSources.EventVendorAltCopies[npcID] = copy
+        if not HA.EventSources.EventVendorsByMapID[altMapID] then
+            HA.EventSources.EventVendorsByMapID[altMapID] = {}
+        end
+        table.insert(HA.EventSources.EventVendorsByMapID[altMapID], copy)
     end
 end

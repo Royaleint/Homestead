@@ -1574,14 +1574,21 @@ local function CreateVendorRow(parent)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         tooltip:AddLine(HA.VendorData:GetVendorName(self.vendor) or "Unknown", 1, 1, 1)
         AddStateLine(tooltip, self)
+        -- A search result is the vendor as a whole: one that serves a different faction at each position names the
+        -- faction after each place.
+        local factionPlaces = self.searchMode and HA.VendorFactionPlaces(self.vendor)
         local place = HA.VendorPlaceText(self.vendor)
-        if place then
+        if factionPlaces then
+            for _, entry in ipairs(factionPlaces) do
+                tooltip:AddLine((L["%s (%s)"] or "%s (%s)"):format(entry.zone or "?", L[entry.faction] or entry.faction), 0.7, 0.7, 0.7)
+            end
+        elseif place then
             tooltip:AddLine(place, 0.7, 0.7, 0.7)
         end
         if self.vendor.mapID and ORDER_HALL_MAPS[self.vendor.mapID] then
             tooltip:AddLine("Legion Order Hall", 1, 0.82, 0)
         end
-        if self.vendor.faction and self.vendor.faction ~= "Neutral" then
+        if not factionPlaces and self.vendor.faction and self.vendor.faction ~= "Neutral" then
             local factionColor = self.vendor.faction == "Alliance" and {0, 0.44, 0.87} or {0.77, 0.12, 0.23}
             tooltip:AddLine(self.vendor.faction, unpack(factionColor))
         end

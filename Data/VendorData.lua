@@ -879,6 +879,7 @@ function VendorData:GetOtherPosition(vendor)
     local primary = vendor.endeavor
         and HA.EndeavorsData and HA.EndeavorsData.Vendors and HA.EndeavorsData.Vendors[vendor.npcID]
         or HA.VendorIdentity and HA.VendorIdentity:GetVendor(vendor.npcID)
+        or HA.EventSources and HA.EventSources.EventVendors and HA.EventSources.EventVendors[vendor.npcID]
     if primary then
         return primary.mapID, primary.x, primary.y, primary.zone, primary.subzone, primary.areaID
     end
@@ -893,6 +894,13 @@ local function GetSecondPositionCopy(self, vendor)
             if entry.npcID == vendor.npcID then return entry end
         end
         return nil
+    end
+    local eventSources = HA.EventSources
+    local eventPrimary = eventSources and eventSources.EventVendors and eventSources.EventVendors[vendor.npcID]
+    if eventPrimary then
+        -- The row asked about may be a projected copy, so which position it stands at comes from its fields.
+        local other = vendor.mapID == vendor.altMapID and eventPrimary or eventSources.EventVendorAltCopies[vendor.npcID]
+        return ProjectVendorWithItems(self, other)
     end
     return ProjectVendorWithItems(self, HA.VendorIdentity:GetAltCopy(vendor.npcID))
 end

@@ -251,9 +251,11 @@ end
 -------------------------------------------------------------------------------
 
 -- The faction a vendor serves at a position on mapID: its own faction, or for a
--- Neutral vendor the faction of the zone it stands in. nil serves everyone.
+-- Neutral vendor the faction of the zone it stands in. A vendor with an altFaction serves that faction away from
+-- its own map. nil serves everyone.
 local function PositionFaction(vendor, mapID)
     local f = vendor.faction
+    if vendor.altFaction and mapID and mapID ~= vendor.mapID then f = vendor.altFaction end
     if f and f ~= "Neutral" then return f end
     if mapID then
         return HA.Constants.ZoneToFactionMap[mapID]

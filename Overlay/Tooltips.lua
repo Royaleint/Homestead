@@ -573,6 +573,29 @@ function HA.VendorPlaceText(vendor)
     return JoinPlace(PlaceNames(mapID, zone, vendor.subzone, vendor.areaID, altMapID, altZone))
 end
 
+-- A faction's localized name in its colour.
+local function FactionText(faction)
+    local color = faction == "Alliance" and "|cFF0078FF" or "|cFFFF0000"
+    return color .. (L[faction] or faction) .. "|r"
+end
+
+-- Whether a vendor's two positions serve different factions.
+local function SplitsFactions(faction, altFaction)
+    return faction ~= nil and altFaction ~= nil and faction ~= altFaction
+end
+
+-- A vendor whose two positions serve different factions, as { zone, faction } for each position, the vendor's
+-- primary row first, so a surface that lists the positions can name each one's faction. nil for any other vendor.
+function HA.VendorFactionPlaces(vendor)
+    if not SplitsFactions(vendor.faction, vendor.altFaction) then return nil end
+    local altMapID, _, _, altZone = HA.VendorData:GetOtherPosition(vendor)
+    if not altMapID then return nil end
+    local own = { zone = MapName(vendor.mapID, vendor.zone), faction = vendor.faction }
+    local other = { zone = MapName(altMapID, altZone), faction = vendor.altFaction }
+    if vendor.mapID == vendor.altMapID then return { other, own } end
+    return { own, other }
+end
+
 -- A vendor source's name: the client's name for its vendor once known, else the shipped one.
 local function VendorName(data)
     local v = data.vendor
@@ -689,6 +712,11 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
     local locationText = subzone
         and (subzone .. " (" .. zoneName .. ")")
         or zoneName
+    -- Two positions that serve different factions name each one's faction after its place.
+    local splitFactions = altZone and SplitsFactions(source.data.faction, source.data.altFaction)
+    if splitFactions then
+        locationText = (L["%s (%s)"] or "%s (%s)"):format(locationText, FactionText(source.data.faction))
+    end
 
     tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(vendorName)) .. NotSellingTag(source.data),
         COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
@@ -698,6 +726,9 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
         local altLocationText = source.data.altSubzone
             and (source.data.altSubzone .. " (" .. altZone .. ")")
             or altZone
+        if splitFactions then
+            altLocationText = (L["%s (%s)"] or "%s (%s)"):format(altLocationText, FactionText(source.data.altFaction))
+        end
         tooltip:AddLine("  " .. LabelLine(L["Location:"] or "Location:", WhiteName(altLocationText)), COLOR_WHITE.r, COLOR_WHITE.g, COLOR_WHITE.b)
     end
 
@@ -707,7 +738,7 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
     end
 
     -- Show faction if not neutral
-    if source.data.faction and source.data.faction ~= "Neutral" then
+    if not splitFactions and source.data.faction and source.data.faction ~= "Neutral" then
         local faction = source.data.faction
         local factionColor = faction == "Alliance" and "|cFF0078FF" or "|cFFFF0000"
         if faction == "Alliance" then

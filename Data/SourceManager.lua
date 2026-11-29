@@ -757,6 +757,7 @@ local function BuildVendorSourceData(itemID, vendor, parsedSource)
         altZone = altZone,
         altSubzone = altSubzone,
         faction = vendor.faction,
+        altFaction = vendor.altFaction,
         coords = vendor.coords or (vendor.x and vendor.y and {x = vendor.x, y = vendor.y}),
         cost = cost,
         costStatus = costStatus,
