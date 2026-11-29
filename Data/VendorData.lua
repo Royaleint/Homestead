@@ -2429,11 +2429,11 @@ function VendorData:GetVendorOrderName(vendor)
     return orderNames[npcID] or vendor.name
 end
 
--- The order of vendor lists: by the sort key of GetVendorOrderName, then by NPC ID so equal names keep one order.
+-- The order of vendor lists: by GetVendorOrderName in list order (HA.CompareNames), then by NPC ID so equal names keep one order.
 -- Sort lists when they are built.
 function VendorData:VendorNameBefore(a, b)
-    local na, nb = HA.NameSortKey(self:GetVendorOrderName(a) or ""), HA.NameSortKey(self:GetVendorOrderName(b) or "")
-    if na ~= nb then return na < nb end
+    local c = HA.CompareNames(self:GetVendorOrderName(a) or "", self:GetVendorOrderName(b) or "")
+    if c ~= 0 then return c < 0 end
     return (a.npcID or 0) < (b.npcID or 0)
 end
 

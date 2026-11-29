@@ -667,12 +667,12 @@ local function GetUnmetRequirements(itemID, npcID, presentation)
     return nil, reqs
 end
 
--- Zone and continent names in list order: accented Latin letters with their base letter (HA.NameSortKey), then the
+-- Zone and continent names in list order (HA.CompareNames), then the
 -- raw name, then the map, so equal-looking names never swap places between builds.
 local function MapNameBefore(an, bn, aid, bid)
     an, bn = an or "", bn or ""
-    local ka, kb = HA.NameSortKey(an), HA.NameSortKey(bn)
-    if ka ~= kb then return ka < kb end
+    local c = HA.CompareNames(an, bn)
+    if c ~= 0 then return c < 0 end
     if an ~= bn then return an < bn end
     return aid < bid
 end
