@@ -1,7 +1,7 @@
 --[[
     Homestead - Event Sources
     Created: 2026-02-17
-    Total entries: 18
+    Total entries: 34
 
     Maps itemID to seasonal/holiday event vendor source information.
     These items are only purchasable during their respective holiday events.
@@ -22,6 +22,7 @@ local EventDefinitions = {
     ["Noblegarden"] = {},
     ["Brewfest"] = {},
     ["Hallow's End"] = {},
+    ["Feast of Winter Veil"] = {},
 }
 
 -------------------------------------------------------------------------------
@@ -51,6 +52,23 @@ HA.EventSources = {
     [280339] = {event = "Brewfest", vendorName = "Fizz Alechux / Kay Stouthammer", zone = "Razorwind Shores / Founder's Point", currency = "Brewfest Prize Token", currencyItemID = 37829, notes = "Also sold by Dizzy Alechux and Fay Stouthammer at the Brewfest camps outside Orgrimmar and Ironforge."},
     [280341] = {event = "Brewfest", vendorName = "Fizz Alechux / Kay Stouthammer", zone = "Razorwind Shores / Founder's Point", currency = "Brewfest Prize Token", currencyItemID = 37829, notes = "Also sold by Dizzy Alechux and Fay Stouthammer at the Brewfest camps outside Orgrimmar and Ironforge."},
     [280343] = {event = "Brewfest", vendorName = "Fizz Alechux / Kay Stouthammer", zone = "Razorwind Shores / Founder's Point", currency = "Brewfest Prize Token", currencyItemID = 37829, notes = "Also sold by Dizzy Alechux and Fay Stouthammer at the Brewfest camps outside Orgrimmar and Ironforge."},
+    -- Feast of Winter Veil — Vendors: Burlee Jinglepocket [277593], Roz Copperpinch [277592] (EventVendors below)
+    [265635] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [265637] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288000] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288007] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288010] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288012] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288017] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288042] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288044] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288046] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288048] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288050] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288055] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288057] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288059] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    [288063] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch", zone = "Founder's Point / Razorwind Shores", currency = "Enchanted Snowflake", currencyItemID = 264162},
 }
 
 -- Attach event definitions for CalendarDetector cross-reference
@@ -76,6 +94,10 @@ HA.EventSources.EventVendors = {
         x = 0.524, y = 0.544, event = "Brewfest", _isEventVendor = true },
     [271603] = { npcID = 271603, name = "Kay Stouthammer", mapID = 2352, zone = "Founder's Point",
         x = 0.543, y = 0.327, event = "Brewfest", _isEventVendor = true },
+    [277593] = { npcID = 277593, name = "Burlee Jinglepocket", mapID = 2352, zone = "Founder's Point",
+        x = 0.543, y = 0.327, event = "Feast of Winter Veil", _isEventVendor = true },
+    [277592] = { npcID = 277592, name = "Roz Copperpinch", mapID = 2351, zone = "Razorwind Shores",
+        x = 0.524, y = 0.544, event = "Feast of Winter Veil", _isEventVendor = true },
 }
 
 -- MapID index for EventVendors (mirrors VendorDatabase.ByMapID pattern)
