@@ -1,6 +1,6 @@
 --[[
     Homestead - DecorMapping
-    Generated: 2026-11-22 12:10:43
+    Generated: 2026-11-28 20:49:55
     Total entries: 2316
 
     Static decorID → itemID mapping from Blizzard web API.
@@ -1981,7 +1981,7 @@ HA.DecorMapping = {
     [25336] = 277927,    -- Yellowed Kelp Pile
     [25337] = 278154,    -- Hooked Net Trap
     [25474] = 281213,    -- Kith'ix's Seal
-    [25546] = 276230,    -- Pepe
+    [25546] = 276246,    -- Pepe
     [25564] = 276321,    -- Luminant Defender's Golden Barricade
     [25565] = 276318,    -- Luminant Soldier's War Banner
     [25566] = 276316,    -- Lightveil's Transport Pad

@@ -109,7 +109,6 @@ HA.DropSources = {
     [269269] = {mobName = "Alleria Windrunner", zone = "The Voidspire", journalInstanceID = 1307, journalEncounterID = 2738},
     [272361] = {mobName = "Vashnik the Malignant", zone = "The Venomous Abyss", journalInstanceID = 1320, journalEncounterID = 2882},
     [275855] = {mobName = "Ancestral Bounty", notes = "Chance from Ancestral Bounty reward chests."},
-    [276230] = {mobName = "Neighborhood bulletin-board Pepe", zone = "Founder's Point / Razorwind Shores", notes = "Interact with Pepe on the neighborhood bulletin board while using the Trans-Dimensional Bird Whistle or Festive Trans-Dimensional Bird Whistle."},
     [278154] = {mobName = "Ral'kala", zone = "The Coiled Isle"},
     [278245] = {mobName = "King Dazar", zone = "King's Rest", journalInstanceID = 1041, journalEncounterID = 2172},
     [278378] = {mobName = "Ral'kala", zone = "The Coiled Isle"},
