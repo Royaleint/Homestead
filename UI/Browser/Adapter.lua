@@ -45,10 +45,9 @@ function D.ItemName(itemID, info)
     return (HA.GetItemName(itemID, info and info.name))
 end
 
-function D.NameArrived(itemID, success)
-    if not HA.ItemNameArrived(itemID, success) then return false end
+-- An asked-for name arrived (the shared ITEM_NAME_ARRIVED).
+function D.NameArrived()
     nameGen = nameGen + 1
-    return true
 end
 
 function D.NameGen()

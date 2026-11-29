@@ -79,19 +79,50 @@ local format = string.format
 -- Items whose name was asked for: true while the load is out, "loaded" or "failed" once the client answered.
 local itemNameLoads = {}
 
+-- The one listener for the loads asked for here, started by the first ask. Each answer is recorded, then announced
+-- to every surface as ITEM_NAME_ARRIVED (itemID, success); an item Homestead did not ask for, or one already
+-- answered, announces nothing.
+local nameFrame
+local function ListenForNames()
+    if nameFrame then return end
+    nameFrame = CreateFrame("Frame")
+    nameFrame:SetScript("OnEvent", function(_, _, itemID, success)
+        if HA.ItemNameArrived(itemID, success) then HA.Events:Fire("ITEM_NAME_ARRIVED", itemID, success) end
+    end)
+    nameFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+end
+
+-- Items asked for again after the client dropped a name it had answered. One ask per eviction: an item stays in
+-- this set from its re-ask until the client gives its name again, and answering success with the name still
+-- missing in that time marks it failed, so a redraw cannot ask forever.
+local reasked = {}
+
 -- An item's name from the client, or fallback; nil (and true as the second result) while a requested load is
--- still out. The load is requested once per item. The second result is false once the client reported it failed.
+-- still out. The load is requested once per item, and once more if the client evicts a name it had answered. The
+-- second result is false once the client reported it failed.
 function HA.GetItemName(itemID, fallback)
-    local name = C_Item.GetItemNameByID(itemID) or fallback
+    local clientName = C_Item.GetItemNameByID(itemID)
+    if clientName then reasked[itemID] = nil end
+    local name = clientName or fallback
     if name then return name, false end
-    if itemNameLoads[itemID] == nil then
+    local record = itemNameLoads[itemID]
+    if record == "loaded" then
+        if reasked[itemID] then
+            itemNameLoads[itemID] = "failed"
+        else
+            reasked[itemID] = true
+            itemNameLoads[itemID] = true
+            C_Item.RequestLoadItemDataByID(itemID)
+        end
+    elseif record == nil then
+        ListenForNames()
         itemNameLoads[itemID] = true
         C_Item.RequestLoadItemDataByID(itemID)
     end
     return nil, itemNameLoads[itemID] ~= "failed"
 end
 
--- The client answered a load GetItemName asked for; true when it was one of ours.
+-- The client answered a load GetItemName asked for; true when it was one of ours and not yet answered.
 function HA.ItemNameArrived(itemID, success)
     if itemNameLoads[itemID] ~= true then return false end
     itemNameLoads[itemID] = success == false and "failed" or "loaded"
@@ -130,6 +161,23 @@ function HA.NameSortKey(name)
     end
     return key
 end
+
+local NAME_COLLATED = { koKR = true, ruRU = true, zhCN = true, zhTW = true }
+
+-- Negative, zero or positive for names a and b in list order. The Korean, Russian and Chinese clients order names
+-- with the client's own collation, as Blizzard's lists do; every other client compares HA.NameSortKey keys.
+local collated
+
+function HA.CompareNames(a, b)
+    if collated == nil then collated = NAME_COLLATED[GetLocale()] or false end
+    if collated then return strcmputf8i(a, b) end
+    local ka, kb = HA.NameSortKey(a), HA.NameSortKey(b)
+    if ka < kb then return -1 end
+    return ka > kb and 1 or 0
+end
+
+-- Forgets the client's collation, read once on the first comparison; for tests that switch locale.
+function HA.ResetNameCollation() collated = nil end
 
 -------------------------------------------------------------------------------
 -- Addon Lifecycle

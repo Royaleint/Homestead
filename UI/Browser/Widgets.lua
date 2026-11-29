@@ -260,10 +260,30 @@ function W.NewTile(parent, size)
     return tile
 end
 
--- d = { icon (file) or atlas }; the border, if the tile has one, takes the colour r, g, b. Sets every field, so a
--- recycled tile keeps nothing.
+-- A placeholder drawn for an item waits for that item's data and then draws its own icon, unless the tile was set
+-- again first. A tile set again for the item it already waits on keeps that wait. An item the game has no record of
+-- cannot be waited on (asking raises an error).
+local function WatchIcon(tile, itemID)
+    if itemID and tile.iconFor == itemID and tile.cancelIcon then return end
+    if tile.cancelIcon then tile.cancelIcon() end
+    tile.cancelIcon, tile.iconFor = nil, itemID
+    if not (itemID and C_Item.DoesItemExistByID(itemID)) then return end
+    local cancel = Item:CreateFromItemID(itemID):ContinueWithCancelOnItemLoad(function()
+        if tile.iconFor ~= itemID then return end
+        tile.cancelIcon, tile.iconFor = nil, nil
+        local icon = C_Item.GetItemIconByID(itemID)
+        if icon then tile.icon:SetTexture(icon) end
+    end)
+    -- An item already loaded ran the callback inside the call, leaving nothing to cancel.
+    if tile.iconFor == itemID then tile.cancelIcon = cancel end
+end
+
+-- d = { icon (file) or atlas, itemID }; the border, if the tile has one, takes the colour r, g, b. Sets every field,
+-- so a recycled tile keeps nothing.
 function W.SetTile(tile, d, r, g, b)
-    if d.atlas then tile.icon:SetAtlas(d.atlas) else tile.icon:SetTexture(d.icon or T.placeholderIcon) end
+    local icon = not d.atlas and (d.icon or T.placeholderIcon)
+    if d.atlas then tile.icon:SetAtlas(d.atlas) else tile.icon:SetTexture(icon) end
+    WatchIcon(tile, icon == T.placeholderIcon and d.itemID or nil)
     if tile.border then tile.border:SetVertexColor(r, g, b, 1) end
 end
 
@@ -950,12 +970,31 @@ function W.NewTileGrid(parent, describe)
     local function Wheel()
         box:EnableMouseWheel(box:HasScrollableExtent())
     end
+    -- The client can drop the layout of rows it was handed (one asked for inside its own layout, or a resize while
+    -- its size script is detached). On the next frame the box is shown with room, a box that laid out no row for
+    -- them is laid out once more; a hidden box is looked at when shown.
+    local unlaid, looking = false, false
+    local function Verify()
+        looking = false
+        if not (unlaid and box:IsVisible()) then return end
+        unlaid = false
+        if #rows == 0 or box:GetHeight() <= 0 or box:GetFrameCount() > 0 then return end
+        if HA.__isDevBuild then print(("|cff00ccff[Homestead Dev]|r grid relayout: %d rows, 0 frames"):format(#rows)) end
+        box:FullUpdate(ScrollBoxConstants.UpdateImmediately)
+    end
+    local function Look()
+        if looking then return end
+        looking = true
+        C_Timer.After(0, Verify)
+    end
     -- Setting the data lays out the rows and binds the shown ones, each bind traced inside it.
     local function Draw(keep)
         local provider = Trace("browser_grid_provider", #rows, CreateDataProvider, rows)
         drawn, owed = true, false
         Trace("browser_grid_set", #rows, box.SetDataProvider, box, provider, keep)
         Wheel()
+        unlaid = true
+        Look()
     end
     -- A frame's work while the box is shown (its OnShow starts it again): a draw still owed until the box can lay out
     -- a row. Measuring a box laid out since the last frame can resize it at once, and the size hook then draws, so
@@ -984,6 +1023,7 @@ function W.NewTileGrid(parent, describe)
     end)
     box:HookScript("OnShow", function()
         if owed then Wake() end
+        if unlaid then Look() end
     end)
 
     local function Same(tbl)
