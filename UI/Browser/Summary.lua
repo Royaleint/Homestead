@@ -19,6 +19,9 @@ local rows, bars = {}, {}
 local at, tipForced, fill, filledFor
 -- The rows picked from one walk and one settling of its verdicts, in their places: { e, c (a "not yet" pick) }.
 local picked, pickedWalk, pickedGen = {}
+-- The last ranked draw (its rows, the collection's total, the other faction named, the zone buttons shown), drawn
+-- again while a check runs.
+local lastRows, filledTotal, filledWho, zoneShown
 
 local function Text(parent, role, text, wrap)
     local fs = S.Text(parent, role, "OVERLAY")
@@ -93,7 +96,9 @@ local function SetRow(r, d)
     r.itemID, r.npcID = d.itemID, d.npcID
     local cr, cg, cb = W.QualityRGB(e and D.IconData(e.itemID, true, B.State.catalogMemo))
     W.SetTile(r.tile, { icon = e and D.ItemIcon(e.itemID), itemID = e and e.itemID }, cr, cg, cb)
-    r.name:SetText(e and (e.name or L["Item %d"]:format(e.itemID)) or W.StateWords("counting"))
+    -- A reading row is the tile's frame with no icon in it.
+    if not e then r.tile.icon:SetTexture(nil) end
+    r.name:SetText(e and (e.name or L["Item %d"]:format(e.itemID)) or "")
     r.name:SetTextColor(cr, cg, cb)
     r.why:SetText(d.why)
     r.why:SetTextColor(unpack(d.color or K.body))
@@ -402,29 +407,46 @@ function Page.Draw()
     for _, f in ipairs(bars) do f:Hide() end
     DrawStrip()
     local ranked = CG.Rank()
-    if ranked ~= filledFor then fill, filledFor = ranked and CG.Fill(), ranked end
+    -- A check under way keeps the last ranked draw, until its publish ranks again.
+    local kept = not ranked and lastRows ~= nil and CG.Checking()
+    if ranked ~= filledFor and not kept then
+        fill, filledFor = ranked and CG.Fill(), ranked
+        filledTotal = fill and CG.Walk().progress.total
+    end
     local state = fill and "ready" or D.ReadState()
     at = 0
     -- The title with the vendor buttons at its right, its row as tall as they are even when hidden so the rows
     -- never move with the zone; then the lede with See all at its right.
-    if fill then DrawZone(D.NearYou()) end
+    if kept then
+        zone.btn:SetShown(zoneShown[1])
+        zone.more:SetShown(zoneShown[2])
+    elseif fill then
+        DrawZone(D.NearYou())
+        zoneShown = { zone.btn:IsShown(), zone.more:IsShown() }
+    end
     zone.more:Fit()
     local titleH = math.max(W.TextHeight("header"), zone.more:GetHeight())
     Put(title, titleH, true)
     zone.more:SetPoint("TOPRIGHT", main, "TOPRIGHT", 0, -(titleH - zone.more:GetHeight()) / 2)
-    local seeW = 0
+    -- The lede leaves See all its room on every draw, at a four-digit count or the count shown if wider, so it
+    -- never wraps again when the button comes.
+    local seeText = L["See all you can get now (%d)"]
+    seeAll:SetText(seeText:format(9999))
+    seeAll:Fit()
+    local seeW = seeAll:GetWidth()
     if fill and fill.count > 0 then
-        seeAll:SetText(L["See all you can get now (%d)"]:format(fill.count))
+        seeAll:SetText(seeText:format(fill.count))
         seeAll:Fit()
         seeAll:Show()
-        seeW = seeAll:GetWidth() + SP.m
+        seeW = math.max(seeW, seeAll:GetWidth())
     end
+    seeW = seeW + SP.m
     local ledeText = L["Decor this character can buy or earn today, best first."]
     if select(2, D.ReadState()) then ledeText = ledeText .. DOT .. L["Collection not refreshed this session"] end
     lede:SetText(ledeText)
     local ledeW = (main:GetWidth() > 0 and math.min(MEASURE_W, main:GetWidth()) or MEASURE_W) - seeW
     lede:SetWidth(ledeW)
-    local ledeH = math.max(W.TextHeight("body", ledeText, ledeW), seeW > 0 and seeAll:GetHeight() or 0)
+    local ledeH = math.max(W.TextHeight("body", ledeText, ledeW), seeAll:GetHeight())
     seeAll:SetPoint("TOPRIGHT", main, "TOPRIGHT", 0, -at)
     Put(lede, ledeH, true)
     local saved = B.Saved()
@@ -434,16 +456,20 @@ function Page.Draw()
     local list = {}
     if fill then
         if fill.allCollected then
-            DrawEmpty("nothingMissing", { arg = CG.Walk().progress.total })
+            DrawEmpty("nothingMissing", { arg = filledTotal })
         elseif fill.count == 0 then
-            local who = Facts.OtherFaction(CG.MissingFactions())
+            -- A check rebuilding the entries must not change the words it keeps.
+            if not kept then filledWho = Facts.OtherFaction(CG.MissingFactions()) end
+            local who = filledWho
             DrawEmpty("nothingNow", { arg = who, text = not who
                     and L["Everything you're missing needs a reputation, achievement or quest first, or is sold only during an event."] or nil,
                 onMissing = function() B.Go({ kind = "catalog", key = "all", seed = { filters = { notCollected = true } } }) end }, true)
         end
         -- A name only breaks ties, or lets a "not yet" row in: the rows already picked keep their places and the
         -- new picks take the free ones.
-        if pickedWalk ~= CG.Walk() or pickedGen ~= CG.VerdictGen() then
+        if kept then
+            list = lastRows
+        elseif pickedWalk ~= CG.Walk() or pickedGen ~= CG.VerdictGen() then
             picked, pickedWalk, pickedGen = {}, CG.Walk(), CG.VerdictGen()
         end
         local taken = {}
@@ -454,11 +480,15 @@ function Page.Draw()
         for _, c in ipairs(fill.notYet) do
             if #picked < 3 and not taken[c.entry] then picked[#picked + 1] = { e = c.entry, c = c } end
         end
-        for i, p in ipairs(picked) do list[i] = p.c and NextData(p.c) or CanData(p.e) end
+        if not kept then
+            for i, p in ipairs(picked) do list[i] = p.c and NextData(p.c) or CanData(p.e) end
+            lastRows = list
+        end
     elseif state == "notRead" then
         DrawEmpty("notRead")
     else
-        for i = 1, 3 do list[i] = { why = L["Reading your collection"] } end
+        -- Reading: three rows shaped as the ready ones, the first saying so.
+        for i = 1, 3 do list[i] = { why = i == 1 and L["Reading your collection"] or "" } end
     end
     -- Only the rows that fit above the strip: the page never scrolls for them.
     local height = math.max(TILE + 2 * R.pad, 2 * R.pad + 2 * R.gap + W.TextHeight("subheader") + 2 * W.TextHeight("body"))
