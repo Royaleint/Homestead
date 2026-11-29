@@ -333,6 +333,23 @@ VendorIdentity.Vendors = {
         faction = "Neutral",
         expansion = "Mists of Pandaria",
     },
+    [59908] = {
+        name = "Jaluu the Generous",
+        mapID = 390,
+        x = 0.842,
+        y = 0.628,
+        zone = "Vale of Eternal Blossoms",
+        subzone = "Shrine of Seven Stars",
+        areaID = 6142,
+        faction = "Alliance",
+        expansion = "Mists of Pandaria",
+        altMapID = 390,
+        altX = 0.632,
+        altY = 0.221,
+        altZone = "Vale of Eternal Blossoms",
+        altSubzone = "Shrine of Two Moons",
+        altFaction = "Horde",
+    },
     [62088] = {
         name = "Lali the Assistant",
         mapID = 390,
@@ -2935,13 +2952,16 @@ function VendorIdentity:BuildIndexes()
         end
         -- A second position gets its own copy and its own map index: ByMapID
         -- stores npcIDs that resolve through self.Vendors, which would return the
-        -- primary row for the alt map.
+        -- primary row for the alt map. The copy is marked isAltPosition, since the two
+        -- positions can share a map, and takes the alt faction when there is one.
         if vendor.altMapID then
             local copy = {}
             for key, value in pairs(vendor) do copy[key] = value end
             copy.mapID, copy.x, copy.y = vendor.altMapID, vendor.altX, vendor.altY
             copy.zone, copy.subzone = vendor.altZone, vendor.altSubzone
             copy.areaID, copy.portal, copy.badgeMapID = nil, nil, nil
+            copy.isAltPosition = true
+            if vendor.altFaction then copy.faction, copy.altFaction = vendor.altFaction, vendor.faction end
             self.AltCopies[npcID] = copy
             self.AltByMapID[copy.mapID] = self.AltByMapID[copy.mapID] or {}
             table.insert(self.AltByMapID[copy.mapID], copy)

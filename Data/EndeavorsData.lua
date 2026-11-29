@@ -563,6 +563,7 @@ for npcID, vendor in pairs(EndeavorsData.Vendors) do
         altEntry.x = vendor.altX
         altEntry.y = vendor.altY
         altEntry.zone = vendor.altZone or vendor.zone
+        altEntry.isAltPosition = true
         if not EndeavorsData.ByMapID[vendor.altMapID] then
             EndeavorsData.ByMapID[vendor.altMapID] = {}
         end

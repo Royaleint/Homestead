@@ -1264,8 +1264,9 @@ function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
                 local continent = BadgeCalculation.GetContinentForZone(zoneMapID)
 
                 if continent == continentMapID then
-                    local canAccess = VF.CanAccessVendor(vendor)
-                    local isOpposite = VF.IsOppositeFaction(vendor)
+                    local spot = HA.VendorData:GetUsableSpot(vendor)
+                    local canAccess = VF.CanAccessVendor(spot)
+                    local isOpposite = VF.IsOppositeFaction(spot)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
                     if canAccess or (isOpposite and showOpposite) then
@@ -1336,8 +1337,9 @@ function BadgeCalculation:GetChildMapVendorCounts(viewMapID, sourceFilter)
             if coords and mapID and not pinned[mapID] and not pinned[vendor.mapID] then
                 local childMapID = GetDirectChildOf(viewMapID, vendor.badgeMapID or mapID)
                 if childMapID then
-                    local canAccess = VF.CanAccessVendor(vendor)
-                    local isOpposite = VF.IsOppositeFaction(vendor)
+                    local spot = HA.VendorData:GetUsableSpot(vendor)
+                    local canAccess = VF.CanAccessVendor(spot)
+                    local isOpposite = VF.IsOppositeFaction(spot)
                     if canAccess or (isOpposite and showOpposite) then
                         AddVendorToZoneCounts(childCounts, childMapID, vendor, sourceFilter, isOpposite)
                     end
@@ -1401,8 +1403,9 @@ function BadgeCalculation:GetContinentVendorCounts(sourceFilter)
                 local continentMapID = BadgeCalculation.GetContinentForZone(zoneMapID)
 
                 if continentMapID then
-                    local canAccess = VF.CanAccessVendor(vendor)
-                    local isOpposite = VF.IsOppositeFaction(vendor)
+                    local spot = HA.VendorData:GetUsableSpot(vendor)
+                    local canAccess = VF.CanAccessVendor(spot)
+                    local isOpposite = VF.IsOppositeFaction(spot)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
                     if canAccess or (isOpposite and showOpposite) then

@@ -796,12 +796,15 @@ function VendorData:GetVendor(npcID)
 end
 
 -- A vendor by NPC ID in any season: a holiday vendor resolves while its holiday is off too, which GetVendor
--- (and every vendor list) does not.
+-- (and every vendor list) does not. The row is the one GetUsableSpot hands this character, since every caller
+-- shows the vendor once.
 function VendorData:GetVendorAnySeason(npcID)
     local vendor = self:GetVendor(npcID)
-    if vendor then return vendor end
-    local eventVendors = HA.EventSources and HA.EventSources.EventVendors
-    return ProjectVendorWithItems(self, eventVendors and eventVendors[npcID], npcID)
+    if not vendor then
+        local eventVendors = HA.EventSources and HA.EventSources.EventVendors
+        vendor = ProjectVendorWithItems(self, eventVendors and eventVendors[npcID], npcID)
+    end
+    return self:GetUsableSpot(vendor)
 end
 
 -- The holiday a holiday vendor belongs to, from its shipped row; nil for any other vendor. Scan-built vendor
@@ -869,11 +872,11 @@ local ALT_POSITION_FOR_ENDEAVOR_VENDORS = true
 
 -- The vendor's other position as mapID, x, y, zone, subzone, areaID, or nil. A
 -- primary row answers with its alt fields (which carry no area ID); the alt copy
--- answers with the primary's.
+-- (isAltPosition, which may share the primary's map) answers with the primary's.
 function VendorData:GetOtherPosition(vendor)
     if not vendor or not vendor.altMapID then return nil end
     if vendor.endeavor and not ALT_POSITION_FOR_ENDEAVOR_VENDORS then return nil end
-    if vendor.mapID ~= vendor.altMapID then
+    if not vendor.isAltPosition then
         return vendor.altMapID, vendor.altX, vendor.altY, vendor.altZone or vendor.zone, vendor.altSubzone
     end
     local primary = vendor.endeavor
@@ -899,10 +902,26 @@ local function GetSecondPositionCopy(self, vendor)
     local eventPrimary = eventSources and eventSources.EventVendors and eventSources.EventVendors[vendor.npcID]
     if eventPrimary then
         -- The row asked about may be a projected copy, so which position it stands at comes from its fields.
-        local other = vendor.mapID == vendor.altMapID and eventPrimary or eventSources.EventVendorAltCopies[vendor.npcID]
+        local other = vendor.isAltPosition and eventPrimary or eventSources.EventVendorAltCopies[vendor.npcID]
         return ProjectVendorWithItems(self, other)
     end
-    return ProjectVendorWithItems(self, HA.VendorIdentity:GetAltCopy(vendor.npcID))
+    local other = vendor.isAltPosition and HA.VendorIdentity:GetVendor(vendor.npcID)
+        or HA.VendorIdentity:GetAltCopy(vendor.npcID)
+    return ProjectVendorWithItems(self, other)
+end
+
+-- The row a surface that shows the vendor once hands this character. A vendor whose two positions share a map
+-- serves a faction at each, so it is the row at the position this character can use, and the primary row when it
+-- can use both or neither. Any other vendor answers with the row given: each of its rows stands on its own map.
+function VendorData:GetUsableSpot(vendor)
+    local otherMapID = vendor and self:GetOtherPosition(vendor)
+    if not otherMapID or otherMapID ~= vendor.mapID then return vendor end
+    local CanUsePosition = HA.VendorFilter.CanUseVendorPosition
+    local here, there = CanUsePosition(vendor, false), CanUsePosition(vendor, true)
+    local wantOther
+    if here == there then wantOther = vendor.isAltPosition else wantOther = there end
+    if not wantOther then return vendor end
+    return GetSecondPositionCopy(self, vendor) or vendor
 end
 
 -- Get all vendors in a specific map/zone
@@ -1139,7 +1158,7 @@ local function AddSeller(self, result, kind, npcID, vendor)
     elseif kind == "scan" then
         vendor = ScannedVendorRecord(self, npcID, vendor)
     end
-    result[#result + 1] = vendor
+    result[#result + 1] = self:GetUsableSpot(vendor)
 end
 
 -- Get all vendors that sell a specific item
@@ -1210,22 +1229,29 @@ function VendorData:GetClosestVendorForItem(itemID)
         return first
     end
 
-    local closestVendor = nil
-    local closestIsSecondPosition = false
-    local closestDistance = math.huge
+    -- Nearest position across vendors. A vendor whose two positions share a map serves a faction at each, so only
+    -- the position this character can use stands for it when the other is unusable; every vendor then competes on
+    -- distance alone.
+    local closestVendor, closestIsSecondPosition, closestDistance = nil, false, math.huge
+    local CanUsePosition = HA.VendorFilter.CanUseVendorPosition
 
     for _, vendor in ipairs(vendorList) do repeat
         if ownOnly and not CanUse(vendor) then break end
+        local otherMapID, otherX, otherY = self:GetOtherPosition(vendor)
+        local skipFirst, skipSecond = false, false
+        if otherMapID ~= nil and otherMapID == vendor.mapID then
+            local usableFirst, usableSecond = CanUsePosition(vendor, false), CanUsePosition(vendor, true)
+            skipFirst, skipSecond = usableSecond and not usableFirst, usableFirst and not usableSecond
+        end
         local distance = DistanceOnPlayerMap(playerMapID, playerPos, vendor.mapID, vendor.x, vendor.y)
-        if distance and distance < closestDistance then
+        if not skipFirst and distance and distance < closestDistance then
             closestDistance = distance
             closestVendor = vendor
             closestIsSecondPosition = false
         end
 
-        local otherMapID, otherX, otherY = self:GetOtherPosition(vendor)
         distance = DistanceOnPlayerMap(playerMapID, playerPos, otherMapID, otherX, otherY)
-        if distance and distance < closestDistance then
+        if not skipSecond and distance and distance < closestDistance then
             closestDistance = distance
             closestVendor = vendor
             closestIsSecondPosition = true

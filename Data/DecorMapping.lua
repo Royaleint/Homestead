@@ -1,7 +1,7 @@
 --[[
     Homestead - DecorMapping
-    Generated: 2026-11-29 00:07:46
-    Total entries: 2468
+    Generated: 2026-11-29 00:35:06
+    Total entries: 2469
 
     Static decorID → itemID mapping from Blizzard web API.
     Used by CatalogStore to seed the bidirectional index at startup.
@@ -2145,6 +2145,7 @@ HA.DecorMapping = {
     [27614] = 283339,    -- Starseed Sapling
     [27616] = 284636,
     [27617] = 284460,    -- Kyrian Waymarker Plaque
+    [27682] = 285166,
     [27683] = 283228,    -- Embaari Beech Tree
     [27684] = 284568,    -- Sinfall Dining Table
     [27822] = 284605,

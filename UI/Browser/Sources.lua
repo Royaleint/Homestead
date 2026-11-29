@@ -91,6 +91,7 @@ end
 
 -- A vendor's entry, kept until the memos are wiped. Wares are read only for the vendors asked for.
 local function VendorEntry(v)
+    v = HA.VendorData:GetUsableSpot(v)
     local version = D.MemoVersion()
     if vendVer ~= version then vend, vendVer = {}, version end
     local key = Facts.SourceKey("vendors", v)

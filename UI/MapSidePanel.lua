@@ -1624,7 +1624,7 @@ local function CreateVendorRow(parent)
         tooltip:Show()
         -- Highlight the corresponding map pin at zone level
         if HA.VendorMapPins and HA.VendorMapPins.HighlightVendor and self.vendor.npcID then
-            HA.VendorMapPins:HighlightVendor(self.vendor.npcID)
+            HA.VendorMapPins:HighlightVendor(self.vendor.npcID, VF.SpotKey(HA.VendorData:GetUsableSpot(self.vendor)))
         end
     end)
 
@@ -2086,10 +2086,11 @@ local function BuildZoneExpansionRows(zoneMapID, rows)
         if not VF.ShouldHideFromPanel(vendor) then
             local coords, badgeZoneMapID = BC.GetVendorBadgeZone(vendor)
             if coords and badgeZoneMapID == zoneMapID then
-                local canAccess = VF.CanAccessVendor(vendor)
-                local isOpposite = VF.IsOppositeFaction(vendor)
+                local spot = HA.VendorData:GetUsableSpot(vendor)
+                local canAccess = VF.CanAccessVendor(spot)
+                local isOpposite = VF.IsOppositeFaction(spot)
                 if canAccess or (isOpposite and showOpposite) then
-                    zoneVendors[#zoneVendors + 1] = vendor
+                    zoneVendors[#zoneVendors + 1] = spot
                 end
             end
         end

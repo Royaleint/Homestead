@@ -92,7 +92,9 @@ function VendorFilter.GetBestVendorCoordinates(vendor)
             -- be stale from a previous neighborhood rotation. Vendors with a second
             -- position stand in two maps, so a scan on one never moves the other.
             -- A scan in the other neighborhood hub belongs to that hub's NPC ID.
+            -- Two positions on one map can't tell which a scan was taken at, so neither takes it.
             local scanMapMismatch = ((vendor.endeavor or vendor.altMapID) and scannedMapID ~= vendor.mapID)
+                or (vendor.altMapID and HA.VendorData:GetOtherPosition(vendor) == vendor.mapID)
                 or HA.Constants.IsScanInOtherNeighborhoodHub(vendor.mapID, scannedMapID)
             if VendorFilter.AreValidCoordinates(scannedX, scannedY) and scannedMapID
                     and not scanMapMismatch then
@@ -251,11 +253,11 @@ end
 -------------------------------------------------------------------------------
 
 -- The faction a vendor serves at a position on mapID: its own faction, or for a
--- Neutral vendor the faction of the zone it stands in. A vendor with an altFaction serves that faction away from
--- its own map. nil serves everyone.
-local function PositionFaction(vendor, mapID)
+-- Neutral vendor the faction of the zone it stands in. other asks for the vendor's other position, where a vendor
+-- with an altFaction serves that faction. nil serves everyone.
+local function PositionFaction(vendor, mapID, other)
     local f = vendor.faction
-    if vendor.altFaction and mapID and mapID ~= vendor.mapID then f = vendor.altFaction end
+    if other and vendor.altFaction then f = vendor.altFaction end
     if f and f ~= "Neutral" then return f end
     if mapID then
         return HA.Constants.ZoneToFactionMap[mapID]
@@ -295,30 +297,44 @@ function VendorFilter.CanUseVendor(vendor)
     if not faction or faction == playerFaction then return true end
     local otherMapID = HA.VendorData:GetOtherPosition(vendor)
     if not otherMapID then return false, faction end
-    local other = PositionFaction(vendor, otherMapID)
+    local other = PositionFaction(vendor, otherMapID, true)
     if not other or other == playerFaction then return true end
     return false, faction, other ~= faction and other or nil
+end
+
+-- Whether this character can use the vendor at its own position, or at its other position when other is true.
+function VendorFilter.CanUseVendorPosition(vendor, other)
+    local mapID = vendor.mapID
+    if other then mapID = HA.VendorData:GetOtherPosition(vendor) end
+    local faction = PositionFaction(vendor, mapID, other)
+    return not faction or faction == UnitFactionGroup("player")
+end
+
+-- GetUsableVendorCoordinates' pick, and whether it is the vendor's other position.
+local function PickUsablePosition(vendor)
+    local coords, mapID, source = VendorFilter.GetBestVendorCoordinates(vendor)
+    local VD = HA.VendorData
+    local otherMapID, otherX, otherY = VD:GetOtherPosition(vendor)
+    if not (otherMapID and VendorFilter.AreValidCoordinates(otherX, otherY)) then
+        return coords, mapID, source, false
+    end
+    local playerFaction = UnitFactionGroup("player")
+    local other = PositionFaction(vendor, otherMapID, true)
+    if other and other ~= playerFaction then return coords, mapID, source, false end
+    local own = PositionFaction(vendor, vendor.mapID)
+    if coords and (not own or own == playerFaction)
+            and not VD:IsSecondPositionNearer(mapID, coords.x, coords.y, otherMapID, otherX, otherY) then
+        return coords, mapID, source, false
+    end
+    return { x = otherX, y = otherY }, otherMapID, "static", true
 end
 
 -- Where this character should go for the vendor, in GetBestVendorCoordinates'
 -- shape: a position it can use, the nearer one when it can use both, and the
 -- vendor's own position when it can use neither.
 function VendorFilter.GetUsableVendorCoordinates(vendor)
-    local coords, mapID, source = VendorFilter.GetBestVendorCoordinates(vendor)
-    local VD = HA.VendorData
-    local otherMapID, otherX, otherY = VD:GetOtherPosition(vendor)
-    if not (otherMapID and VendorFilter.AreValidCoordinates(otherX, otherY)) then
-        return coords, mapID, source
-    end
-    local playerFaction = UnitFactionGroup("player")
-    local other = PositionFaction(vendor, otherMapID)
-    if other and other ~= playerFaction then return coords, mapID, source end
-    local own = PositionFaction(vendor, vendor.mapID)
-    if coords and (not own or own == playerFaction)
-            and not VD:IsSecondPositionNearer(mapID, coords.x, coords.y, otherMapID, otherX, otherY) then
-        return coords, mapID, source
-    end
-    return { x = otherX, y = otherY }, otherMapID, "static"
+    local coords, mapID, source = PickUsablePosition(vendor)
+    return coords, mapID, source
 end
 
 -- Where a waypoint to the vendor goes, as mapID, x, y: the position given (the
@@ -338,7 +354,7 @@ end
 -- picks. A vendor with one position answers with its own fields.
 function VendorFilter.GetUsableVendorPlace(vendor)
     local otherMapID, _, _, zone, subzone, areaID = HA.VendorData:GetOtherPosition(vendor)
-    if otherMapID and select(2, VendorFilter.GetUsableVendorCoordinates(vendor)) == otherMapID then
+    if otherMapID and select(4, PickUsablePosition(vendor)) then
         return otherMapID, zone, subzone, areaID
     end
     return vendor.mapID, vendor.zone, vendor.subzone, vendor.areaID
@@ -384,6 +400,12 @@ function VendorFilter.GetVendorPlaceNames(vendor)
     return mapID, zone, subzone
 end
 
+-- The key a vendor's position goes by where rows are told apart by NPC ID: a vendor's second-position copy stands
+-- at its own spot, so it is kept apart from the primary row, which an unmarked NPC ID keys.
+function VendorFilter.SpotKey(vendor)
+    return vendor.isAltPosition and -vendor.npcID or vendor.npcID
+end
+
 -- The vendors listed for a map, in no order, as { vendor, isOpposite, notSelling }: the vendors on the map and on
 -- the more specific maps below it, in any season, less those hide(vendor) is true for (ShouldHideVendor by default;
 -- the side panel passes ShouldHideFromPanel), and for a neighborhood map the running Endeavor vendors of its sibling map.
@@ -396,9 +418,12 @@ function VendorFilter.GetVendorsOnMap(mapID, hide)
     local seen = {}
     local isNeighborhoodMap = (mapID == 2351 or mapID == 2352)
 
+    -- A vendor is listed once: at the first of its rows found here, or for one whose two positions share a map,
+    -- at the one VendorData:GetUsableSpot hands this character.
     local function TryAdd(vendor)
         if not vendor or not vendor.npcID or seen[vendor.npcID] then return end
         seen[vendor.npcID] = true
+        vendor = VD:GetUsableSpot(vendor)
         if hide(vendor) then return end
         out[#out + 1] = {
             vendor = vendor,

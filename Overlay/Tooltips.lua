@@ -562,12 +562,12 @@ local function PlaceText(data)
 end
 
 -- A vendor's place as every surface shows it: the text of its source line, both spots for a vendor who stands in
--- two. nil when it has none.
+-- two. nil when it has none. Two positions on one map are one zone, so the row's own subzone names its spot.
 function HA.VendorPlaceText(vendor)
     local mapID, zone = vendor.mapID, vendor.zone
     local altMapID, _, _, altZone = HA.VendorData:GetOtherPosition(vendor)
     -- The copy at the second position names the zones in the same order as the vendor's own row.
-    if altMapID and mapID == vendor.altMapID then
+    if altMapID and vendor.isAltPosition then
         mapID, zone, altMapID, altZone = altMapID, altZone, mapID, zone
     end
     return JoinPlace(PlaceNames(mapID, zone, vendor.subzone, vendor.areaID, altMapID, altZone))
@@ -588,11 +588,16 @@ end
 -- primary row first, so a surface that lists the positions can name each one's faction. nil for any other vendor.
 function HA.VendorFactionPlaces(vendor)
     if not SplitsFactions(vendor.faction, vendor.altFaction) then return nil end
-    local altMapID, _, _, altZone = HA.VendorData:GetOtherPosition(vendor)
+    local altMapID, _, _, altZone, altSubzone = HA.VendorData:GetOtherPosition(vendor)
     if not altMapID then return nil end
     local own = { zone = MapName(vendor.mapID, vendor.zone), faction = vendor.faction }
     local other = { zone = MapName(altMapID, altZone), faction = vendor.altFaction }
-    if vendor.mapID == vendor.altMapID then return { other, own } end
+    -- Two positions on one map are told apart by their subzones.
+    if altMapID == vendor.mapID and vendor.subzone and altSubzone then
+        own.zone = (L["%s, %s"] or "%s, %s"):format(vendor.subzone, own.zone)
+        other.zone = (L["%s, %s"] or "%s, %s"):format(altSubzone, other.zone)
+    end
+    if vendor.isAltPosition then return { other, own } end
     return { own, other }
 end
 

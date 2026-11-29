@@ -352,7 +352,7 @@ function SearchProvider:Search(query, options)
         if matchType then
             results[#results + 1] = {
                 resultType = "vendor",
-                vendor = entry.vendor,
+                vendor = VD:GetUsableSpot(entry.vendor),
                 matchCount = matchCount,
                 matchType = matchType,
                 matchedItems = matchedItems,  -- nil for vendor matches (all items relevant)

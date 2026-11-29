@@ -18388,6 +18388,9 @@ local ManualOverrides = {
         [286394] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zuldazar Thorncrown Tree
         [286396] = { price = 0, currencies = {{id = 1560, amount = 25}}, isUsable = true }, -- Zuldazar Groundbloom Assortment
     },
+    [59908] = { -- Jaluu the Generous (Vale of Eternal Blossoms)
+        [285166] = { price = 10000000, currencies = {}, isUsable = true }, -- Zen Fountain of Pandaria
+    },
 }
 
 -- TOMBSTONES: bare itemID or "npcID:itemID" string key to suppress from all offer output.

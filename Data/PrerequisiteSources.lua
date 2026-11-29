@@ -1,8 +1,8 @@
 --[[
     Homestead - PrerequisiteSources
-    Generated: 2026-11-28 21:26:08
-    Prerequisite rows: 646
-    Total prerequisite entries: 697
+    Generated: 2026-11-29 00:35:18
+    Prerequisite rows: 647
+    Total prerequisite entries: 698
 
     Vendor purchase prerequisites: Blizzard web API rows plus hand-checked additions.
     Used by SourceManager:GetRequirements() as a high-confidence source.
@@ -647,6 +647,7 @@ HA.PrerequisiteSources = {
     [283297] = {{type = "reputation", faction = "Voldunai", standing = "Revered", factionID = 2158}},
     [283319] = {{type = "reputation", faction = "Voldunai", standing = "Revered", factionID = 2158}},
     [283343] = {{type = "quest", id = 51364, name = "An Explosive Exit"}},
+    [285166] = {{type = "reputation", faction = "The Golden Lotus", standing = "Revered", factionID = 1269}},
     ["106901:251494"] = {{type = "reputation", faction = "Dreamweavers", standing = "Friendly", factionID = 1883}},
     ["135459:257394"] = {{type = "reputation", faction = "Talanji's Expedition", standing = "Honored", factionID = 2156}},
     ["252916:244656"] = {{type = "achievement", id = 62185, name = "Ever Painting"}},
