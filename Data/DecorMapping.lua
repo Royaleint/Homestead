@@ -1,7 +1,7 @@
 --[[
     Homestead - DecorMapping
-    Generated: 2026-11-29 00:35:06
-    Total entries: 2469
+    Generated: 2026-11-29 02:39:19
+    Total entries: 2479
 
     Static decorID → itemID mapping from Blizzard web API.
     Used by CatalogStore to seed the bidirectional index at startup.
@@ -1995,6 +1995,9 @@ HA.DecorMapping = {
     [25326] = 284194,    -- Everbloom Forest Floor
     [25336] = 277927,    -- Yellowed Kelp Pile
     [25337] = 278154,    -- Hooked Net Trap
+    [25360] = 284648,
+    [25361] = 284652,
+    [25402] = 284650,
     [25474] = 281213,    -- Kith'ix's Seal
     [25546] = 276246,    -- Pepe
     [25564] = 276321,    -- Luminant Defender's Golden Barricade
@@ -2131,11 +2134,13 @@ HA.DecorMapping = {
     [27167] = 280513,    -- Color-Curious Candle
     [27216] = 280050,    -- Aqir Hunter's Trophy
     [27217] = 284223,    -- \"Pride of Stormwind\" Statue
+    [27218] = 285069,
     [27219] = 284644,
     [27220] = 284244,    -- Lillistrasza's Lucky Duck Plushie
     [27255] = 283365,    -- Caravan Smith's Anvil
     [27458] = 284357,    -- Ancient Amani Mural
     [27606] = 283226,    -- Mature Star Lily
+    [27607] = 284640,
     [27608] = 281682,    -- Shielded Lightforged Pylon
     [27609] = 283299,    -- Nomad's Round Cushion
     [27610] = 283343,    -- Ornate Vulpera Caravan
@@ -2194,6 +2199,7 @@ HA.DecorMapping = {
     [28339] = 283463,
     [28340] = 281626,
     [28341] = 284570,    -- Small Darkhaven Window
+    [28342] = 285067,
     [28343] = 284562,    -- Nathrian Window
     [28344] = 284500,    -- Maldraxxi Shielding Lattice
     [28350] = 281107,
@@ -2224,6 +2230,8 @@ HA.DecorMapping = {
     [28446] = 282158,    -- Decorative Lightweave Bolt
     [28448] = 282162,    -- Ceremonial Lightforged Standard
     [28450] = 284132,    -- Skysong Sentinel Tree
+    [28451] = 284646,
+    [28453] = 284642,
     [28455] = 286396,
     [28456] = 284478,    -- Withered Crimson Oak
     [28457] = 283321,    -- Closed Vulpera Scroll
@@ -2352,7 +2360,9 @@ HA.DecorMapping = {
     [28582] = 283475,
     [28585] = 284614,
     [28586] = 284634,
+    [28628] = 285091,
     [28629] = 283248,    -- Lunarfall Beech Tree
+    [28631] = 284638,
     [28632] = 282164,    -- Eredath Worktable
     [28633] = 283303,    -- Nomad's Steel Forge
     [28634] = 283271,    -- Blooming Celestial Dreamleaf

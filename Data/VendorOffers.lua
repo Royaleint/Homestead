@@ -17743,6 +17743,10 @@ local ManualOverrides = {
     },
     [252969] = {
         [247843] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 4, isUsable = false },
+        -- Scanned 2026-11-21.
+        [284638] = { price = 3000000, currencies = {{id = 1220, amount = 200}}, isUsable = true }, -- Levitating Suramar Candlelight Lantern
+        [284640] = { price = 7000000, currencies = {{id = 1220, amount = 300}}, isUsable = true }, -- Suramar Arclight Planter
+        [284642] = { price = 5000000, currencies = {{id = 1220, amount = 250}}, isUsable = true }, -- Suramar Banquet Platter
     },
     [78564] = {
         [248800] = { price = 0, currencies = {{id = 824, amount = 300}}, costBuild = "12.1.0.69299", displayOrder = 7, isUsable = true },
@@ -18390,6 +18394,19 @@ local ManualOverrides = {
     },
     [59908] = { -- Jaluu the Generous (Vale of Eternal Blossoms)
         [285166] = { price = 10000000, currencies = {}, isUsable = true }, -- Zen Fountain of Pandaria
+    },
+    [98059] = { -- Skysea Wanderer (The Dreamgrove)
+        [284646] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Tenacity
+        [284648] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Ferocity
+        [284650] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Balance
+        [284652] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Regrowth
+    },
+    [76198] = { -- Mokarg (Shadowmoon Valley)
+        [285067] = { price = 2000000, currencies = {{id = 824, amount = 150}}, isUsable = true }, -- Shadowmoon Clan Felfire Rune
+        [285069] = { price = 2000000, currencies = {{id = 824, amount = 150}}, isUsable = true }, -- Shadowmoon Clan Dark Star Rune
+    },
+    [50382] = { -- Brundall Chiselgut (Twilight Highlands)
+        [285091] = { price = 3000000, currencies = {}, isUsable = true }, -- Twilight Citadel Lamppost
     },
 }
 
