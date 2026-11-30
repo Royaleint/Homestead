@@ -32,6 +32,7 @@ local NON_VENDOR_SOURCE_DESCRIPTORS = {
     { tableKey = "EventSources", type = "event", nameField = "vendorName" },
     { tableKey = "DropSources", type = "drop", nameField = "mobName", extraField = "zone" },
     { tableKey = "ShopSources", type = "shop", nameField = "name" },
+    { tableKey = "TaleboundSources", type = "talebound", nameField = "mode" },
 }
 
 local function ForEachNonVendorSourceItem(callback)
@@ -351,7 +352,7 @@ function SearchProvider:Search(query, options)
         if matchType then
             results[#results + 1] = {
                 resultType = "vendor",
-                vendor = entry.vendor,
+                vendor = VD:GetUsableSpot(entry.vendor),
                 matchCount = matchCount,
                 matchType = matchType,
                 matchedItems = matchedItems,  -- nil for vendor matches (all items relevant)
@@ -447,7 +448,7 @@ function SearchProvider:Search(query, options)
     -- section headers (Profession / Quest / Achievement / Event / Shop / Drop) on
     -- sourceType transitions. Alphabetical within each group.
     local SOURCE_TYPE_ORDER = {
-        profession = 1, quest = 2, achievement = 3, event = 4, shop = 5, drop = 6,
+        profession = 1, quest = 2, achievement = 3, event = 4, shop = 5, talebound = 6, drop = 7,
     }
     table.sort(itemResults, function(a, b)
         local ao = SOURCE_TYPE_ORDER[a.sourceType] or 99

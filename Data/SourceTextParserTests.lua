@@ -183,6 +183,28 @@ function SourceTextParser:RunTests()
         end
     end
 
+    -- Test 10b: a Game Mode line names a source kind by its mode.
+    do
+        local result = self:ParseSourceText("Game Mode: Talebound", locale)
+        check("T10b result not nil", result ~= nil, true)
+        if result then
+            check("T10b sourceType", result.sources[1].sourceType, "talebound")
+            check("T10b name", result.sources[1].name, "Talebound")
+        end
+    end
+
+    -- Test 10c: a mode the profile does not list stays unknown, whole block kept.
+    do
+        local result = self:ParseSourceText("Game Mode: Brawl", locale)
+        check("T10c result not nil", result ~= nil, true)
+        if result then
+            check("T10c sourceType", result.sources[1].sourceType, "unknown")
+            check("T10c name contains input", string.find(result.sources[1].name, "Game Mode: Brawl", 1, true) ~= nil, true)
+        end
+    end
+
+    check("parser version", self.VERSION, 2)
+
     -- Test 11: source-text class 2 — "Vendors:" plural, multi-vendor name plus
     -- zone/faction/cost all riding the same block (item 251494)
     do

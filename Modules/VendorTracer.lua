@@ -146,7 +146,10 @@ function VendorTracer:ShowVendorInfo(vendor)
         return
     end
 
-    if vendor.faction and vendor.faction ~= "Neutral" then
+    -- One chat line has no place for each position's faction, so a vendor that serves a different one at each
+    -- leaves it out.
+    local splitFactions = vendor.faction and vendor.altFaction and vendor.faction ~= vendor.altFaction
+    if vendor.faction and vendor.faction ~= "Neutral" and not splitFactions then
         HA.Addon:Print("  Faction:", vendor.faction)
     end
 

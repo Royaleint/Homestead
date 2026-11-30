@@ -1,7 +1,7 @@
 --[[
     Homestead - ProfessionSources
     Generated: 2026-11-20 12:29:55
-    Total entries: 353
+    Total entries: 354
 
     Profession recipe source data for housing decor items.
     DO NOT EDIT — this file is generated and changes will be overwritten.
@@ -363,4 +363,5 @@ HA.ProfessionSources = {
     [284246] = {profession = "Tailoring", recipeName = "Beloved Plush Doll", spellID = 1315757, skillTier = "Classic Tailoring", skillLevel = 150},
     [284504] = {profession = "Inscription", recipeName = "Levitating Lich Library", spellID = 1316306, skillTier = "Shadowlands Inscription", skillLevel = 80},
     [284552] = {profession = "Alchemy", recipeName = "Venthyr Alchemy Rack", spellID = 1316323, skillTier = "Shadowlands Alchemy", skillLevel = 140},
+    [284644] = {profession = "Inscription", recipeName = "Arcanist's Research Board", spellID = 1317428, skillTier = "Legion Inscription", skillLevel = 80},
 }

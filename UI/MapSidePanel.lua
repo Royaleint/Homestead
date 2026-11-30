@@ -133,6 +133,7 @@ local SOURCE_FILTER_LABELS = {
     profession = L["Profession"] or "Profession",
     event = L["Event"] or "Event",
     shop = L["Shop"] or "Shop",
+    talebound = L["Talebound"] or "Talebound",
     drop = L["Drop"] or "Drop",
     treasure = L["Treasure"] or "Treasure",
 }
@@ -368,6 +369,7 @@ end
 -- and there's no plan to.
 local MAP_DROPDOWN_HIDDEN_TYPES = {
     shop = true,
+    talebound = true,
 }
 
 local function AddSourceFilterMenuEntries(rootDescription)
@@ -1572,14 +1574,21 @@ local function CreateVendorRow(parent)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         tooltip:AddLine(HA.VendorData:GetVendorName(self.vendor) or "Unknown", 1, 1, 1)
         AddStateLine(tooltip, self)
+        -- A search result is the vendor as a whole: one that serves a different faction at each position names the
+        -- faction after each place.
+        local factionPlaces = self.searchMode and HA.VendorFactionPlaces(self.vendor)
         local place = HA.VendorPlaceText(self.vendor)
-        if place then
+        if factionPlaces then
+            for _, entry in ipairs(factionPlaces) do
+                tooltip:AddLine((L["%s (%s)"] or "%s (%s)"):format(entry.zone or "?", L[entry.faction] or entry.faction), 0.7, 0.7, 0.7)
+            end
+        elseif place then
             tooltip:AddLine(place, 0.7, 0.7, 0.7)
         end
         if self.vendor.mapID and ORDER_HALL_MAPS[self.vendor.mapID] then
             tooltip:AddLine("Legion Order Hall", 1, 0.82, 0)
         end
-        if self.vendor.faction and self.vendor.faction ~= "Neutral" then
+        if not factionPlaces and self.vendor.faction and self.vendor.faction ~= "Neutral" then
             local factionColor = self.vendor.faction == "Alliance" and {0, 0.44, 0.87} or {0.77, 0.12, 0.23}
             tooltip:AddLine(self.vendor.faction, unpack(factionColor))
         end
@@ -1615,7 +1624,7 @@ local function CreateVendorRow(parent)
         tooltip:Show()
         -- Highlight the corresponding map pin at zone level
         if HA.VendorMapPins and HA.VendorMapPins.HighlightVendor and self.vendor.npcID then
-            HA.VendorMapPins:HighlightVendor(self.vendor.npcID)
+            HA.VendorMapPins:HighlightVendor(self.vendor.npcID, VF.SpotKey(HA.VendorData:GetUsableSpot(self.vendor)))
         end
     end)
 
@@ -2077,10 +2086,11 @@ local function BuildZoneExpansionRows(zoneMapID, rows)
         if not VF.ShouldHideFromPanel(vendor) then
             local coords, badgeZoneMapID = BC.GetVendorBadgeZone(vendor)
             if coords and badgeZoneMapID == zoneMapID then
-                local canAccess = VF.CanAccessVendor(vendor)
-                local isOpposite = VF.IsOppositeFaction(vendor)
+                local spot = HA.VendorData:GetUsableSpot(vendor)
+                local canAccess = VF.CanAccessVendor(spot)
+                local isOpposite = VF.IsOppositeFaction(spot)
                 if canAccess or (isOpposite and showOpposite) then
-                    zoneVendors[#zoneVendors + 1] = vendor
+                    zoneVendors[#zoneVendors + 1] = spot
                 end
             end
         end

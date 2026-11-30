@@ -476,7 +476,15 @@ function HousingAddon:InitializeMinimapButton()
                 if mapID then
                     local vendors = HA.VendorData:GetVendorsInMap(mapID)
                     if vendors then
-                        tooltip:AddLine(format(L["Vendors nearby: %d"] or "Vendors nearby: %d", #vendors), 1, 1, 1)
+                        local seen, nearby = {}, 0
+                        for _, vendor in ipairs(vendors) do
+                            local id = vendor.npcID
+                            if not id or not seen[id] then
+                                if id then seen[id] = true end
+                                nearby = nearby + 1
+                            end
+                        end
+                        tooltip:AddLine(format(L["Vendors nearby: %d"] or "Vendors nearby: %d", nearby), 1, 1, 1)
                     end
                 end
             end

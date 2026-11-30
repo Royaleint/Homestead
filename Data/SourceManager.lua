@@ -10,7 +10,8 @@
     4. Profession (craftable)
     5. Event (seasonal holiday vendor - time-gated)
     6. Shop (in-game shop)
-    7. Drop (RNG-based)
+    7. Talebound (Talebound game mode store)
+    8. Drop (RNG-based)
 
     For availability-aware selection (requirements met "right now"):
         local source = HA.SourceManager:GetBestAvailableSource(itemID)
@@ -18,7 +19,7 @@
     Usage:
         local source = HA.SourceManager:GetSource(itemID)
         if source then
-            print(source.type)  -- "vendor", "quest", "achievement", "profession", "event", "shop", "drop"
+            print(source.type)  -- "vendor", "quest", "achievement", "profession", "event", "shop", "talebound", "drop"
             print(source.data)  -- Source-specific data table
         end
 ]]
@@ -39,7 +40,7 @@ local sourceProviders = {}  -- name → provider table
 local providerOrder = {}    -- ordered list of provider names (rebuilt on registration)
 local providersRegistered = false
 local sourceManagerInitialized = false
-local SOURCE_TYPE_ORDER = { "vendor", "quest", "achievement", "profession", "event", "shop", "drop" }
+local SOURCE_TYPE_ORDER = { "vendor", "quest", "achievement", "profession", "event", "shop", "talebound", "drop" }
 local EMPTY_SOURCES = {}
 
 -- Cache for completion status checks used by tooltip rendering.
@@ -52,9 +53,31 @@ local completionInvalidationFrame = nil
 -- IsRequirementMet consumer (badge recounts, tooltips, the map side panel,
 -- vendor availability) benefits from one evaluation instead of re-running
 -- live rep/achievement/quest/profession API calls per item, per hover/expand.
--- Wiped in InvalidateAllSourceCaches alongside completionCache — same
--- five-trigger-class event fan-out, no new registrations.
+-- Wiped in InvalidateAllSourceCaches alongside completionCache.
 local requirementMetCache = {}
+
+-- True if any listed quest reads true, false if none does but one can be read, otherwise nil.
+-- questIDs may be a list or a faction map and takes precedence over questID.
+local function AnyQuest(questID, questIDs, read)
+    if not read then return nil end
+    if not questIDs then return questID and read(questID) end
+    local result
+    for _, id in pairs(questIDs) do
+        local value = read(id)
+        if value then return true end
+        if value == false then result = false end
+    end
+    return result
+end
+
+-- The same quests give the same key in any order.
+local function QuestKey(questID, questIDs)
+    if not questIDs then return questID and tostring(questID) end
+    local ids = {}
+    for _, id in pairs(questIDs) do ids[#ids + 1] = id end
+    table.sort(ids)
+    return ids[1] and table.concat(ids, ",")
+end
 
 -- verdict baseline for the "profSourceAvail:" cache entries below —
 -- the profession-source-availability judgment (PlayerHasProfession +
@@ -141,7 +164,7 @@ function SourceManager:RegisterProvider(name, provider)
     end
 end
 
--- Register the 6 built-in source types as providers.
+-- Register the 8 built-in source types as providers.
 -- Called once from Initialize(). Each closure captures its data source
 -- reference at call time — no per-lookup allocation.
 local function RegisterDefaultProviders()
@@ -243,6 +266,20 @@ local function RegisterDefaultProviders()
             return EMPTY_SOURCES
         end,
     })
+
+    SourceManager:RegisterProvider("talebound", {
+        getSource = function(itemID)
+            if HA.TaleboundSources and HA.TaleboundSources[itemID] then
+                return {type = "talebound", data = HA.TaleboundSources[itemID]}
+            end
+        end,
+        getSources = function(itemID)
+            if HA.TaleboundSources and HA.TaleboundSources[itemID] then
+                return {{type = "talebound", data = HA.TaleboundSources[itemID]}}
+            end
+            return EMPTY_SOURCES
+        end,
+    })
 end
 
 local function EnsureProvidersRegistered()
@@ -260,7 +297,7 @@ end
 -- This intentionally does NOT derive the result from GetAllSources()[1].
 -- Vendor primary selection remains proximity-based via GetClosestVendorForItem().
 -- Walks registered providers in priority order (SOURCE_TYPE_ORDER).
--- Returns: {type = "vendor|quest|achievement|profession|event|shop|drop", data = {...}} or nil
+-- Returns: {type = "vendor|quest|achievement|profession|event|shop|talebound|drop", data = {...}} or nil
 function SourceManager:GetSource(itemID)
     if excludedDecorItems[itemID] then return nil end
     if not itemID then return nil end
@@ -742,6 +779,7 @@ local function BuildVendorSourceData(itemID, vendor, parsedSource)
         altZone = altZone,
         altSubzone = altSubzone,
         faction = vendor.faction,
+        altFaction = vendor.altFaction,
         coords = vendor.coords or (vendor.x and vendor.y and {x = vendor.x, y = vendor.y}),
         cost = cost,
         costStatus = costStatus,
@@ -882,7 +920,7 @@ local function normalizeAndValidateRequirement(req)
     if not req or not req.type then return false end
     if req.type == "reputation" and req.faction then return true end
     if req.type == "achievement" and (req.id or req.name) then return true end
-    if req.type == "quest" and (req.id or req.name) then return true end
+    if req.type == "quest" and (req.id or req.ids or req.name) then return true end
     if req.type == "level" and req.level then return true end
     if req.type == "promotion" and req.name then return true end
     if req.type == "professionRank" and req.profession and req.rank then return true end
@@ -910,7 +948,7 @@ local function getRequirementDedupeKey(req)
     elseif req.type == "achievement" then
         return "achievement:" .. tostring(req.id or req.name or "")
     elseif req.type == "quest" then
-        return "quest:" .. tostring(req.id or req.name or "")
+        return "quest:" .. (QuestKey(req.id, req.ids) or tostring(req.name or ""))
     elseif req.type == "level" then
         return "level"
     elseif req.type == "promotion" then
@@ -1238,10 +1276,11 @@ function SourceManager:EvaluateRequirementMetLive(req)
         return nil
 
     elseif req.type == "quest" then
-        if req.id and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
-            return C_QuestLog.IsQuestFlaggedCompleted(req.id)
+        local met = AnyQuest(req.id, req.ids, C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted)
+        if not met and req.orActive and AnyQuest(req.id, req.ids, C_QuestLog and C_QuestLog.IsOnQuest) then
+            return true
         end
-        return nil
+        return met
 
     elseif req.type == "professionRank" then
         if not req.profession or not req.rank then return nil end
@@ -1304,8 +1343,8 @@ local function BuildRequirementCacheKey(req)
         if achievementKey == nil then return nil end
         return "achievement:" .. tostring(achievementKey)
     elseif reqType == "quest" then
-        if req.id == nil then return nil end
-        return "quest:" .. tostring(req.id)
+        local questKey = QuestKey(req.id, req.ids)
+        return questKey and "quest:" .. questKey .. (req.orActive and ":active" or "")
     elseif reqType == "professionRank" then
         if req.profession == nil or req.rank == nil then return nil end
         return "professionRank:" .. tostring(req.profession) .. ":" .. tostring(req.rank)
@@ -1951,6 +1990,7 @@ local CANONICAL_SOURCE_TYPES = {
     profession = true,
     event = true,
     shop = true,
+    talebound = true,
     drop = true,
     treasure = true,
 }
@@ -1965,6 +2005,7 @@ local SOURCE_TYPE_ICONS = {
     quest = HA.Constants.Icons.QUEST_REWARD,
     event = HA.Constants.Icons.PURCHASABLE,
     shop = HA.Constants.Icons.PURCHASABLE,
+    talebound = HA.Constants.Icons.PURCHASABLE,
     reputation = HA.Constants.Icons.REPUTATION,
     treasure = HA.Constants.Icons.TREASURE_SOURCE,
 }
@@ -2129,6 +2170,7 @@ function SourceManager:GetItemSourceTypes(itemID, isVendorContext)
         profession = false,
         event = false,
         shop = false,
+        talebound = false,
         drop = false,
     }
     if not itemID then
@@ -2141,6 +2183,7 @@ function SourceManager:GetItemSourceTypes(itemID, isVendorContext)
     flags.profession = self:IsProfessionItem(itemID)
     flags.event = self:IsEventItem(itemID)
     flags.shop = self:IsShopItem(itemID)
+    flags.talebound = self:IsTaleboundItem(itemID)
     flags.drop = self:IsDropItem(itemID)
 
     return flags
@@ -2176,6 +2219,8 @@ function SourceManager:ItemMatchesSourceFilter(itemID, filterType, isVendorConte
         return self:IsEventItem(itemID)
     elseif normalizedType == "shop" then
         return self:IsShopItem(itemID)
+    elseif normalizedType == "talebound" then
+        return self:IsTaleboundItem(itemID)
     elseif normalizedType == "drop" then
         return self:IsDropItem(itemID)
     end
@@ -2201,6 +2246,7 @@ function SourceManager:CountItemsBySourceType(itemIDs, mode, isVendorContext)
         profession = 0,
         event = 0,
         shop = 0,
+        talebound = 0,
         drop = 0,
         unknown = 0,
     }
@@ -2291,6 +2337,15 @@ local function ResolveCompletionSource(itemID, sourceType, sourceData)
     return nil, nil
 end
 
+-- Whether any listed quest is done, and whether only the account has it.
+function SourceManager:GetQuestDone(questID, questIDs)
+    local quests = C_QuestLog
+    if not (QuestKey(questID, questIDs) and quests and quests.IsQuestFlaggedCompleted) then return nil end
+    if AnyQuest(questID, questIDs, quests.IsQuestFlaggedCompleted) then return true end
+    if AnyQuest(questID, questIDs, quests.IsQuestFlaggedCompletedOnAccount) then return true, true end
+    return false
+end
+
 -- Returns completion state for source types that can be checked at runtime.
 -- Response shape:
 --   { color = "|cFF......", text = words, suffix = " (words)", met = true|false|nil, account = true|nil } or nil.
@@ -2330,15 +2385,16 @@ function SourceManager:GetCompletionStatus(itemID, sourceType, sourceData)
     end
 
     if resolvedType == "quest" then
-        local questID = resolvedData and resolvedData.questID
-        if not questID or not C_QuestLog or not C_QuestLog.IsQuestFlaggedCompleted then return nil end
+        if not resolvedData or not C_QuestLog or not C_QuestLog.IsQuestFlaggedCompleted then return nil end
+        local questKey = QuestKey(resolvedData.questID, resolvedData.questIDs)
+        if not questKey then return nil end
 
-        local cacheKey = "quest:" .. questID
+        local cacheKey = "quest:" .. questKey
         if completionCache[cacheKey] then
             return CopyCompletionStatus(completionCache[cacheKey])
         end
 
-        local completed = C_QuestLog.IsQuestFlaggedCompleted(questID)
+        local completed = AnyQuest(resolvedData.questID, resolvedData.questIDs, C_QuestLog.IsQuestFlaggedCompleted)
         local result = completed
             and Completion("|cFF00FF00", L["Completed"] or "Completed", true)
             or Completion("|cFFFF0000", L["Incomplete"] or "Incomplete", false)
@@ -2820,10 +2876,25 @@ local function HookCompletionCacheInvalidation()
         end
     end
 
+    -- Rows with several ids or orActive don't use the plain "quest:ID" cache key, so track their quests here.
+    local activeQuestIDs = {}
+    for _, reqs in pairs(HA.PrerequisiteSources or {}) do
+        for _, req in ipairs(reqs) do
+            if req.type == "quest" and (req.ids or req.orActive) then
+                for _, questID in ipairs(req.ids or { req.id }) do
+                    trackedQuestIDs[questID] = true
+                    if req.orActive then activeQuestIDs[questID] = true end
+                end
+            end
+        end
+    end
+
     completionInvalidationFrame = CreateFrame("Frame")
     completionInvalidationFrame:RegisterEvent("ACHIEVEMENT_EARNED")
     completionInvalidationFrame:RegisterEvent("RECEIVED_ACHIEVEMENT_LIST")
     completionInvalidationFrame:RegisterEvent("QUEST_TURNED_IN")
+    completionInvalidationFrame:RegisterEvent("QUEST_ACCEPTED")
+    completionInvalidationFrame:RegisterEvent("QUEST_REMOVED")
     completionInvalidationFrame:RegisterEvent("PLAYER_LOGIN")
     completionInvalidationFrame:RegisterEvent("NEUTRAL_FACTION_SELECT_RESULT")
     completionInvalidationFrame:RegisterEvent("NEW_RECIPE_LEARNED")
@@ -3076,6 +3147,9 @@ local function HookCompletionCacheInvalidation()
             -- here the way ACHIEVEMENT_EARNED above needs one.
             RunFactionVerifyThenInvalidate("MAJOR_FACTION_RENOWN_LEVEL_CHANGED")
             return
+        elseif event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" then
+            local questID = ...
+            if not activeQuestIDs[questID] then return end
         elseif event == "QUEST_TURNED_IN" then
             local questID = ...
             -- Fail open on an unexpected payload shape: invalidating is
@@ -3143,6 +3217,10 @@ end
 
 function SourceManager:IsShopItem(itemID)
     return HA.ShopSources and HA.ShopSources[itemID] ~= nil
+end
+
+function SourceManager:IsTaleboundItem(itemID)
+    return HA.TaleboundSources and HA.TaleboundSources[itemID] ~= nil
 end
 
 function SourceManager:IsDropItem(itemID)
@@ -3277,9 +3355,10 @@ end
 local SOURCE_TABLES = {
     achievements = "AchievementSources", quests = "QuestSources", professions = "ProfessionSources",
     drops = "DropSources", events = "EventSources", shop = "ShopSources",
+    talebound = "TaleboundSources",
 }
 
--- The shipped item rows of one source kind (achievements, quests, professions, drops, events or shop).
+-- The shipped item rows of one source kind (achievements, quests, professions, drops, events, shop or talebound).
 function SourceManager:GetSourceTable(kind)
     local name = SOURCE_TABLES[kind]
     return name and HA[name] or nil

@@ -29,6 +29,11 @@ SourceTextLocaleProfiles.Profiles = {
             ["Event:"] = "event",
             ["Holiday:"] = "event",
             ["Treasure:"] = "treasure",
+            ["Game Mode:"] = "gameMode",
+        },
+        -- The mode a "Game Mode:" line names, to its source type. A mode not listed here stays unknown.
+        gameModes = {
+            Talebound = "talebound",
         },
         -- Field prefixes (subsequent lines within a block)
         fields = {

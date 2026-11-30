@@ -68,6 +68,7 @@ local BADGE_PADDING = 2
 local ATLAS_SIZE_OVERRIDE = {
     [SourceBadgeAtlas.profession] = 30,
     [SourceBadgeAtlas.drop] = 30,
+    [SourceBadgeAtlas.talebound] = 30,
 }
 
 -- Accessibility glow colors: {r, g, b, alpha}

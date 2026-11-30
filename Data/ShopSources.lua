@@ -1,5 +1,5 @@
 -- ShopSources.lua — Static source data for shop, promotional, and charity items.
--- Created: 2026-03-22 | Entries: 94
+-- Created: 2026-03-22 | Entries: 119
 -- Sources: in-game shop listing (prices as of 2026-11-10), promotion announcements, Roofus charity pack
 --
 -- Schema:
@@ -160,5 +160,28 @@ HA.ShopSources = {
     },
     [264396] = { method = "promo", name = "Zillow for Warcraft", notes = endedPromotion },              -- Naturally Elegant Doormat
     [264397] = { method = "promo", name = "Zillow for Warcraft" },              -- Simply Adorned Vase and Flowers
+
+    ---------------------------------------------------------------------------
+    -- Cozy Cabin and Winter's Frost (12.1.7; marked as shop items by the game, no listing yet)
+    ---------------------------------------------------------------------------
+    [287095] = { method = "unlisted" },   -- Cozy Cabin Bed
+    [287100] = { method = "unlisted" },   -- Cozy Cabin Stein
+    [287104] = { method = "unlisted" },   -- Cozy Cabin Fireplace
+    [287106] = { method = "unlisted" },   -- Cozy Cabin Pet Bed
+    [287108] = { method = "unlisted" },   -- Cozy Cabin Sofa
+    [287110] = { method = "unlisted" },   -- Cozy Cabin Stocking
+    [287112] = { method = "unlisted" },   -- Cozy Cabin Yellow String Lights
+    [287114] = { method = "unlisted" },   -- Cozy Cabin Curtain
+    [287116] = { method = "unlisted" },   -- Winter's Frost Hot Tub
+    [287118] = { method = "unlisted" },   -- Winter's Frost Throne
+    [287120] = { method = "unlisted" },   -- Winter's Frost Small Icicle
+    [287122] = { method = "unlisted" },   -- Winter's Frost Large Icicle
+    [287124] = { method = "unlisted" },   -- Winter's Frost Icicle Chunk
+    [287126] = { method = "unlisted" },   -- Winter's Frost Snowman
+    [287128] = { method = "unlisted" },   -- Winter's Frost Snowy Tree
+    [287130] = { method = "unlisted" },   -- Cozy Cabin Day Window
+    [287132] = { method = "unlisted" },   -- Cozy Cabin Night Window
+    [287426] = { method = "unlisted" },   -- Cozy Cabin White String Lights
+    [287428] = { method = "unlisted" },   -- Cozy Cabin Blue String Lights
 
 }

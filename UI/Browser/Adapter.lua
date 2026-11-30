@@ -63,16 +63,16 @@ function D.IsListedVendor(vendor)
     return HA.BadgeCalculation:IsListedVendor(vendor)
 end
 
--- Vendor tables only, one per vendor key, rebuilt after each InvalidateMemos.
+-- Per vendor key, the row GetUsableSpot hands out.
 function D.ListedVendors()
     if listed then return listed end
     listed = {}
-    local seen = {}
-    for _, v in ipairs(HA.VendorData:GetAllVendors(true)) do
+    local seen, VD = {}, HA.VendorData
+    for _, v in ipairs(VD:GetAllVendors(true)) do
         local key = D.IsListedVendor(v) and B.Facts.SourceKey("vendors", v)
         if key and not seen[key] then
             seen[key] = true
-            listed[#listed + 1] = v
+            listed[#listed + 1] = VD:GetUsableSpot(v)
         end
     end
     return listed

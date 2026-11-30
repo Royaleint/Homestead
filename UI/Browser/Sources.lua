@@ -1,4 +1,4 @@
--- Sources: the vendor lists (all vendors, one expansion), the six other source lists, the vendor card and the
+-- Sources: the vendor lists (all vendors, one expansion), the seven other source lists, the vendor card and the
 -- page of one other source. One page serves the sources, vendors, allVendors and vendor routes: the vendor
 -- route is a card over its list, beside it in a narrowed list or, when the page is too narrow for both, over it.
 -- Rows are keyed by Facts.SourceKey.
@@ -22,7 +22,8 @@ local KIND = {
     end },
     quests = { L["Quest"], function(d)
         local where = MapName(HA.SourceManager:GetQuestMap(d.questID))
-        return { title = d.questName, sub = where or L["Location unknown"], where = where, questID = d.questID }
+        return { title = d.questName, sub = where or L["Location unknown"], where = where, questID = d.questID,
+            questIDs = d.questIDs }
     end },
     professions = { L["Profession"], function(d)
         return { title = d.recipeName, sub = d.skillTier or d.profession, group = d.profession, tier = d.skillTier,
@@ -32,6 +33,7 @@ local KIND = {
     drops = { L["Drop"], function(d) return { sub = d.zone, drop = d } end },
     events = { L["Event"], function(d) return { title = d.event, sub = L["Holiday event"], namesKind = true } end },
     shop = { L["Shop"], function() return { sub = L["Shop"] } end },
+    talebound = { L["Talebound"], function() return { sub = L["Talebound"] } end },
 }
 local TYPES = CG.SOURCE_KEYS
 local LINK = Facts.LINK
@@ -89,6 +91,7 @@ end
 
 -- A vendor's entry, kept until the memos are wiped. Wares are read only for the vendors asked for.
 local function VendorEntry(v)
+    v = HA.VendorData:GetUsableSpot(v)
     local version = D.MemoVersion()
     if vendVer ~= version then vend, vendVer = {}, version end
     local key = Facts.SourceKey("vendors", v)
@@ -124,7 +127,7 @@ end
 -- Titles that can arrive after the list was built: a shop item's, vendor's or drop group's name.
 -- A vendor row sorts by st, the name its list is ordered by.
 local function Retitle(s)
-    if s.type == "shop" then s.title = DecorName(s.items[1])
+    if s.type == "shop" or s.type == "talebound" then s.title = DecorName(s.items[1])
     elseif s.vendor then s.title, s.st = HA.VendorData:GetVendorName(s.vendor), HA.VendorData:GetVendorOrderName(s.vendor)
     elseif s.drop then s.title = HA.SourceManager:GetDropGroupName(s.drop) end
 end
@@ -191,11 +194,7 @@ local function Done(s)
         local r = HA.SourceManager:GetCompletionStatus(s.items[1], "achievement", s)
         return r and r.met, r and r.account
     end
-    local q = s.type == "quests" and s.questID and C_QuestLog
-    if not (q and q.IsQuestFlaggedCompleted) then return nil end
-    if q.IsQuestFlaggedCompleted(s.questID) then return true end
-    if q.IsQuestFlaggedCompletedOnAccount and q.IsQuestFlaggedCompletedOnAccount(s.questID) then return true, true end
-    return false
+    if s.type == "quests" then return HA.SourceManager:GetQuestDone(s.questID, s.questIDs) end
 end
 
 local function Words(done, acct)
@@ -407,7 +406,7 @@ local ShowHidden = B.ShowHidden
 local folded, keys = {}, {}
 local TOPS = { achievements = true, quests = true, professions = true }
 
--- The Shop is a grid of the Catalog's tiles, one per item, with the Catalog's clicks.
+-- The Shop and Talebound are grids of the Catalog's tiles, one per item, with the Catalog's clicks.
 local tiles, shopNote
 
 local function ShopTile(s)
@@ -445,7 +444,7 @@ local function BuildList(keep, zone)
     else
         entries = Statics()[t]
     end
-    local out, live, grid = {}, false, t == "shop"
+    local out, live, grid = {}, false, t == "shop" or t == "talebound"
     local hidden, seen = { kind = "foot", hidden = 0, collected = 0, faction = 0, onShow = ShowHidden }, {}
     for _, s in ipairs(entries) do
         Retitle(s)
@@ -592,7 +591,7 @@ end
 
 -- Lights the open card's row and narrows or widens the rows for the mode, without rebuilding the list.
 local function Scroller()
-    return not wide and st.type == "shop" and tiles or list
+    return not wide and (st.type == "shop" or st.type == "talebound") and tiles or list
 end
 
 local function Mark()

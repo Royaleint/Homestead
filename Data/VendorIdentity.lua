@@ -280,6 +280,18 @@ VendorIdentity.Vendors = {
         faction = "Alliance",
         expansion = "Classic",
     },
+    [50382] = {
+        name = "Brundall Chiselgut",
+        mapID = 241,
+        x = 0.792,
+        y = 0.765,
+        zone = "Twilight Highlands",
+        subzone = "Highbank",
+        areaID = 5140,
+        faction = "Alliance",
+        expansion = "Cataclysm",
+        scanConfirmed = "2026-11-02",
+    },
     [50483] = {
         name = "Brave Tuho",
         mapID = 88,
@@ -332,6 +344,23 @@ VendorIdentity.Vendors = {
         areaID = 6085,
         faction = "Neutral",
         expansion = "Mists of Pandaria",
+    },
+    [59908] = {
+        name = "Jaluu the Generous",
+        mapID = 390,
+        x = 0.842,
+        y = 0.628,
+        zone = "Vale of Eternal Blossoms",
+        subzone = "Shrine of Seven Stars",
+        areaID = 6142,
+        faction = "Alliance",
+        expansion = "Mists of Pandaria",
+        altMapID = 390,
+        altX = 0.632,
+        altY = 0.221,
+        altZone = "Vale of Eternal Blossoms",
+        altSubzone = "Shrine of Two Moons",
+        altFaction = "Horde",
     },
     [62088] = {
         name = "Lali the Assistant",
@@ -394,6 +423,18 @@ VendorIdentity.Vendors = {
         zone = "Brawl'gar Arena",
         faction = "Horde",
         expansion = "Events",
+    },
+    [76198] = {
+        name = "Mokarg",
+        mapID = 539,
+        x = 0.457,
+        y = 0.265,
+        zone = "Shadowmoon Valley",
+        subzone = "Exile's Rise",
+        areaID = 6957,
+        faction = "Neutral",
+        expansion = "Warlords of Draenor",
+        scanConfirmed = "2026-11-21",
     },
     [76872] = {
         name = "Supplymaster Eri",
@@ -627,6 +668,16 @@ VendorIdentity.Vendors = {
         areaID = 7928,
         faction = "Neutral",
         expansion = "Legion",
+    },
+    [98059] = {
+        name = "Skysea Wanderer",
+        mapID = 747,
+        x = 0.617,
+        y = 0.356,
+        zone = "The Dreamgrove",
+        faction = "Neutral",
+        expansion = "Legion",
+        scanConfirmed = "2026-11-21",
     },
     [100196] = {
         name = "Eadric the Pure",
@@ -1869,6 +1920,7 @@ VendorIdentity.Vendors = {
         areaID = 9366,
         faction = "Alliance",
         expansion = "Battle for Azeroth",
+        scanConfirmed = "2026-11-28",
     },
     [252316] = {
         name = "Delphine",
@@ -1968,7 +2020,7 @@ VendorIdentity.Vendors = {
         areaID = 15043,
         faction = "Neutral",
         expansion = "The War Within",
-        scanConfirmed = "2026-02-25",
+        scanConfirmed = "2026-11-21",
     },
     [252915] = {
         name = "Corlen Hordralin",
@@ -2001,6 +2053,7 @@ VendorIdentity.Vendors = {
         zone = "Suramar",
         faction = "Neutral",
         expansion = "Legion",
+        scanConfirmed = "2026-11-21",
     },
     [253067] = {
         name = "Silvrath",
@@ -2266,7 +2319,7 @@ VendorIdentity.Vendors = {
         zone = "Razorwind Shores",
         faction = "Horde",
         expansion = "Midnight",
-        scanConfirmed = "2026-07-07",
+        scanConfirmed = "2026-11-21",
     },
     [255299] = {
         name = "Lefton Farrer",
@@ -2328,6 +2381,27 @@ VendorIdentity.Vendors = {
         faction = "Neutral",
         expansion = "Midnight",
         scanConfirmed = "2026-04-22",
+    },
+    [255943] = {
+        name = "Torm Swindel",
+        mapID = 2352,
+        x = 0.562,
+        y = 0.4119,
+        zone = "Founder's Point",
+        faction = "Neutral",
+        expansion = "Midnight",
+        scanConfirmed = "2026-11-21",
+    },
+    [255949] = {
+        name = "Zin'nin",
+        mapID = 2351,
+        x = 0.4134,
+        y = 0.791,
+        zone = "Razorwind Shores",
+        subzone = "Scorchsong Isle",
+        faction = "Neutral",
+        expansion = "Midnight",
+        scanConfirmed = "2026-11-21",
     },
     [256009] = {
         name = "Rendron",
@@ -2434,7 +2508,7 @@ VendorIdentity.Vendors = {
         y = 0.5876,
         zone = "Razorwind Shores",
         expansion = "Midnight",
-        scanConfirmed = "2026-08-11",
+        scanConfirmed = "2026-11-21",
     },
     [257295] = {
         name = "\"Fen\" Rucket",
@@ -2830,6 +2904,17 @@ VendorIdentity.Vendors = {
         expansion = "Battle for Azeroth",
         scanConfirmed = "2026-10-12",
     },
+    [276134] = {
+        name = "Ayan'wu",
+        mapID = 1165,
+        x = 0.4219,
+        y = 0.3529,
+        zone = "Dazar'alor",
+        subzone = "Terrace of Crafters",
+        faction = "Neutral",
+        expansion = "Battle for Azeroth",
+        scanConfirmed = "2026-11-28",
+    },
     [276362] = {
         name = "Hara'ti Representative",
         mapID = 2393,
@@ -2902,13 +2987,16 @@ function VendorIdentity:BuildIndexes()
         end
         -- A second position gets its own copy and its own map index: ByMapID
         -- stores npcIDs that resolve through self.Vendors, which would return the
-        -- primary row for the alt map.
+        -- primary row for the alt map. The copy is marked isAltPosition, since the two
+        -- positions can share a map, and takes the alt faction when there is one.
         if vendor.altMapID then
             local copy = {}
             for key, value in pairs(vendor) do copy[key] = value end
             copy.mapID, copy.x, copy.y = vendor.altMapID, vendor.altX, vendor.altY
             copy.zone, copy.subzone = vendor.altZone, vendor.altSubzone
             copy.areaID, copy.portal, copy.badgeMapID = nil, nil, nil
+            copy.isAltPosition = true
+            if vendor.altFaction then copy.faction, copy.altFaction = vendor.altFaction, vendor.faction end
             self.AltCopies[npcID] = copy
             self.AltByMapID[copy.mapID] = self.AltByMapID[copy.mapID] or {}
             table.insert(self.AltByMapID[copy.mapID], copy)

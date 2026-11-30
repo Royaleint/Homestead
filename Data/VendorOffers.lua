@@ -17112,6 +17112,7 @@ local ManualOverrides = {
         [280160] = { price = 1000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = false, displayOrder = 10 }, -- Large Wooden Wall Tile (was 0/none)
         [280162] = { price = 750000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 12, hasExtendedCost = false, displayOrder = 11 }, -- Wide Wooden Staircase (was 0/none)
         [280164] = { price = 750000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = false, displayOrder = 12 }, -- Spiral Wooden Stairs (was 0/none)
+        [287521] = { price = 750000, currencies = {}, isUsable = true }, -- Counterspiral Wooden Stairs
     },
     [258181] = { -- Construct Ali'a
         [265681] = { price = 0, currencies = {{id = 3392, amount = 600}}, isUsable = true, isPurchasable = false, merchantSlot = 18, hasExtendedCost = true, displayOrder = 1 }, -- Preyseeker's Magister Effigy (was 0/c3392:1200)
@@ -17229,6 +17230,8 @@ local ManualOverrides = {
     },
     [219318] = { -- Jorid (1)
         [246867] = { price = 0, currencies = {{id = 2815, amount = 500}}, isUsable = true, isPurchasable = false, merchantSlot = 1, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Tome of Earthen Directives (was g=0 c2815:750)
+        [281399] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true }, -- Ancient Uldaman Tome
+        [281401] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true }, -- Broken Uldaman Statue
     },
     [223728] = { -- Auditor Balwurz (4)
         [245295] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 13, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Literature of Dornogal (was g=0 c2815:1000)
@@ -17269,6 +17272,7 @@ local ManualOverrides = {
         [253037] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, isPurchasable = false, merchantSlot = 3, hasExtendedCost = true, displayOrder = 5, costBuild = "12.1.0.69299" }, -- Dornogal Brazier (was g=0 c2815:600)
         [253038] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 2, hasExtendedCost = true, displayOrder = 6, costBuild = "12.1.0.69299" }, -- Dornogal Hanging Lantern (was g=0 c2815:500)
         [253163] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = true, displayOrder = 7, costBuild = "12.1.0.69299" }, -- Fallside Storage Tent (was g=0 c2815:900)
+        [268727] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true }, -- Boulder Springs Chaise
     },
     [221390] = { -- Waxmonger Squick (1)
         [253162] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 10, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Earthen Chain Wall Shelf (was g=0 c2815:600)
@@ -17717,6 +17721,7 @@ local ManualOverrides = {
         [238863] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
     },
     [252313] = {
+        [284654] = { price = 0, currencies = {{id = 1560, amount = 200}}, isUsable = true }, -- Stormsong Kraken Sconce
     },
     [252316] = {
         [252392] = { price = 0, currencies = {{id = 1560, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
@@ -17738,6 +17743,10 @@ local ManualOverrides = {
     },
     [252969] = {
         [247843] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 4, isUsable = false },
+        -- Scanned 2026-11-21.
+        [284638] = { price = 3000000, currencies = {{id = 1220, amount = 200}}, isUsable = true }, -- Levitating Suramar Candlelight Lantern
+        [284640] = { price = 7000000, currencies = {{id = 1220, amount = 300}}, isUsable = true }, -- Suramar Arclight Planter
+        [284642] = { price = 5000000, currencies = {{id = 1220, amount = 250}}, isUsable = true }, -- Suramar Banquet Platter
     },
     [78564] = {
         [248800] = { price = 0, currencies = {{id = 824, amount = 300}}, costBuild = "12.1.0.69299", displayOrder = 7, isUsable = true },
@@ -17754,14 +17763,18 @@ local ManualOverrides = {
     [231405] = { -- Boatswain Hardee
         [248758] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
         [255642] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
+        [284632] = { price = 0, currencies = {{id = 2815, amount = 100}}, isUsable = true }, -- Goblins & Grummles Four-Sided Die
+        [284630] = { price = 0, currencies = {{id = 2815, amount = 150}}, isUsable = true }, -- Goblins & Grummles Dice Set
     },
     [231407] = { -- Shredz the Scrapper
         [245311] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
         [255647] = { price = 0, currencies = {{id = 2815, amount = 300}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
+        [284634] = { price = 0, currencies = {{id = 2815, amount = 150}}, isUsable = true }, -- Empty Cartel Supply Bin
     },
     [231408] = { -- Lab Assistant Laszly
         [245321] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
         [255641] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
+        [284628] = { price = 0, currencies = {{id = 2815, amount = 150}}, isUsable = true }, -- Gathering Goblins Game Deck
     },
     [246721] = { -- Janey Forrest
         [252390] = { price = 0, currencies = {{id = 1560, amount = 200}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
@@ -17906,6 +17919,15 @@ local ManualOverrides = {
         [282095] = { price = 5000000, currencies = {}, isUsable = true }, -- Ominous Heartsbane Banner
         [282098] = { price = 1000000, currencies = {}, isUsable = true }, -- Elaborate Heartsbane Doom Catcher
         [282100] = { price = 1000000, currencies = {}, isUsable = true }, -- Heartsbane Doom Catcher
+        [265636] = { price = 5000000, currencies = {}, isUsable = true }, -- Sparsely Decorated Winter Veil Pine Tree
+        [287093] = { price = 1000000, currencies = {}, isUsable = true }, -- The Ornament of Midnight
+        [287995] = { price = 1000000, currencies = {}, isUsable = true }, -- Gift Bow
+        [287997] = { price = 2000000, currencies = {}, isUsable = true }, -- Strand of Winter Veil Lights
+        [288003] = { price = 2000000, currencies = {}, isUsable = true }, -- Large White Winter Veil Gift
+        [288005] = { price = 2000000, currencies = {}, isUsable = true }, -- Stitched Winter Veil Stocking
+        [288014] = { price = 2000000, currencies = {}, isUsable = true }, -- Gilded Red Wrapped Gift
+        [288019] = { price = 2000000, currencies = {}, isUsable = true }, -- Small Green Wrapped Gift
+        [288499] = { price = 1000000, currencies = {}, isUsable = true }, -- Festive Red Candle
     },
     -- Holly Twinklebright, Founder's Point: prices seen at the vendor on 2026-10-14.
     -- She sells the same Brewfest and Hallow's End items as Jolli Maxiboom.
@@ -17924,6 +17946,15 @@ local ManualOverrides = {
         [282095] = { price = 5000000, currencies = {}, isUsable = true }, -- Ominous Heartsbane Banner
         [282098] = { price = 1000000, currencies = {}, isUsable = true }, -- Elaborate Heartsbane Doom Catcher
         [282100] = { price = 1000000, currencies = {}, isUsable = true }, -- Heartsbane Doom Catcher
+        [265636] = { price = 5000000, currencies = {}, isUsable = true }, -- Sparsely Decorated Winter Veil Pine Tree
+        [287093] = { price = 1000000, currencies = {}, isUsable = true }, -- The Ornament of Midnight
+        [287995] = { price = 1000000, currencies = {}, isUsable = true }, -- Gift Bow
+        [287997] = { price = 2000000, currencies = {}, isUsable = true }, -- Strand of Winter Veil Lights
+        [288003] = { price = 2000000, currencies = {}, isUsable = true }, -- Large White Winter Veil Gift
+        [288005] = { price = 2000000, currencies = {}, isUsable = true }, -- Stitched Winter Veil Stocking
+        [288014] = { price = 2000000, currencies = {}, isUsable = true }, -- Gilded Red Wrapped Gift
+        [288019] = { price = 2000000, currencies = {}, isUsable = true }, -- Small Green Wrapped Gift
+        [288499] = { price = 1000000, currencies = {}, isUsable = true }, -- Festive Red Candle
     },
     -- Rotha, Razorwind Shores: prices seen at the vendor on 2026-10-13. "Fen" Rucket
     -- in Founder's Point sells the same five room plans.
@@ -18019,6 +18050,111 @@ local ManualOverrides = {
         [282208] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Heartsbane Banner
         [282213] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Looming Heartsbane Effigy
         [282289] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Horrific Head of the Horseman
+    },
+    -- Brewfest vendors (shown only while Brewfest runs). Costs are not captured, so the rows carry none.
+    [271372] = { -- Fizz Alechux (Razorwind Shores)
+        [280337] = { price = 0, currencies = {}, isUsable = true }, -- Traditional Brewfest Banner
+        [280339] = { price = 0, currencies = {}, isUsable = true }, -- Brewfest Fence
+        [280341] = { price = 0, currencies = {}, isUsable = true }, -- Brewfest Fencepost
+        [280343] = { price = 0, currencies = {}, isUsable = true }, -- Hanging Brewfest Wreath
+    },
+    [271603] = { -- Kay Stouthammer (Founder's Point)
+        [280337] = { price = 0, currencies = {}, isUsable = true }, -- Traditional Brewfest Banner
+        [280339] = { price = 0, currencies = {}, isUsable = true }, -- Brewfest Fence
+        [280341] = { price = 0, currencies = {}, isUsable = true }, -- Brewfest Fencepost
+        [280343] = { price = 0, currencies = {}, isUsable = true }, -- Hanging Brewfest Wreath
+    },
+    -- Feast of Winter Veil vendors (shown only while the holiday runs). Item 264162 is Enchanted Snowflake.
+    -- Prices are the catalog text's; neither vendor has been scanned.
+    [277593] = { -- Burlee Jinglepocket (Founder's Point)
+        [265635] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Pristine Winter Veil Pine Tree
+        [265637] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Star-Touched Winter Veil Pine Tree
+        [288000] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Long Strand of Winter Veil Lights
+        [288007] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Candy Cane
+        [288010] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Green Winter Veil Gift
+        [288012] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Large Red Winter Veil Gift
+        [288017] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Red Winter Veil Gift
+        [288042] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Pole
+        [288044] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Line
+        [288046] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Striped Winter Veil Stocking
+        [288048] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 75}}, isUsable = true }, -- Ornate Winter Sled
+        [288050] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Winter Veil Wreath
+        [288055] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Wrapped Gift
+        [288057] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Gift Box
+        [288059] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Purple Gift Bow
+        [288063] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Winter Veil Mistletoe
+    },
+    [277592] = { -- Roz Copperpinch (Razorwind Shores)
+        [265635] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Pristine Winter Veil Pine Tree
+        [265637] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Star-Touched Winter Veil Pine Tree
+        [288000] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Long Strand of Winter Veil Lights
+        [288007] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Candy Cane
+        [288010] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Green Winter Veil Gift
+        [288012] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Large Red Winter Veil Gift
+        [288017] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Red Winter Veil Gift
+        [288042] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Pole
+        [288044] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Line
+        [288046] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Striped Winter Veil Stocking
+        [288048] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 75}}, isUsable = true }, -- Ornate Winter Sled
+        [288050] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Winter Veil Wreath
+        [288055] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Wrapped Gift
+        [288057] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Gift Box
+        [288059] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Purple Gift Bow
+        [288063] = { price = 0, currencies = {}, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Winter Veil Mistletoe
+    },
+    -- Timewalking vendors (shown only during their expansion's Timewalking week). Currency 1166 is Timewarped Badge.
+    -- Prices are the catalog text's; none of these vendors has been scanned.
+    [234555] = { -- Bobadormu (Stormwind City / Orgrimmar)
+        [287649] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Scarlet Crusade Cannon
+        [287652] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Scarlet Crusader's Shield
+        [287662] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Scarlet Crusade Banner
+        [287665] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Scarlet Cathedral Altar
+    },
+    [98685] = { -- Cupri (Shattrath City)
+        [287672] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Karazhan Library Stacks
+        [287674] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Romulo and Julianne Backdrop
+        [287676] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Red Riding Hood Backdrop
+        [287679] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Dorothee's Journey Backdrop
+    },
+    [98690] = { -- Auzin (Dalaran)
+        [287656] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Argent Crusade Command Tent
+        [287667] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Tuskarr Carved Anvil
+        [287669] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Argent Crusade Field Tent
+        [287681] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Replica Stone Elder
+    },
+    [101759] = { -- Kiatke (Stormwind City / Orgrimmar)
+        [287688] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Ammun'ari Ram Statue
+        [287690] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Rajh'ari Falcon Statue
+        [287699] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Anub'ari Jackal Statue
+        [287701] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Ramkahen Pyramid Fountain
+    },
+    [118828] = { -- Mistweaver Xia (Timeless Isle)
+        [287705] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Pearlfin Fisher's Font
+        [287707] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Jinyu Lotus Fountain
+        [287709] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Jinyu Mail Post
+        [287711] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Pearlfin Bubble Lampvine
+    },
+    [239840] = { -- Churbro (Boralus / Dazar'alor)
+        [287720] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Azsh'ari Treasure Chest
+        [287734] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Eternal Palace Serving Platter
+        [287736] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Eternal Palace Library Pillar
+        [287739] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Coralvine Nazjatari Lamppost
+    },
+    [252687] = { -- Collector Ta'steld (Oribos)
+        [287741] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Kyrian Aspirant's Training Dummy
+        [287743] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Maldraxxian Necrolord Arch
+        [287745] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Runed Night Fae Font
+        [287747] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Anima-Infused Venthyr Lamppost
+    },
+    [255019] = { -- Xydan (Valdrakken)
+        [287722] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Valdrakken Dragon Egg Cradle
+        [287724] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Bronze Dragon Egg
+        [287726] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Black Dragon Egg
+        [287728] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Green Dragon Egg
+        [287730] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Red Dragon Egg
+        [287732] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Blue Dragon Egg
+        [287749] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Valdrakken Walkway Arch
+        [287751] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Gardens of Unity Glass Arch
     },
     [274062] = {
         [282661] = { price = 0, currencies = {{id = 1813, amount = 200}}, isUsable = true },
@@ -18189,6 +18325,88 @@ local ManualOverrides = {
         [263234] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true },
         [264264] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true },
         [264265] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true },
+    },
+    -- Offers new in the 12.1.7 client. Rows at existing vendors carry the client's price; Ayan'wu, Torm Swindel
+    -- and Zin'nin are priced from the 2026-11 scans.
+    [62088] = { -- Lali the Assistant (Vale of Eternal Blossoms)
+        [281626] = { price = 20000000, currencies = {}, isUsable = true }, -- Tale of the First Warchief
+        [283453] = { price = 20000000, currencies = {}, isUsable = true }, -- Tome of the Sea
+        [283463] = { price = 20000000, currencies = {}, isUsable = true }, -- Origin of the Silver Hand
+        [283475] = { price = 20000000, currencies = {}, isUsable = true }, -- A Brief History of the Titans
+    },
+    [231406] = { -- Rocco Razzboom (Undermine)
+        [284636] = { price = 0, currencies = {{id = 2815, amount = 300}}, isUsable = true }, -- Illuminated Undermine Shield Sign
+    },
+    [188623] = { -- Samia Inkling (The Waking Shores)
+        [284614] = { price = 0, currencies = {{id = 2003, amount = 100}}, isUsable = true }, -- Onyx Experimenter's Mortar and Pestle
+    },
+    [257257] = { -- Merki (Razorwind Shores)
+        [287521] = { price = 750000, currencies = {}, isUsable = true }, -- Counterspiral Wooden Stairs
+    },
+    [255298] = { -- Jehzar Starfall (Razorwind Shores)
+        [287524] = { price = 500000, currencies = {}, isUsable = true }, -- Elegant Tied-Left Curtain
+    },
+    [255216] = { -- Balen Starfinder (Founder's Point)
+        [287524] = { price = 500000, currencies = {}, isUsable = true }, -- Elegant Tied-Left Curtain
+    },
+    [255943] = { -- Torm Swindel (Founder's Point)
+        [288021] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Admiralty Theater Curtains
+        [288023] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Glorious Theater Curtains
+        [288025] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Regal Theater Curtains
+        [288027] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Improvised Theater Curtains
+        [288029] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Light Theater Curtains
+        [288031] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Student's Theater Curtains
+        [288033] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Traditional Theater Curtains
+        [288035] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Striped Theater Curtains
+        [288037] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Ruined Theater Curtains
+        [288039] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Tattered Theater Curtains
+    },
+    [255949] = { -- Zin'nin (Razorwind Shores)
+        [288021] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Admiralty Theater Curtains
+        [288023] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Glorious Theater Curtains
+        [288025] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Regal Theater Curtains
+        [288027] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Improvised Theater Curtains
+        [288029] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Light Theater Curtains
+        [288031] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Student's Theater Curtains
+        [288033] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Traditional Theater Curtains
+        [288035] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Striped Theater Curtains
+        [288037] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Ruined Theater Curtains
+        [288039] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Tattered Theater Curtains
+    },
+    [276134] = { -- Ayan'wu (Dazar'alor)
+        [269526] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Palm Sprout
+        [269527] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Mature Zuldazar Palm
+        [269528] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Growing Zuldazar Palm
+        [286367] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Pitcher Plant
+        [286369] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Trapper Plant
+        [286371] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Loa-Blessed Fan Palm
+        [286373] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Bursting Blossom
+        [286375] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zuldazar Ambush Vine
+        [286377] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Banner Ivy
+        [286379] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Spiraling Zuldazar Rootvine
+        [286381] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Grasping Zuldazar Rootvine
+        [286383] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zanchuli Wall Moss
+        [286388] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Flowering Zuldazar Palm
+        [286390] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Palm of Pa'ku
+        [286392] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zuldazar Crestbloom
+        [286394] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zuldazar Thorncrown Tree
+        [286396] = { price = 0, currencies = {{id = 1560, amount = 25}}, isUsable = true }, -- Zuldazar Groundbloom Assortment
+    },
+    [59908] = { -- Jaluu the Generous (Vale of Eternal Blossoms)
+        [285166] = { price = 10000000, currencies = {}, isUsable = true }, -- Zen Fountain of Pandaria
+    },
+    [98059] = { -- Skysea Wanderer (The Dreamgrove)
+        [284646] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Tenacity
+        [284648] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Ferocity
+        [284650] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Balance
+        [284652] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Regrowth
+    },
+    [76198] = { -- Mokarg (Shadowmoon Valley)
+        [285067] = { price = 2000000, currencies = {{id = 824, amount = 150}}, isUsable = true }, -- Shadowmoon Clan Felfire Rune
+        [285069] = { price = 2000000, currencies = {{id = 824, amount = 150}}, isUsable = true }, -- Shadowmoon Clan Dark Star Rune
+    },
+    [50382] = { -- Brundall Chiselgut (Twilight Highlands)
+        [285091] = { price = 3000000, currencies = {}, isUsable = true }, -- Twilight Citadel Lamppost
     },
 }
 

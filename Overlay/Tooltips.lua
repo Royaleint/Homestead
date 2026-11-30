@@ -522,6 +522,8 @@ end
 -------------------------------------------------------------------------------
 
 local HEARTHSTEEL_ICON = "|A:hearthsteel-icon-32x32:16:16|a"
+-- Cropped to the visible art, 408x240 of the 512x256 texture; at 24 high that is 41 wide.
+local TALEBOUND_LOGO = "|TInterface\\Glues\\Common\\Glues-WoW-TaleboundLogo:24:41:0:0:512:256:53:461:8:248|t"
 
 local function WhiteName(name)
     return "|cFFFFFFFF" .. name .. "|r"
@@ -562,15 +564,43 @@ local function PlaceText(data)
 end
 
 -- A vendor's place as every surface shows it: the text of its source line, both spots for a vendor who stands in
--- two. nil when it has none.
+-- two. nil when it has none. Two positions on one map are one zone, so the row's own subzone names its spot.
 function HA.VendorPlaceText(vendor)
     local mapID, zone = vendor.mapID, vendor.zone
     local altMapID, _, _, altZone = HA.VendorData:GetOtherPosition(vendor)
     -- The copy at the second position names the zones in the same order as the vendor's own row.
-    if altMapID and mapID == vendor.altMapID then
+    if altMapID and vendor.isAltPosition then
         mapID, zone, altMapID, altZone = altMapID, altZone, mapID, zone
     end
     return JoinPlace(PlaceNames(mapID, zone, vendor.subzone, vendor.areaID, altMapID, altZone))
+end
+
+-- A faction's localized name in its colour.
+local function FactionText(faction)
+    local color = faction == "Alliance" and "|cFF0078FF" or "|cFFFF0000"
+    return color .. (L[faction] or faction) .. "|r"
+end
+
+-- Whether a vendor's two positions serve different factions.
+local function SplitsFactions(faction, altFaction)
+    return faction ~= nil and altFaction ~= nil and faction ~= altFaction
+end
+
+-- A vendor whose two positions serve different factions, as { zone, faction } for each position, the vendor's
+-- primary row first, so a surface that lists the positions can name each one's faction. nil for any other vendor.
+function HA.VendorFactionPlaces(vendor)
+    if not SplitsFactions(vendor.faction, vendor.altFaction) then return nil end
+    local altMapID, _, _, altZone, altSubzone = HA.VendorData:GetOtherPosition(vendor)
+    if not altMapID then return nil end
+    local own = { zone = MapName(vendor.mapID, vendor.zone), faction = vendor.faction }
+    local other = { zone = MapName(altMapID, altZone), faction = vendor.altFaction }
+    -- Two positions on one map are told apart by their subzones.
+    if altMapID == vendor.mapID and vendor.subzone and altSubzone then
+        own.zone = (L["%s, %s"] or "%s, %s"):format(vendor.subzone, own.zone)
+        other.zone = (L["%s, %s"] or "%s, %s"):format(altSubzone, other.zone)
+    end
+    if vendor.isAltPosition then return { other, own } end
+    return { own, other }
 end
 
 -- A vendor source's name: the client's name for its vendor once known, else the shipped one.
@@ -656,6 +686,11 @@ function HA.FormatSourceLine(source, decorateName)
         local where = vendor and place and (L["%s, %s"] or "%s, %s"):format(vendor, place) or vendor or place
         if where then return (L["Event: %s - %s"] or "Event: %s - %s"):format(Name(decorateName, event), where) end
         return (L["Event: %s"] or "Event: %s"):format(Name(decorateName, event))
+    elseif t == "talebound" then
+        local line = Name(decorateName, L["Talebound"] or "Talebound")
+        local cost = data.cost and HA.VendorData and HA.VendorData:FormatCost(data.cost)
+        if cost then line = (L["%s, %s"] or "%s, %s"):format(line, cost) end
+        return line
     elseif t == "shop" then
         local summary = Name(decorateName, ShopSummary(data))
         if data.expires then summary = (L["%s (until %s)"] or "%s (until %s)"):format(summary, data.expires) end
@@ -684,6 +719,11 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
     local locationText = subzone
         and (subzone .. " (" .. zoneName .. ")")
         or zoneName
+    -- Two positions that serve different factions name each one's faction after its place.
+    local splitFactions = altZone and SplitsFactions(source.data.faction, source.data.altFaction)
+    if splitFactions then
+        locationText = (L["%s (%s)"] or "%s (%s)"):format(locationText, FactionText(source.data.faction))
+    end
 
     tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(vendorName)) .. NotSellingTag(source.data),
         COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
@@ -693,6 +733,9 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
         local altLocationText = source.data.altSubzone
             and (source.data.altSubzone .. " (" .. altZone .. ")")
             or altZone
+        if splitFactions then
+            altLocationText = (L["%s (%s)"] or "%s (%s)"):format(altLocationText, FactionText(source.data.altFaction))
+        end
         tooltip:AddLine("  " .. LabelLine(L["Location:"] or "Location:", WhiteName(altLocationText)), COLOR_WHITE.r, COLOR_WHITE.g, COLOR_WHITE.b)
     end
 
@@ -702,7 +745,7 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
     end
 
     -- Show faction if not neutral
-    if source.data.faction and source.data.faction ~= "Neutral" then
+    if not splitFactions and source.data.faction and source.data.faction ~= "Neutral" then
         local faction = source.data.faction
         local factionColor = faction == "Alliance" and "|cFF0078FF" or "|cFFFF0000"
         if faction == "Alliance" then
@@ -826,6 +869,10 @@ local function RenderDropSourceLines(tooltip, source, _itemID, _completion, deta
     end
 end
 
+local function RenderTaleboundSourceLines(tooltip, source)
+    tooltip:AddLine(TALEBOUND_LOGO .. " " .. HA.FormatSourceLine(source, WhiteName), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+end
+
 local function RenderShopSourceLines(tooltip, source, _itemID, _completion, detailed)
     local data = source.data
     local method = data.method or "hearthsteel"
@@ -867,6 +914,7 @@ local SOURCE_RENDERERS = {
     profession = RenderProfessionSourceLines,
     event = RenderEventSourceLines,
     shop = RenderShopSourceLines,
+    talebound = RenderTaleboundSourceLines,
     drop = RenderDropSourceLines,
 }
 

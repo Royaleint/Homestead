@@ -150,7 +150,7 @@ local function OtherRow(itemID, src, flagged)
     if done then Status(row, done) end
     local sourceType = F.SOURCE_TYPE[t]
     local file = HA.SourceManager:GetSourceTable(sourceType)
-    local key = sourceType and t ~= "shop" and F.SourceKey(sourceType, file and file[itemID], itemID)
+    local key = sourceType and t ~= "shop" and t ~= "talebound" and F.SourceKey(sourceType, file and file[itemID], itemID)
     if key then row.show = { SHOW[t], ShowSource(sourceType, key) } end
     local link = F.LINK[sourceType]
     if link then row.link = function() return link(src) end end
