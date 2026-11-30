@@ -1,6 +1,6 @@
 --[[
     Homestead - PrerequisiteSources
-    Generated: 2026-11-29 16:20:16
+    Generated: 2026-11-29 19:59:42
     Prerequisite rows: 652
     Total prerequisite entries: 703
 
@@ -635,8 +635,8 @@ HA.PrerequisiteSources = {
     [279508] = {{type = "quest", id = 93418, name = "The Venomous Abyss"}},
     [280218] = {{type = "quest", id = 96099, name = "La'una's Fate"}},
     [281107] = {{type = "promotion", name = "BlizzCon 2026 login reward", endsAt = "2026-09-27"}},
-    [281399] = {{type = "quest", name = "Synthesis Scrap"}},
-    [281401] = {{type = "quest", name = "Worldcore Revealed"}},
+    [281399] = {{type = "quest", id = 95305, name = "Synthesis Scrap"}},
+    [281401] = {{type = "quest", id = 95307, name = "Worldcore Revealed"}},
     [281580] = {{type = "unknown", text = "You must discover the treasure \"Stinking Vessel\" to purchase this."}},
     [281582] = {{type = "unknown", text = "You must discover the treasure \"Crumbling Urn\" to purchase this."}},
     [281682] = {{type = "achievement", id = 12102, name = "To Kill Demons..."}},
@@ -651,7 +651,7 @@ HA.PrerequisiteSources = {
     [284648] = {{type = "quest", id = 42430, name = "The Fangs of Ashamane"}},
     [284650] = {{type = "quest", id = 40838, name = "The Dark Riders"}},
     [284652] = {{type = "quest", id = 41689, name = "Cleansing the Mother Tree"}},
-    [285091] = {{type = "quest", name = "Up to the Citadel"}},
+    [285091] = {{type = "quest", id = 27502, name = "Up to the Citadel"}},
     [285166] = {{type = "reputation", faction = "The Golden Lotus", standing = "Revered", factionID = 1269}},
     ["106901:251494"] = {{type = "reputation", faction = "Dreamweavers", standing = "Friendly", factionID = 1883}},
     ["135459:257394"] = {{type = "reputation", faction = "Talanji's Expedition", standing = "Honored", factionID = 2156}},
