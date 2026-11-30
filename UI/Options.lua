@@ -1,24 +1,25 @@
 --[[
     Homestead - Options bootstrap
-    Registers the native Blizzard Options frame and Settings bridge.
+    Registers the Homestead launcher in Blizzard Settings.
 ]]
 
 local _, HA = ...
+local F = _G.Foundry_1_0
 
 local function RegisterOptions()
-    -- This bootstrap runs on its own C_Timer.After(0, ...), independent
-    -- of the Foundry.Lifecycle OnEnable chain (see core.lua's OnEnable gate) —
-    -- a DevBuild-collision session would otherwise still reach
-    -- OptionsFrame:Initialize() here and throw on the duplicate
-    -- F.Settings:New("Homestead") registration. OptionsFrame:Initialize()
-    -- carries the same gate for any other call path (Open/Toggle).
+    -- This bootstrap runs outside OnEnable, so it needs its own collision gate.
     if HA.__collisionStandDown then
         return
     end
-    if HA.OptionsFrame and HA.OptionsFrame.Initialize then
-        HA.OptionsFrame:Initialize()
-    end
-    if HA.Addon and HA.Addon.Debug then
+    local Settings = F:RequireModule("Settings", 2)
+    local launcher = Settings:New({
+        title = HA.L["Homestead"] or "Homestead",
+        buttonText = "Open Homestead Options",
+        launch = function()
+            HA.OptionsFrame:Open()
+        end,
+    })
+    if launcher and HA.Addon and HA.Addon.Debug then
         HA.Addon:Debug("Native options registered")
     end
 end

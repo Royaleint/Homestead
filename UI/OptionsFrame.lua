@@ -25,7 +25,6 @@ local rowControlCache = {}
 local sectionHeaderRows = {}
 local sectionDescriptionRows = {}
 local headerDescriptionRows = {}
--- settingsBridgeRegistered removed: duplicate-refusal is now owned by Foundry.Settings
 
 local DEFAULT_WIDTH = 760
 local DEFAULT_HEIGHT = 560
@@ -427,66 +426,11 @@ local function CreateShell()
     return ownerFrame
 end
 
-local function CreateSettingsPanel()
-    local panel = OptionsFrame.settingsPanel
-    if panel then
-        return panel
-    end
-
-    panel = CreateFrame("Frame", "HomesteadSettingsPanel")
-    panel.name = "Homestead"
-
-    local label = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-    label:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -16)
-    label:SetText("Homestead")
-    panel.label = label
-
-    local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    button:SetSize(200, 24)
-    button:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -16)
-    button:SetText("Open Homestead Options")
-    button:SetScript("OnClick", function()
-        OptionsFrame:Open()
-    end)
-    panel.openButton = button
-
-    OptionsFrame.settingsPanel = panel
-    return panel
-end
-
-function OptionsFrame:Initialize()
-    -- Mirrors the gate in UI/Options.lua's RegisterOptions bootstrap —
-    -- kept here too since Open()/Toggle() also call Initialize() directly,
-    -- outside that bootstrap.
-    if HA.__collisionStandDown then
-        return frame
-    end
-
+function OptionsFrame:Open(sectionKey)
+    if HA.__collisionStandDown then return end
     if not frame then
         frame = CreateShell()
     end
-
-    if not OptionsFrame.settingsController then
-        -- RequireModule fails loud if a standalone Foundry without Settings is
-        -- loaded instead of the embed (matches the List/Menu/Lifecycle/DB call
-        -- sites) — the old "if not F.Settings then return frame end" degraded
-        -- silently, and RegisterOptions' debug log still claimed success.
-        local Settings = F:RequireModule("Settings", 1)
-        local panel = CreateSettingsPanel()
-        OptionsFrame.settingsController = Settings:New({
-            title = HA.L["Homestead"] or "Homestead",
-            frame = panel,
-        })
-    end
-
-    return frame
-end
-
-function OptionsFrame:Open(sectionKey)
-    -- In a collision stand-down session Initialize()
-    -- returns with `frame` still nil — Open must no-op cleanly, not index nil.
-    if HA.__collisionStandDown then return end
-    self:Initialize()
     RestoreGeometry()
     frame:Show()
     frame:Raise()
@@ -506,7 +450,7 @@ function OptionsFrame:IsShown()
 end
 
 function OptionsFrame:ShowSection(sectionKey)
-    self:Initialize()
+    if not frame then return end
 
     local model = HA.OptionsModel
     if not model or not model.GetSection then
