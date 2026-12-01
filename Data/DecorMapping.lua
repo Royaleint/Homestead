@@ -1,7 +1,7 @@
 --[[
     Homestead - DecorMapping
     Generated: 2026-11-29 02:39:19
-    Total entries: 2479
+    Total entries: 2490
 
     Static decorID → itemID mapping from Blizzard web API.
     Used by CatalogStore to seed the bidirectional index at startup.
@@ -2148,12 +2148,15 @@ HA.DecorMapping = {
     [27612] = 282661,    -- Nathrian Reaching Briar
     [27613] = 282695,    -- Large Nathrian Bladebush
     [27614] = 283339,    -- Starseed Sapling
+    [27615] = 284594,    -- Windyfin Screaming Totem
     [27616] = 284636,
     [27617] = 284460,    -- Kyrian Waymarker Plaque
     [27682] = 285166,
     [27683] = 283228,    -- Embaari Beech Tree
     [27684] = 284568,    -- Sinfall Dining Table
+    [27685] = 284616,    -- Explorer's League Supply Crates
     [27822] = 284605,
+    [27823] = 284860,    -- Dalaran Grand Chandelier
     [27824] = 282111,    -- Hanging Lightforged Standard
     [27825] = 284654,
     [27913] = 285120,
@@ -2229,8 +2232,10 @@ HA.DecorMapping = {
     [28445] = 282156,    -- Reinforced Empyrium Tile
     [28446] = 282158,    -- Decorative Lightweave Bolt
     [28448] = 282162,    -- Ceremonial Lightforged Standard
+    [28449] = 284602,    -- Ayada's Candillusions
     [28450] = 284132,    -- Skysong Sentinel Tree
     [28451] = 284646,
+    [28452] = 284863,    -- Premium Parcel, Postage Paid
     [28453] = 284642,
     [28455] = 286396,
     [28456] = 284478,    -- Withered Crimson Oak
@@ -2357,11 +2362,16 @@ HA.DecorMapping = {
     [28577] = 282327,    -- Fae Animashroom
     [28578] = 284550,    -- Ornate Kyrian Glass Platform
     [28579] = 284538,    -- Anima-Powered Kyrian Oven
+    [28580] = 284618,    -- Explorer's League Globe
+    [28581] = 284624,    -- Explorer's League Canteen
     [28582] = 283475,
+    [28583] = 284620,    -- Explorer's League Inspection Lens
+    [28584] = 284622,    -- Explorer's League Coiled Rope
     [28585] = 284614,
     [28586] = 284634,
     [28628] = 285091,
     [28629] = 283248,    -- Lunarfall Beech Tree
+    [28630] = 285174,    -- Ayada's Enchanted Worktable
     [28631] = 284638,
     [28632] = 282164,    -- Eredath Worktable
     [28633] = 283303,    -- Nomad's Steel Forge
@@ -2421,6 +2431,7 @@ HA.DecorMapping = {
     [31582] = 288005,
     [31583] = 288007,
     [31584] = 288499,
+    [31617] = 288769,    -- Greatfeather Pepe
     [31618] = 288010,
     [31619] = 288012,
     [31620] = 288014,
