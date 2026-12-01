@@ -1580,7 +1580,9 @@ local function CreateVendorRow(parent)
         local place = HA.VendorPlaceText(self.vendor)
         if factionPlaces then
             for _, entry in ipairs(factionPlaces) do
-                tooltip:AddLine((L["%s (%s)"] or "%s (%s)"):format(entry.zone or "?", L[entry.faction] or entry.faction), 0.7, 0.7, 0.7)
+                local faction = entry.faction
+                local factionName = (faction == "Alliance" and L["Alliance"]) or (faction == "Horde" and L["Horde"]) or faction
+                tooltip:AddLine((L["%s (%s)"] or "%s (%s)"):format(entry.zone or "?", factionName), 0.7, 0.7, 0.7)
             end
         elseif place then
             tooltip:AddLine(place, 0.7, 0.7, 0.7)

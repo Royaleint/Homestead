@@ -578,7 +578,8 @@ end
 -- A faction's localized name in its colour.
 local function FactionText(faction)
     local color = faction == "Alliance" and "|cFF0078FF" or "|cFFFF0000"
-    return color .. (L[faction] or faction) .. "|r"
+    local name = (faction == "Alliance" and L["Alliance"]) or (faction == "Horde" and L["Horde"]) or faction
+    return color .. name .. "|r"
 end
 
 -- Whether a vendor's two positions serve different factions.
