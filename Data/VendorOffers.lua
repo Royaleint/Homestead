@@ -44,7 +44,7 @@
                 displayOrder     = <n>,  -- legacy item order; 999999 for scan-only extras
                 costBuild        = "<build>",  -- earliest live client build this cost is attributed to; informational, not read at runtime; remove or update it whenever you change this row's cost
             },
-            -- isUsable is merchant metadata; isPurchasable is the lock signal when present.
+            -- isUsable is merchant metadata. isPurchasable records whether the scanning character could buy this offer.
             ...
         }
 ]]
