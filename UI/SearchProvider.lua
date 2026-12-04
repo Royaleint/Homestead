@@ -183,6 +183,10 @@ local function BuildIndex()
             places = AddLine(places, vendor.mapID and VF.GetMapName(vendor.mapID))
             places = AddLine(places, vendor.areaID and VF.GetAreaName(vendor.areaID))
             places = AddLine(places, otherMapID and VF.GetMapName(otherMapID))
+            for _, site in ipairs(vendor.locations or {}) do
+                places = AddLine(AddLine(places, site.zone), site.subzone)
+                places = AddLine(places, VF.GetMapName(site.mapID))
+            end
             searchIndex.vendorItems[vendor.npcID] = {
                 vendor = vendor,
                 nameLower = (vendor.name or ""):lower(),

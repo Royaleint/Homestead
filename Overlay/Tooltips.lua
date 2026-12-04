@@ -560,12 +560,21 @@ local function JoinPlace(zone, subzone, altZone)
 end
 
 local function PlaceText(data)
+    if data.vendor and data.vendor.locations then return HA.VendorPlaceText(data.vendor) end
     return JoinPlace(Places(data))
 end
 
 -- A vendor's place as every surface shows it: the text of its source line, both spots for a vendor who stands in
 -- two. nil when it has none. Two positions on one map are one zone, so the row's own subzone names its spot.
 function HA.VendorPlaceText(vendor)
+    if vendor.locations and not vendor.isMapLocation then
+        local place
+        for _, site in ipairs(HA.VendorData:GetLocationRows(vendor)) do
+            local zone = MapName(site.mapID, site.zone)
+            place = place and JoinPlace(place, nil, zone) or zone
+        end
+        return place
+    end
     local mapID, zone = vendor.mapID, vendor.zone
     local altMapID, _, _, altZone = HA.VendorData:GetOtherPosition(vendor)
     -- The copy at the second position names the zones in the same order as the vendor's own row.

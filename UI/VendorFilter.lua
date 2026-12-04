@@ -82,7 +82,10 @@ function VendorFilter.GetBestVendorCoordinates(vendor)
     -- First check scanned vendor data (uses old coords format)
     if not tracked and HA.Addon and HA.Addon.db and HA.Addon.db.global.scannedVendors then
         local scannedData = HA.Addon.db.global.scannedVendors[vendor.npcID]
-        if scannedData and scannedData.coords then
+        if vendor.locations then
+            local coords = HA.VendorData:GetScannedLocationCoordinates(vendor, scannedData)
+            if coords then return coords, vendor.mapID, "scanned" end
+        elseif scannedData and scannedData.coords then
             local scannedX = scannedData.coords.x
             local scannedY = scannedData.coords.y
             local scannedMapID = scannedData.mapID
@@ -333,6 +336,10 @@ end
 -- shape: a position it can use, the nearer one when it can use both, and the
 -- vendor's own position when it can use neither.
 function VendorFilter.GetUsableVendorCoordinates(vendor)
+    if vendor.locations then
+        local location = vendor.isMapLocation and vendor or HA.VendorData:GetPreferredLocation(vendor)
+        return VendorFilter.GetBestVendorCoordinates(location)
+    end
     local coords, mapID, source = PickUsablePosition(vendor)
     return coords, mapID, source
 end
@@ -341,6 +348,10 @@ end
 -- clicked pin's) when this character can use it, else the one
 -- GetUsableVendorCoordinates picks.
 function VendorFilter.GetVendorWaypoint(vendor)
+    if vendor.locations then
+        local coords, mapID = VendorFilter.GetUsableVendorCoordinates(vendor)
+        if coords then return mapID, coords.x, coords.y end
+    end
     local own = PositionFaction(vendor, vendor.mapID)
     if own and own ~= UnitFactionGroup("player") and HA.VendorData:GetOtherPosition(vendor) then
         local coords, mapID = VendorFilter.GetUsableVendorCoordinates(vendor)
@@ -353,6 +364,10 @@ end
 -- The map, zone, subzone and area ID of the position GetUsableVendorCoordinates
 -- picks. A vendor with one position answers with its own fields.
 function VendorFilter.GetUsableVendorPlace(vendor)
+    if vendor.locations then
+        local location = vendor.isMapLocation and vendor or HA.VendorData:GetPreferredLocation(vendor)
+        return location.mapID, location.zone, location.subzone, location.areaID
+    end
     local otherMapID, _, _, zone, subzone, areaID = HA.VendorData:GetOtherPosition(vendor)
     if otherMapID and select(4, PickUsablePosition(vendor)) then
         return otherMapID, zone, subzone, areaID
@@ -403,6 +418,7 @@ end
 -- The key a vendor's position goes by where rows are told apart by NPC ID: a vendor's second-position copy stands
 -- at its own spot, so it is kept apart from the primary row, which an unmarked NPC ID keys.
 function VendorFilter.SpotKey(vendor)
+    if vendor.isLocationCopy then return vendor.npcID .. ":" .. vendor.mapID end
     return vendor.isAltPosition and -vendor.npcID or vendor.npcID
 end
 
@@ -436,9 +452,15 @@ function VendorFilter.GetVendorsOnMap(mapID, hide)
     for _, childMapID in ipairs(HA.MapPinProvider:GetMoreSpecificChildMapIDs(mapID)) do
         mapsToCheck[childMapID] = true
     end
+    -- Use the requested map before any child that shares an identity.
+    for _, vendor in ipairs(VD:GetVendorsInMap(mapID, true) or {}) do
+        TryAdd(vendor)
+    end
     for queryMapID in pairs(mapsToCheck) do
-        for _, vendor in ipairs(VD:GetVendorsInMap(queryMapID, true) or {}) do
-            TryAdd(vendor)
+        if queryMapID ~= mapID then
+            for _, vendor in ipairs(VD:GetVendorsInMap(queryMapID, true) or {}) do
+                TryAdd(vendor)
+            end
         end
     end
 
@@ -494,6 +516,7 @@ function VendorFilter.GetVendorMaps(vendors, prev)
     for _, v in ipairs(vendors) do
         Ask(v.mapID)
         Ask((VD:GetOtherPosition(v)))
+        for _, site in ipairs(v.locations or {}) do Ask(site.mapID) end
     end
     for _, v in ipairs(vendors) do
         local list, out = byNpc[v.npcID] or { {} }, {}

@@ -795,6 +795,58 @@ function VendorData:GetVendor(npcID)
     return vendor
 end
 
+-- Indexed projections for a list-backed vendor, with its canonical row first.
+function VendorData:GetLocationRows(vendor)
+    if vendor and vendor.locations then
+        return HA.VendorIdentity:GetLocationRows(vendor.npcID)
+    end
+end
+
+function VendorData:GetLocationForMap(vendor, mapID)
+    for _, location in ipairs(self:GetLocationRows(vendor) or {}) do
+        if location.mapID == mapID then return location end
+    end
+end
+
+function VendorData:IsValidLocationCoordinates(coords)
+    if type(coords) ~= "table" then return false end
+    local x, y = coords.x, coords.y
+    return type(x) == "number" and type(y) == "number"
+        and x > 0 and x <= 1 and y > 0 and y <= 1 and x ~= 0.5 and y ~= 0.5
+end
+
+-- Older records can pair a missing position with coordinates from the last
+-- city. Accept their pair only close to the shipped spot on that map.
+function VendorData:GetLegacyLocationCoordinates(vendor, record)
+    if not record or record.mapID ~= vendor.mapID then return nil end
+    local coords = record.coords
+    if not coords or not self:IsValidLocationCoordinates(coords) then return nil end
+    local dx, dy = coords.x - vendor.x, coords.y - vendor.y
+    if dx * dx + dy * dy <= 0.02 * 0.02 then return coords end
+end
+
+function VendorData:GetScannedLocationCoordinates(vendor, record)
+    if record and record.locationCoords then
+        local coords = record.locationCoords[vendor.mapID]
+        if self:IsValidLocationCoordinates(coords) then return coords end
+        return nil
+    end
+    return self:GetLegacyLocationCoordinates(vendor, record)
+end
+
+function VendorData:GetPreferredLocation(vendor)
+    local rows = self:GetLocationRows(vendor)
+    if not rows then return vendor end
+    local mapID = C_Map.GetBestMapForUnit("player")
+    for _ = 1, 12 do
+        if not mapID then break end
+        local location = self:GetLocationForMap(vendor, mapID)
+        if location and HA.VendorFilter.CanAccessVendor(location) then return location, true end
+        mapID = HA.MapPinProvider and HA.MapPinProvider:GetParentMapID(mapID)
+    end
+    return rows[1]
+end
+
 -- A vendor by NPC ID in any season: a holiday vendor resolves while its holiday is off too, which GetVendor
 -- (and every vendor list) does not. The row is the one GetUsableSpot hands this character, since every caller
 -- shows the vendor once.
@@ -940,7 +992,9 @@ function VendorData:GetVendorsInMap(mapID, anySeason)
             for _, vendor in ipairs(identityVendors) do
                 -- A vendor following a moving event is listed where it is now.
                 if not (trackedMapID and trackedMapID ~= mapID and vendor.npcID == tracker.NPC_ID) then
-                    result[#result + 1] = ProjectVendorWithItems(self, vendor)
+                    local row = ProjectVendorWithItems(self, vendor)
+                    if vendor.locations then row.isMapLocation = true end
+                    result[#result + 1] = row
                     if vendor.npcID then
                         addedNPCs[vendor.npcID] = true
                     end
@@ -1221,6 +1275,7 @@ function VendorData:GetClosestVendorForItem(itemID)
     end
     local ownOnly = first ~= nil
     first = first or vendorList[1]
+    if first.locations then first = ProjectVendorWithItems(self, self:GetPreferredLocation(first)) end
 
     -- Get player's current map and position
     local playerMapID, playerPos = PlayerMapPosition()
@@ -1233,10 +1288,21 @@ function VendorData:GetClosestVendorForItem(itemID)
     -- the position this character can use stands for it when the other is unusable; every vendor then competes on
     -- distance alone.
     local closestVendor, closestIsSecondPosition, closestDistance = nil, false, math.huge
+    local ancestorVendor
     local CanUsePosition = HA.VendorFilter.CanUseVendorPosition
 
     for _, vendor in ipairs(vendorList) do repeat
         if ownOnly and not CanUse(vendor) then break end
+        if vendor.locations then
+            local location, isLocal = self:GetPreferredLocation(vendor)
+            if isLocal and location.mapID ~= playerMapID then
+                ancestorVendor = ancestorVendor or ProjectVendorWithItems(self, location)
+                break
+            end
+            if location.mapID ~= vendor.mapID then
+                vendor = ProjectVendorWithItems(self, location)
+            end
+        end
         local otherMapID, otherX, otherY = self:GetOtherPosition(vendor)
         local skipFirst, skipSecond = false, false
         if otherMapID ~= nil and otherMapID == vendor.mapID then
@@ -1262,7 +1328,7 @@ function VendorData:GetClosestVendorForItem(itemID)
         return GetSecondPositionCopy(self, closestVendor) or closestVendor
     end
 
-    return closestVendor or first
+    return closestVendor or ancestorVendor or first
 end
 
 -- Search vendors by name or zone
@@ -1288,6 +1354,14 @@ function VendorData:SearchVendors(searchText)
                 matched = true
             elseif vendor.notes and vendor.notes:lower():find(lowerSearch, 1, true) then
                 matched = true
+            end
+            if not matched and vendor.locations then
+                for _, site in ipairs(vendor.locations) do
+                    if site.zone:lower():find(lowerSearch, 1, true) or site.subzone:lower():find(lowerSearch, 1, true) then
+                        matched = true
+                        break
+                    end
+                end
             end
             if matched then
                 if not IsHiddenVendor(vendor) then
@@ -1348,7 +1422,7 @@ function VendorData:SearchVendors(searchText)
 end
 
 -- Get all vendors (includes active event vendors; anySeason adds the holiday vendors whose holiday is off)
-function VendorData:GetAllVendors(anySeason)
+function VendorData:GetAllVendors(anySeason, includeLocations)
     local result = {}
     local addedNPCs = {}
 
@@ -1356,7 +1430,17 @@ function VendorData:GetAllVendors(anySeason)
     local staticVendors = HA.VendorIdentity and HA.VendorIdentity:GetAllVendors()
     if staticVendors then
         for _, vendor in ipairs(staticVendors) do
-            result[#result + 1] = ProjectVendorWithItems(self, vendor)
+            local row = ProjectVendorWithItems(self, vendor)
+            result[#result + 1] = row
+            if includeLocations and vendor.locations then
+                row.isMapLocation = true
+                local rows = self:GetLocationRows(vendor)
+                for index = 2, #rows do
+                    local extra = ProjectVendorWithItems(self, rows[index])
+                    extra.isMapLocation = true
+                    result[#result + 1] = extra
+                end
+            end
             if vendor.npcID then
                 addedNPCs[vendor.npcID] = true
             end
