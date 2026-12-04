@@ -296,7 +296,6 @@ L["Recipe Unknown"] = "Recipe Unknown"
 L["Other requirement"] = "Other requirement"
 L["Source unknown"] = "Source unknown"
 L["Item %d"] = "Item %d" -- untranslated
-L["%s %s"] = "%s %s" -- untranslated
 L["%s, %s"] = "%s, %s" -- untranslated
 L["%s: %s"] = "%s: %s" -- untranslated
 L["%s with %s"] = "%s with %s"
