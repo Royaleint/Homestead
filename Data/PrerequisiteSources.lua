@@ -1,8 +1,8 @@
 --[[
     Homestead - PrerequisiteSources
-    Generated: 2026-12-04 16:21:28
-    Prerequisite rows: 675
-    Total prerequisite entries: 723
+    Generated: 2026-12-04 16:53:14
+    Prerequisite rows: 676
+    Total prerequisite entries: 724
 
     Vendor purchase prerequisites: Blizzard web API rows plus hand-checked additions.
     Used by SourceManager:GetRequirements() as a high-confidence source.
@@ -687,4 +687,5 @@ HA.PrerequisiteSources = {
     ["265581:276321"] = {{type = "achievement", id = 62905, name = "Pain of Command"}},
     ["265581:276429"] = {{type = "achievement", id = 63384, name = "Prepared for a Showdown"}},
     ["265581:276432"] = {{type = "achievement", id = 63384, name = "Prepared for a Showdown"}},
+    ["44337:244777"] = {{type = "quest", ids = {26187, 25720}, name = "The Downfall of Marl Wormthorn"}},
 }

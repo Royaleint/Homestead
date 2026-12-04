@@ -6757,7 +6757,6 @@ local GeneratedBase = {
       price = 0,
       currencies = {{id = 3316, amount = 250}},
       isUsable = true,
-      isPurchasable = false,
       merchantSlot = 9,
       hasExtendedCost = true,
       displayOrder = 3,
@@ -17205,6 +17204,9 @@ local ManualOverrides = {
         [264008] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = false, merchantSlot = 8, hasExtendedCost = true, displayOrder = 5 }, -- (was c3316:250)
         [264170] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = true, displayOrder = 6 }, -- (was c3316:250)
         [264175] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = true, merchantSlot = 6, hasExtendedCost = true, displayOrder = 7 }, -- (was c3316:250)
+        [244349] = { price = 0, currencies = {{id = 3316, amount = 150}}, isUsable = true, displayOrder = 12 },
+        [264486] = { price = 0, currencies = {{id = 3316, amount = 300}}, isUsable = true, displayOrder = 13 },
+        [284357] = { price = 0, currencies = {{id = 3316, amount = 600}}, isUsable = true, displayOrder = 14 },
     },
     -- 2026-08-15: 12.1 rebalanced TWW-era CURRENCY prices downward. These 40
     -- rows are corrected from two live 12.1.0.69299 scans, 12 vendors in total
@@ -17596,6 +17598,7 @@ local ManualOverrides = {
         [250787] = { price = 0, currencies = {{id = 1220, amount = 500}}, displayOrder = 5, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:2500)
         [250788] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 6, isUsable = true },
         [260776] = { price = 0, currencies = {{id = 1220, amount = 350}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
+        [257403] = { price = 0, currencies = {}, costStatus = "unresolved", displayOrder = 8 },
     },
     [109306] = { -- Myria Glenbrook (Val'sharah)
         [245258] = { price = 0, currencies = {{id = 1220, amount = 250}}, displayOrder = 1, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:800)
