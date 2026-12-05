@@ -3308,11 +3308,9 @@ function SourceManager:DebugItem(itemID)
         if source.type == "vendor" then
             HA.Addon:Debug("  Vendor:", source.data.name)
             HA.Addon:Debug("  Zone:", source.data.zone)
-            if source.data.cost or source.data.costStatus == "unresolved" then
-                local costStr = HA.VendorData
-                    and HA.VendorData:FormatCost(source.data.cost, source.data.costStatus) or "has cost"
-                HA.Addon:Debug("  Cost:", costStr)
-            end
+            local costStr = source.data.cost and HA.VendorData
+                and HA.VendorData:FormatCost(source.data.cost, source.data.costStatus)
+            if costStr then HA.Addon:Debug("  Cost:", costStr) end
         elseif source.type == "quest" then
             HA.Addon:Debug("  Quest:", source.data.questName)
             HA.Addon:Debug("  Quest ID:", source.data.questID)
