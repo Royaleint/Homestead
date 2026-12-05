@@ -17598,7 +17598,6 @@ local ManualOverrides = {
         [250787] = { price = 0, currencies = {{id = 1220, amount = 500}}, displayOrder = 5, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:2500)
         [250788] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 6, isUsable = true },
         [260776] = { price = 0, currencies = {{id = 1220, amount = 350}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
-        [257403] = { price = 0, currencies = {}, costStatus = "unresolved", displayOrder = 8 },
     },
     [109306] = { -- Myria Glenbrook (Val'sharah)
         [245258] = { price = 0, currencies = {{id = 1220, amount = 250}}, displayOrder = 1, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:800)
@@ -18432,6 +18431,9 @@ local ManualOverrides = {
 
 -- TOMBSTONES: bare itemID or "npcID:itemID" string key to suppress from all offer output.
 local Tombstones = {
+    -- Kelsey's lamp listing is disputed. On merchant confirmation, remove this entry and
+    -- the IsOfferAwaitingMerchantConfirmation display checks in VendorData and its callers.
+    ["105986:257403"] = true,
     -- Krixel's decor stock belongs to Frostwall (86779).
     ["87200:244321"] = true,
     ["87200:244322"] = true,

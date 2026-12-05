@@ -604,6 +604,12 @@ function SourceManager:GetBestAvailableSource(itemID)
     return nil
 end
 
+local function IsUnconfirmedParsedVendor(itemID, source)
+    local VD = HA.VendorData
+    return source.sourceType == "vendor" and VD and VD.IsVendorSourceAwaitingMerchantConfirmation
+        and VD:IsVendorSourceAwaitingMerchantConfirmation(itemID, source.name)
+end
+
 -- Get all sources for an item (for items with multiple acquisition methods).
 -- Walks registered providers via getSources(), then appends parsed sources.
 -- Unlike GetSource(), this returns every vendor location emitted by GetVendorSources().
@@ -646,7 +652,7 @@ function SourceManager:GetAllSources(itemID)
                 end
                 for _, s in ipairs(parsed.sources) do
                     local key = (s.sourceType or "") .. "|" .. (s.name or "") .. "|" .. (s.zone or "")
-                    if not seen[key] then
+                    if not seen[key] and not IsUnconfirmedParsedVendor(itemID, s) then
                         seen[key] = true
                         sources[#sources + 1] = { type = s.sourceType, data = s, _isParsed = true }
                     end
@@ -872,7 +878,7 @@ function SourceManager:GetParsedSource(itemID)
     local best, bestP = nil, 999
     for _, s in ipairs(parsed.sources) do
         local p = priorityOrder[s.sourceType] or 6
-        if p < bestP then bestP = p; best = s end
+        if p < bestP and not IsUnconfirmedParsedVendor(itemID, s) then bestP = p; best = s end
     end
     if best then
         return { type = best.sourceType, data = best, _isParsed = true }

@@ -857,7 +857,8 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     -- Add scanned items (new format: items = {...}, old format: decor = {...})
     if scannedItems then
         for _, item in ipairs(scannedItems) do
-            if item.itemID and not excludedDecorItems[item.itemID] and not itemsSeen[item.itemID] then
+            if item.itemID and not excludedDecorItems[item.itemID] and not itemsSeen[item.itemID]
+                    and not HA.VendorData:IsOfferAwaitingMerchantConfirmation(vendor.npcID, item.itemID) then
                 itemsSeen[item.itemID] = true
                 local cost = scannedCostByItemID[item.itemID]
                 local costStatus
