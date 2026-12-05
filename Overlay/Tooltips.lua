@@ -766,18 +766,13 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
         tooltip:AddLine("  " .. LabelLine(L["Faction:"] or "Faction:", factionColor .. faction .. "|r"), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     end
 
-    -- Show cost if available (SourceManager includes cost in vendor source data).
-    -- An unresolved cost has no cost table but still shows its status.
-    if source.data.cost or source.data.costStatus == "unresolved" then
+    if source.data.cost then
         local costTexts = FormatCostOptions(source.data.cost, source.data.costStatus)
         if costTexts then
             for _, costStr in ipairs(costTexts) do
                 -- "Vendor Price", not "Cost": Blizzard's native item tooltip can carry a
                 -- "Sell Price" (sell-back) line on the same tooltip; an unqualified "Cost"
                 -- label reads as contradicting it.
-                if costStr == (L["Price unknown"] or "Price unknown") then
-                    costStr = L["Unknown"] or "Unknown"
-                end
                 tooltip:AddLine("  " .. LabelLine(L["Vendor Price:"] or "Vendor Price:", WhiteName(costStr)), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
             end
         end

@@ -94,7 +94,8 @@ function W.IconRowHeight()
 end
 
 function W.StateWords(state, arg)
-    return S.state[state].word:format(arg or "")
+    local word = S.state[state].word
+    return word and word:format(arg or "")
 end
 
 function W.Well(parent)
@@ -486,7 +487,7 @@ function W.BuildRow(row)
         badge:SetShown(false)
         Vis.Marker.Set(clock, nil)
         Vis.Marker.Set(star, nil)
-        words:SetShown(st ~= nil and d.state ~= "allDone")
+        words:SetShown(st ~= nil and st.word ~= nil and d.state ~= "allDone")
         words:SetText(st and W.StateWords(d.state, d.arg) or "")
         words:SetTextColor(c[1], c[2], c[3])
         Vis.Marker.Set(mark, st and d.state ~= "allDone" and st.glyph or nil, c)
@@ -564,7 +565,11 @@ function W.BuildRow(row)
             return
         end
         top:ClearAllPoints()
-        if st and not done then top:SetPoint("TOPRIGHT", -inset, -R.pad) else top:SetPoint("RIGHT", row, "RIGHT", -inset, 0) end
+        if st and (st.word or st.glyph) and not done then
+            top:SetPoint("TOPRIGHT", -inset, -R.pad)
+        else
+            top:SetPoint("RIGHT", row, "RIGHT", -inset, 0)
+        end
         HideIcons(1)
         name:ClearAllPoints()
         name:SetPoint("TOPLEFT", row, "TOPLEFT", left, -R.pad)
@@ -582,7 +587,7 @@ function W.BuildRow(row)
         -- The right words truncate first: each line's left text keeps the width it needs, up to half the room.
         Pack(top, Cap(name, room), price, badge, clock, star)
 
-        words:SetShown(st ~= nil and not done)
+        words:SetShown(st ~= nil and st.word ~= nil and not done)
         words:SetText(st and W.StateWords(d.state, d.arg) or "")
         words:SetTextColor(c[1], c[2], c[3])
         Vis.Marker.Set(mark, st and not done and st.glyph or nil, c)

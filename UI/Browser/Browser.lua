@@ -588,9 +588,10 @@ local function AddRoomPlanLines(tip, itemID, npcID)
     if db and not db.enabled then return end
     if not db or db.showOwned ~= false then
         local state, arg = B.ItemState(itemID, npcID)
-        if state then
+        local words = state and B.Widgets.StateWords(state, arg)
+        if words then
             local c = B.Style.state[state].color
-            tip:AddLine(B.Widgets.StateWords(state, arg), c[1], c[2], c[3])
+            tip:AddLine(words, c[1], c[2], c[3])
         end
     end
     if not db or db.showSource ~= false then

@@ -333,16 +333,13 @@ end
 -- Format cost as a display string with icons (e.g., "10|Tgold|t 50|Tsilver|t" or "500 |Tcurrency|t").
 -- Alternative bundles join with a localized "or"; a bundle with several parts
 -- is parenthesized among alternatives. status defaults to cost.status, then
--- legacy. An unresolved cost renders "Price unknown" even when cost is nil.
+-- legacy. Unresolved or missing costs have no display text.
 -- formatBundle optionally replaces the per-bundle formatter: it takes a bundle
 -- and returns its text and part count, as FormatCostBundle does.
 function VendorData:FormatCost(cost, status, formatBundle)
     formatBundle = formatBundle or FormatCostBundle
     status = status or (cost and cost.status) or COST_STATUS_LEGACY
-    if status == COST_STATUS_UNRESOLVED then
-        return L["Price unknown"] or "Price unknown"
-    end
-    if not cost then return nil end
+    if not cost or status == COST_STATUS_UNRESOLVED then return nil end
 
     local text
     if cost.alternatives and #cost.alternatives > 0 then
@@ -359,9 +356,7 @@ function VendorData:FormatCost(cost, status, formatBundle)
             end
         end)
         -- An option with nothing to show cannot be told apart from free.
-        if not renderable then
-            return L["Price unknown"] or "Price unknown"
-        end
+        if not renderable then return nil end
         text = table.concat(options, " " .. (L["or"] or "or") .. " ")
     else
         text = formatBundle(cost)
@@ -659,7 +654,8 @@ function VendorData:GetMergedItemSet(vendor, includeOrderedIDs)
     local orderedItemIDs = includeOrderedIDs and {} or nil
 
     local function AddItem(itemID)
-        if itemID and not excludedDecorItems[itemID] and not itemSet[itemID] then
+        if itemID and not excludedDecorItems[itemID] and not itemSet[itemID]
+                and not self:IsOfferAwaitingMerchantConfirmation(vendor.npcID, itemID) then
             itemSet[itemID] = true
             if orderedItemIDs then
                 orderedItemIDs[#orderedItemIDs + 1] = itemID
@@ -1661,11 +1657,13 @@ function VendorData:BuildScannedIndex()
             for _, item in ipairs(items) do
                 local itemID = self:GetItemID(item)
                 if itemID then
-                    if not self.ScannedByItemID[itemID] then
-                        self.ScannedByItemID[itemID] = {}
-                        itemCount = itemCount + 1
+                    if not self:IsOfferAwaitingMerchantConfirmation(npcID, itemID) then
+                        if not self.ScannedByItemID[itemID] then
+                            self.ScannedByItemID[itemID] = {}
+                            itemCount = itemCount + 1
+                        end
+                        table.insert(self.ScannedByItemID[itemID], npcID)
                     end
-                    table.insert(self.ScannedByItemID[itemID], npcID)
 
                     if not byItem[itemID] then
                         byItem[itemID] = {}
@@ -1812,6 +1810,21 @@ end
 -------------------------------------------------------------------------------
 -- Offer Data
 -------------------------------------------------------------------------------
+
+local LAMP_VENDOR_NPC = 105986
+local MAELSTROM_LAVA_LAMP = 257403
+
+-- Remove these display checks and their callers when the disputed offer is confirmed.
+function VendorData:IsOfferAwaitingMerchantConfirmation(npcID, itemID)
+    return itemID == MAELSTROM_LAVA_LAMP and npcID == LAMP_VENDOR_NPC and HA.VendorOffers
+        and HA.VendorOffers.Tombstones[npcID .. ":" .. itemID]
+end
+
+function VendorData:IsVendorSourceAwaitingMerchantConfirmation(itemID, vendorName)
+    if not self:IsOfferAwaitingMerchantConfirmation(LAMP_VENDOR_NPC, itemID) then return false end
+    local vendor = HA.VendorIdentity and HA.VendorIdentity.Vendors[LAMP_VENDOR_NPC]
+    return vendor and vendor.name == vendorName
+end
 
 -- Get the merged offer table for an NPC from VendorOffers.
 -- Returns {[itemID] = offerRecord, ...} with ManualOverrides winning over GeneratedBase,
@@ -2130,10 +2143,8 @@ end
 -- ManualOverrides > GeneratedBase > StagedAdditions precedence merge (which
 -- source's offer record wins is irrelevant to itemID membership). The old
 -- version ran that full merge per npcID, then discarded everything but the
--- itemID keys. It also built a "npcID:itemID" string per item to check
--- against Tombstones, which currently holds exactly 2 pair-specific entries,
--- so building ~2,000 strings to check a 2-entry table was
--- pure waste. This still reads the raw tables directly and still applies
+-- itemID keys. It also built a "npcID:itemID" string per item for every
+-- vendor. This reads the raw tables directly and still applies
 -- both tombstone forms (bare itemID and "npcID:itemID"), so tombstoned
 -- pairs are excluded exactly as before; only npcIDs that actually carry a
 -- pair-specific tombstone pay for the string build.
@@ -2152,7 +2163,6 @@ function VendorData:BuildOfferIndexes()
             pairTombstoneNPCs[tonumber(npcIDText)] = true
         end
     end
-
     local seenNPCs = {}
     local function addNPC(npcID)
         if seenNPCs[npcID] then return end

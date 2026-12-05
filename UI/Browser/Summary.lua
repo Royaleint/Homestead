@@ -99,7 +99,7 @@ local function SetRow(r, d)
     if not e then r.tile.icon:SetTexture(nil) end
     r.name:SetText(e and (e.name or L["Item %d"]:format(e.itemID)) or "")
     r.name:SetTextColor(cr, cg, cb)
-    r.why:SetText(d.why)
+    r.why:SetText(d.why or "")
     r.why:SetTextColor(unpack(d.color or K.body))
     r.price:SetText(d.price or "")
     r.price:SetHeight(W.TextHeight("subheader"))

@@ -342,8 +342,12 @@ local function AddPinTooltipItemLine(tooltip, item, options, suffix)
         local sourceIcons = BuildItemSourceIconText(itemID, allSources)
         local costTexts = HA.VendorData
             and HA.VendorData:FormatCostOptions(item and item.cost, item and item.costStatus)
-        local costText = costTexts and costTexts[1] or "?"
-        tooltip:AddDoubleLine(lineText .. sourceIcons, costText, lr, lg, lb, 1, 0.82, 0)
+        local costText = costTexts and costTexts[1]
+        if costText then
+            tooltip:AddDoubleLine(lineText .. sourceIcons, costText, lr, lg, lb, 1, 0.82, 0)
+        else
+            tooltip:AddLine(lineText .. sourceIcons, lr, lg, lb)
+        end
     else
         tooltip:AddLine(lineText, lr, lg, lb)
     end
@@ -800,7 +804,7 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     local scannedCostByItemID = {}
     local scannedCostKnownByItemID = {}
     -- Rows of one item with different priced bundles have no single scanned
-    -- cost: such an item shows its price as unknown, whatever the row order.
+    -- cost, whatever the row order.
     -- A whole-set pair is decided by its set state first, exactly as the item
     -- tooltip's SourceManager path does; the disagreement fallback applies
     -- only to pairs without one (an approved set's own rows always differ).
@@ -853,7 +857,8 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     -- Add scanned items (new format: items = {...}, old format: decor = {...})
     if scannedItems then
         for _, item in ipairs(scannedItems) do
-            if item.itemID and not excludedDecorItems[item.itemID] and not itemsSeen[item.itemID] then
+            if item.itemID and not excludedDecorItems[item.itemID] and not itemsSeen[item.itemID]
+                    and not HA.VendorData:IsOfferAwaitingMerchantConfirmation(vendor.npcID, item.itemID) then
                 itemsSeen[item.itemID] = true
                 local cost = scannedCostByItemID[item.itemID]
                 local costStatus
