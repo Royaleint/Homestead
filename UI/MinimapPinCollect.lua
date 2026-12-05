@@ -205,6 +205,7 @@ function MinimapPinCollect:RefreshMinimapPins()
                         -- GetBestVendorCoordinates handles the fallback.
                         local tracker = HA.DreamsurgeTracker
                         if not shouldSkipVendor and not (vendor.endeavor or vendor.altMapID)
+                                and not vendor.locations
                                 and not (tracker and vendor.npcID == tracker.NPC_ID)
                                 and HA.Addon and HA.Addon.db
                                 and HA.Addon.db.global.scannedVendors then

@@ -39,6 +39,7 @@ local scanQueue = {}
 local isScanning = false
 local scanFrame = nil
 local pendingScanNpcID = nil      -- NPC ID waiting for MERCHANT_UPDATE
+local pendingScanKey = nil
 local pendingScanRetries = 0      -- Retry counter for data loading
 
 -- Configuration
@@ -113,9 +114,10 @@ function VendorScanner:OnMerchantShow()
     -- A new open ends a running scan and drops one still waiting to start
     self:StopScan("new merchant opened")
     if pendingScanNpcID then
-        scannedVendorsThisSession[pendingScanNpcID] = nil
+        scannedVendorsThisSession[pendingScanKey] = nil
     end
     pendingScanNpcID = nil
+    pendingScanKey = nil
     pendingScanRetries = 0
 
     -- Check if vendor scanning is enabled
@@ -184,8 +186,11 @@ function VendorScanner:OnMerchantShow()
         HA.Addon:Debug("Corrected NPC ID for", vendorName, "from", verification.oldID, "to", verification.newID)
     end
 
-    -- Check if we've already scanned this vendor this session
-    if scannedVendorsThisSession[npcID] then
+    local vendor = HA.VendorIdentity and HA.VendorIdentity:GetVendor(npcID)
+    local mapID = vendor and vendor.locations and C_Map.GetBestMapForUnit("player")
+    local scanKey = mapID and mapID > 0 and (npcID .. ":" .. mapID) or npcID
+    -- Check if we've already scanned this listing this session.
+    if scannedVendorsThisSession[scanKey] then
         if HA.DevAddon then
             HA.Addon:Debug("Vendor " .. npcID .. " already scanned this session")
         end
@@ -193,15 +198,16 @@ function VendorScanner:OnMerchantShow()
     end
 
     -- Mark as scanned for this session
-    scannedVendorsThisSession[npcID] = true
+    scannedVendorsThisSession[scanKey] = true
 
     -- Queue the scan - wait for MERCHANT_UPDATE to ensure data is loaded
     pendingScanNpcID = npcID
+    pendingScanKey = scanKey
     pendingScanRetries = 0
 
     -- Also set a fallback timer in case MERCHANT_UPDATE doesn't fire
     C_Timer.After(0.2, function()
-        if pendingScanNpcID == npcID then
+        if pendingScanKey == scanKey then
             self:TryStartScan(npcID, "timer_fallback")
         end
     end)
@@ -230,6 +236,7 @@ function VendorScanner:OnMerchantUpdate()
 end
 
 function VendorScanner:TryStartScan(npcID, source)
+    local scanKey = pendingScanKey or npcID
     -- Check if merchant data is ready
     local numItems = _G.GetMerchantNumItems and _G.GetMerchantNumItems() or 0
 
@@ -241,7 +248,7 @@ function VendorScanner:TryStartScan(npcID, source)
             end
             -- Retry after a short delay
             C_Timer.After(0.1, function()
-                if pendingScanNpcID == npcID then
+                if pendingScanKey == scanKey then
                     self:TryStartScan(npcID, "retry")
                 end
             end)
@@ -250,8 +257,9 @@ function VendorScanner:TryStartScan(npcID, source)
             if HA.DevAddon then
                 HA.Addon:Debug("Merchant data still not ready after 5 attempts, giving up")
             end
-            scannedVendorsThisSession[npcID] = nil
+            scannedVendorsThisSession[scanKey] = nil
             pendingScanNpcID = nil
+            pendingScanKey = nil
             return
         end
     end
@@ -261,18 +269,20 @@ function VendorScanner:TryStartScan(npcID, source)
         HA.Addon:Debug("Starting scan from", source, "- found", numItems, "items")
     end
     pendingScanNpcID = nil
-    self:StartScan(npcID)
+    pendingScanKey = nil
+    self:StartScan(npcID, scanKey)
 end
 
 function VendorScanner:OnMerchantClosed()
     -- Closed before the scan started: the open set the session lock but no
     -- scan ran, so release it and let the next open try again
     if pendingScanNpcID then
-        scannedVendorsThisSession[pendingScanNpcID] = nil
+        scannedVendorsThisSession[pendingScanKey] = nil
     end
 
     -- Clear pending scan
     pendingScanNpcID = nil
+    pendingScanKey = nil
     pendingScanRetries = 0
 
     -- Stop any in-progress scan
@@ -283,7 +293,7 @@ end
 -- Scanning Logic
 -------------------------------------------------------------------------------
 
-function VendorScanner:StartScan(npcID)
+function VendorScanner:StartScan(npcID, scanKey)
     if isScanning then
         if HA.DevAddon then HA.Addon:Debug("Scan already in progress, skipping") end
         return
@@ -352,6 +362,7 @@ function VendorScanner:StartScan(npcID)
     -- Initialize scan state
     scanQueue = {
         npcID = npcID,
+        scanKey = scanKey or npcID,
         vendorName = vendorName,
         mapID = mapID,
         coords = position and { x = position.x, y = position.y } or { x = 0.5, y = 0.5 },
@@ -573,7 +584,7 @@ function VendorScanner:StopScan(endReason)
         -- never as a scanned vendor.
         SP:SaveCostEvidence(scanQueue, "aborted: " .. tostring(endReason))
         -- Clear session lock so vendor can be re-scanned this session
-        scannedVendorsThisSession[scanQueue.npcID] = nil
+        scannedVendorsThisSession[scanQueue.scanKey or scanQueue.npcID] = nil
         if HA.DevAddon then
             HA.Addon:Debug("Scan aborted for " .. (scanQueue.vendorName or "Unknown") .. ": partial data discarded")
         end
@@ -740,8 +751,9 @@ function VendorScanner:CompleteScan(endReason, newTotal)
     local housingCount = #q.housingItems
     local itemCount = #q.allItems
     if short then
-        local count = (emptySlotScansThisSession[q.npcID] or 0) + 1
-        emptySlotScansThisSession[q.npcID] = count
+        local scanKey = q.scanKey or q.npcID
+        local count = (emptySlotScansThisSession[scanKey] or 0) + 1
+        emptySlotScansThisSession[scanKey] = count
         q.rescanStopped = count >= MAX_EMPTY_SLOT_SCANS_PER_SESSION
     end
     if HA.Addon then
@@ -776,7 +788,7 @@ function VendorScanner:CompleteScan(endReason, newTotal)
     -- Empty slots mean the record is unconfirmed: unlock so reopening
     -- rescans, until the per-session rescan cap is reached
     if short and not q.rescanStopped then
-        scannedVendorsThisSession[q.npcID] = nil
+        scannedVendorsThisSession[q.scanKey or q.npcID] = nil
     end
 
     if short and HA.DevAddon then

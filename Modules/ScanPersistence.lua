@@ -316,6 +316,51 @@ function ScanPersistence:SaveCostEvidence(scanData, terminationReason)
     return changed
 end
 
+local function ScanLocation(VD, scan, existing, locations)
+    local previousScan = existing and existing.lastScanLocation
+    local prior = previousScan or (existing and not existing.locationCoords and existing)
+    if not scan.mapID or not prior or prior.mapID ~= scan.mapID then prior = {} end
+    local coords = scan.mapID and locations[scan.mapID]
+    if prior == previousScan and VD:IsValidLocationCoordinates(prior.coords) then
+        coords = coords or prior.coords
+    end
+    if VD:IsValidLocationCoordinates(scan.coords) then coords = scan.coords end
+    return {
+        mapID = scan.mapID, coords = coords, zone = scan.zone or prior.zone,
+        subZone = scan.subZone or prior.subZone, realZone = scan.realZone or prior.realZone,
+        parentMapID = scan.parentMapID or prior.parentMapID,
+        continentMapID = scan.continentMapID or prior.continentMapID,
+        mapChain = scan.mapChain or prior.mapChain, expansion = scan.expansion or prior.expansion,
+    }
+end
+
+local function MultiCityScan(VD, vendor, existing, scan)
+    local byMap = {}
+    for mapID, coords in pairs(existing and existing.locationCoords or {}) do
+        byMap[mapID] = coords
+    end
+    if existing and not existing.locationCoords then
+        local prior = VD:GetLocationForMap(vendor, existing.mapID)
+        local coords = prior and VD:GetLegacyLocationCoordinates(prior, existing)
+        if coords then byMap[prior.mapID] = coords end
+    end
+    local current = VD:GetLocationForMap(vendor, scan.mapID)
+    if current and VD:IsValidLocationCoordinates(scan.coords) then
+        byMap[current.mapID] = scan.coords
+    end
+    return byMap
+end
+
+local function SaveMultiCityLocation(record, vendor, locations, rawLocation)
+    record.locationCoords = locations
+    record.lastScanLocation = rawLocation
+    record.mapID = vendor.mapID
+    record.coords = locations[vendor.mapID] or { x = vendor.x, y = vendor.y }
+    record.zone, record.subZone, record.expansion = vendor.zone, vendor.subzone, vendor.expansion
+    record.realZone, record.parentMapID, record.mapChain = nil, nil, nil
+    record.continentMapID = HA.Constants and HA.Constants.ZoneToContinentMap[vendor.mapID]
+end
+
 function ScanPersistence:SaveVendorData(scanData)
     -- Ensure SavedVariables structure exists
     if not HA.Addon.db or not HA.Addon.db.global then
@@ -333,6 +378,9 @@ function ScanPersistence:SaveVendorData(scanData)
     end
 
     local existingData = HA.Addon.db.global.scannedVendors[scanData.npcID]
+    local VD = HA.VendorData
+    local identity = HA.VendorIdentity and HA.VendorIdentity:GetVendor(scanData.npcID)
+    local hasLocationList = identity and identity.locations
 
     -- records written before the housing gate carry no housingCount.
     -- On those, decorCount IS the housing count — decor was the only subclass
@@ -553,6 +601,7 @@ function ScanPersistence:SaveVendorData(scanData)
         scanConfidence = "confirmed"
     end
     vendorRecord.scanConfidence = scanConfidence
+    local tookScanLocation = false
 
     if vendorRecord.hasHousing
             and existingData and scanConfidence ~= "confirmed"
@@ -594,6 +643,7 @@ function ScanPersistence:SaveVendorData(scanData)
     elseif vendorRecord.hasHousing then
         -- Good scan: save new data
         HA.Addon.db.global.scannedVendors[scanData.npcID] = vendorRecord
+        tookScanLocation = true
     elseif isKnownVendor then
         -- Known housing vendor scanned with 0 housing items. The stored
         -- items are kept either way. Only a confirmed scan (every slot read)
@@ -604,12 +654,13 @@ function ScanPersistence:SaveVendorData(scanData)
                 existingData.lastScanned = vendorRecord.lastScanned
                 existingData.lastScanHadDecor = false
                 existingData.lastScanHadHousing = false
+                tookScanLocation = true
             else
                 existingData.lastScanAttempt = vendorRecord.lastScanned
             end
             -- Coords and map move together, and only on this scan's own
             -- position; the other location fields take the values merged above.
-            if scanHasPosition then
+            if not hasLocationList and scanHasPosition then
                 existingData.coords = scanData.coords
                 existingData.mapID = scanData.mapID
                 existingData.realZone = vendorRecord.realZone
@@ -618,8 +669,10 @@ function ScanPersistence:SaveVendorData(scanData)
                 existingData.continentMapID = vendorRecord.continentMapID
                 existingData.expansion = vendorRecord.expansion
             end
-            existingData.zone = vendorRecord.zone or existingData.zone
-            existingData.subZone = vendorRecord.subZone or existingData.subZone
+            if not hasLocationList then
+                existingData.zone = vendorRecord.zone or existingData.zone
+                existingData.subZone = vendorRecord.subZone or existingData.subZone
+            end
         end
         if HA.DevAddon then
             HA.Addon:Debug(string.format(
@@ -656,6 +709,12 @@ function ScanPersistence:SaveVendorData(scanData)
         -- InvalidateVendorCaches() call a few lines down runs regardless of
         -- which branch above ran, and rebuilds this index as part of that.
         HA.Addon.db.global.scannedVendors[scanData.npcID] = nil
+    end
+
+    if hasLocationList and tookScanLocation then
+        local saved = HA.Addon.db.global.scannedVendors[scanData.npcID]
+        local locations = MultiCityScan(VD, identity, existingData, scanData)
+        SaveMultiCityLocation(saved, identity, locations, ScanLocation(VD, scanData, existingData, locations))
     end
 
     if HA.DevAddon then
