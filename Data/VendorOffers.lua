@@ -17077,6 +17077,23 @@ local ManualOverrides = {
     [236861] = {
         [246857] = { price = 99999999999 },
     },
+    [240407] = { -- Naynar
+        [263039] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 10 },
+        [263195] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 11 },
+        [263194] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 12 },
+    },
+    [86683] = { -- Tai'tasi
+        [244321] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 1 },
+        [244322] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 2 },
+        [245444] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 3 },
+        [245445] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 4 },
+    },
+    [86778] = { -- Pyxni Pennypocket
+        [244321] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 1 },
+        [244322] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 2 },
+        [245444] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 3 },
+        [245445] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 4 },
+    },
     -- Valdrakken Sconce was tombstoned off Provisioner Aristta,
     -- whose listing was wrong, but nothing was added to its real home -- which left Ironus
     -- Coldsteel with items = {} while keeping his VendorIdentity row, so he pinned on the
@@ -18450,6 +18467,11 @@ local ManualOverrides = {
 
 -- TOMBSTONES: bare itemID or "npcID:itemID" string key to suppress from all offer output.
 local Tombstones = {
+    -- Krixel's decor stock belongs to Frostwall (86779).
+    ["87200:244321"] = true,
+    ["87200:244322"] = true,
+    ["87200:245444"] = true,
+    ["87200:245445"] = true,
     -- Draenor Cookpot was the one row kept from Brakoss while nine
     -- siblings were removed, and the same evidence refutes it. The 2026-08-23 scan
     -- (client 12.1.0.69404) shows Shadow-Sage Brakoss selling exactly three items and this

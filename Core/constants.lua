@@ -435,6 +435,7 @@ Constants.ZoneToContinentMap = {
     [2541] = 2537, -- Arcantina (parent chain 2541;2537)
     [2576] = 2537, -- The Den / Harandar sub-zone (Midnight)
     [2599] = 2537, -- Umbral Base Camp (parent chain 2599;2405;2537, parent Founder's Point)
+    [2600] = 2537, -- Naigtal (Voidstorm)
     [2694] = 2537, -- Harandar (Midnight)
     [15958] = 2537, -- Voidstorm (Midnight)
 }
