@@ -471,6 +471,7 @@ VendorIdentity.Vendors = {
         areaID = 7490,
         faction = "Horde",
         expansion = "Warlords of Draenor",
+        notes = "The Orcish Warlord's Planning Table requires a level 3 garrison.",
     },
     [79812] = {
         name = "Moz'def",
@@ -561,7 +562,7 @@ VendorIdentity.Vendors = {
         zone = "Frostwall",
         faction = "Horde",
         expansion = "Warlords of Draenor",
-        notes = "Requires Level 2+ Garrison Trading Post. Not always present.",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
     },
     [86777] = {
         name = "Elder Surehide",
@@ -573,7 +574,7 @@ VendorIdentity.Vendors = {
         areaID = 7490,
         faction = "Horde",
         expansion = "Warlords of Draenor",
-        notes = "Garrison vendor. Ribchewer sells the same items.",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
     },
     [86778] = {
         name = "Pyxni Pennypocket",
@@ -593,7 +594,7 @@ VendorIdentity.Vendors = {
         zone = "Frostwall",
         faction = "Horde",
         expansion = "Warlords of Draenor",
-        notes = "Requires Level 3 Garrison Trading Post. Not always present.",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
     },
     [87015] = {
         name = "Kil'rip",
@@ -605,6 +606,7 @@ VendorIdentity.Vendors = {
         areaID = 7490,
         faction = "Horde",
         expansion = "Warlords of Draenor",
+        notes = "Requires Trading Post level 2 and Friendly with the Laughing Skull Orcs.",
     },
     [87200] = {
         name = "Krixel Pinchwhistle",
@@ -1694,7 +1696,7 @@ VendorIdentity.Vendors = {
         areaID = 16079,
         faction = "Neutral",
         expansion = "Midnight",
-        scanConfirmed = "2026-10-12",
+        scanConfirmed = "2026-12-04",
     },
     [242723] = {
         name = "Apprentice Diell",
@@ -2206,7 +2208,7 @@ VendorIdentity.Vendors = {
         areaID = 16183,
         faction = "Neutral",
         expansion = "Midnight",
-        scanConfirmed = "2026-11-02",
+        scanConfirmed = "2026-12-04",
     },
     [255101] = {
         name = "Mynde",
