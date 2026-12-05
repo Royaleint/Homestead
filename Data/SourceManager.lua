@@ -3273,19 +3273,8 @@ function SourceManager:GetStats()
         end
     end
 
-    -- Count unique items through the unified vendor facade + EndeavorsData
     if HA.VendorData and HA.VendorData.GetOfferItemCount then
-        stats.vendors = stats.vendors + HA.VendorData:GetOfferItemCount()
-    end
-    if HA.EndeavorsData and HA.EndeavorsData.ByItemID then
-        -- Endeavor vendors also appear in VendorOffers; count each item once.
-        local vendorData = HA.VendorData
-        local canDedupe = vendorData and vendorData.HasOfferForItem
-        for itemID in pairs(HA.EndeavorsData.ByItemID) do
-            if not (canDedupe and vendorData:HasOfferForItem(itemID)) then
-                stats.vendors = stats.vendors + 1
-            end
-        end
+        stats.vendors = HA.VendorData:GetOfferItemCount()
     end
 
     stats.total = stats.quests + stats.achievements + stats.professions + stats.events + stats.drops + stats.vendors

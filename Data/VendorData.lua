@@ -761,16 +761,15 @@ local function ProjectVendorWithItems(self, vendor, npcID)
     return copy
 end
 
--- The row GetVendor answers with before it is copied: the row, whether GetVendor copies it, and the NPC ID
--- it was found under.
+-- Find the shipped row and its canonical NPC ID before projecting its stock.
 local function FindVendorRow(self, npcID)
     if HA.VendorIdentity then
         local vendor = HA.VendorIdentity:GetVendor(npcID)
-        if vendor then return vendor, true, npcID end
+        if vendor then return vendor, npcID end
     end
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         local vendor = HA.EndeavorsData.Vendors[npcID]
-        if vendor then return vendor, false, npcID end
+        if vendor then return vendor, npcID end
     end
     -- holiday vendors, only while their holiday runs. HasVendor
     -- deliberately does not learn them (scan saving and export read it).
@@ -778,7 +777,7 @@ local function FindVendorRow(self, npcID)
     local eventVendor = eventVendors and eventVendors[npcID]
     if eventVendor then
         if self:IsHolidayVendorHidden(npcID) then return nil end
-        return eventVendor, true, npcID
+        return eventVendor, npcID
     end
     -- Resolve alias and retry (cycle guard: canonicalID must differ)
     local canonicalID = self:ResolveAlias(npcID)
@@ -790,9 +789,8 @@ end
 
 -- Get vendor info by NPC ID (resolves aliases)
 function VendorData:GetVendor(npcID)
-    local vendor, copied, foundID = FindVendorRow(self, npcID)
-    if copied then return ProjectVendorWithItems(self, vendor, foundID) end
-    return vendor
+    local vendor, foundID = FindVendorRow(self, npcID)
+    return ProjectVendorWithItems(self, vendor, foundID)
 end
 
 -- A vendor by NPC ID in any season: a holiday vendor resolves while its holiday is off too, which GetVendor
@@ -894,7 +892,7 @@ local function GetSecondPositionCopy(self, vendor)
     if vendor.endeavor then
         local atAlt = HA.EndeavorsData.ByMapID[vendor.altMapID]
         for _, entry in ipairs(atAlt or {}) do
-            if entry.npcID == vendor.npcID then return entry end
+            if entry.npcID == vendor.npcID then return ProjectVendorWithItems(self, entry) end
         end
         return nil
     end
@@ -963,7 +961,7 @@ function VendorData:GetVendorsInMap(mapID, anySeason)
             for _, vendor in ipairs(endeavorVendors) do
                 if vendor.npcID and not addedNPCs[vendor.npcID]
                         and (anySeason or ShouldIncludeEndeavorVendorForDisplay(vendor)) then
-                    result[#result + 1] = vendor
+                    result[#result + 1] = ProjectVendorWithItems(self, vendor)
                     addedNPCs[vendor.npcID] = true
                 end
             end
@@ -1013,7 +1011,7 @@ function VendorData:GetVendorsForFaction(faction)
         for _, vendor in pairs(HA.EndeavorsData.Vendors) do
             local vendorFaction = vendor.faction or "Neutral"
             if vendorFaction == faction or vendorFaction == "Neutral" then
-                table.insert(result, vendor)
+                table.insert(result, ProjectVendorWithItems(self, vendor))
             end
         end
     end
@@ -1056,26 +1054,11 @@ local function EachSeller(self, itemID, seenNPCs, visit, out)
             if self:IsHolidayVendorHidden(npcID) then
                 seenNPCs[npcID] = true  -- a gated vendor must not re-enter below
             else
-                local vendor, copied, foundID = FindVendorRow(self, npcID)
+                local vendor, foundID = FindVendorRow(self, npcID)
                 if vendor then
                     seenNPCs[npcID] = true  -- a hidden vendor must not re-enter below
                     if not IsHiddenVendor(vendor)
-                            and visit(self, out, copied and "copy" or "row", foundID, vendor) then
-                        return true
-                    end
-                end
-            end
-        end
-    end
-
-    -- Priority 1b: EndeavorsData
-    if HA.EndeavorsData and HA.EndeavorsData.ByItemID and HA.EndeavorsData.ByItemID[itemID] then
-        for _, npcID in ipairs(HA.EndeavorsData.ByItemID[itemID]) do
-            if not seenNPCs[npcID] then
-                local vendor = HA.EndeavorsData.Vendors[npcID]
-                if vendor then
-                    seenNPCs[npcID] = true
-                    if not IsHiddenVendor(vendor) and visit(self, out, "row", npcID, vendor) then
+                            and visit(self, out, "copy", foundID, vendor) then
                         return true
                     end
                 end
@@ -1314,7 +1297,7 @@ function VendorData:SearchVendors(searchText)
                 end
                 if matched and ShouldIncludeEndeavorVendorForDisplay(vendor) then
                     if not IsHiddenVendor(vendor) then
-                        result[#result + 1] = vendor
+                        result[#result + 1] = ProjectVendorWithItems(self, vendor)
                     end
                     addedNPCs[npcID] = true
                 end
@@ -1367,7 +1350,7 @@ function VendorData:GetAllVendors(anySeason)
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         for _, vendor in pairs(HA.EndeavorsData.Vendors) do
             if vendor.npcID and not addedNPCs[vendor.npcID] then
-                result[#result + 1] = vendor
+                result[#result + 1] = ProjectVendorWithItems(self, vendor)
                 addedNPCs[vendor.npcID] = true
             end
         end
@@ -1414,7 +1397,7 @@ function VendorData:GetVendorsByExpansion(expansion)
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         for _, vendor in pairs(HA.EndeavorsData.Vendors) do
             if vendor.expansion == expansion then
-                result[#result + 1] = vendor
+                result[#result + 1] = ProjectVendorWithItems(self, vendor)
             end
         end
     end
