@@ -160,7 +160,7 @@ function PinFrameFactory:CreateVendorPinFrame(vendor, isOppositeFaction, sourceF
         or (vendor and vendor.faction)
     if isOppositeFaction and effectiveFaction then
         frame.factionEmblem = frame:CreateTexture(nil, "ARTWORK", nil, 2)
-        frame.factionEmblem:SetSize(10, 10)
+        frame.factionEmblem:SetSize(12, 12)
         frame.factionEmblem:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 3)
 
         if effectiveFaction == "Alliance" then
@@ -502,7 +502,7 @@ function PinFrameFactory:CreateBadgePinFrame(badgeData)
     -- bucket-invariant and does not need a post-acquire refresh.
     if badgeData.dominantFaction or (badgeData.oppositeFactionCount and badgeData.oppositeFactionCount > 0) then
         frame.factionEmblem = frame:CreateTexture(nil, "ARTWORK", nil, 2)
-        frame.factionEmblem:SetSize(10, 10)
+        frame.factionEmblem:SetSize(12, 12)
         frame.factionEmblem:SetPoint("TOPLEFT", frame, "TOPLEFT", -2, 2)
 
         local factionToShow = badgeData.dominantFaction
