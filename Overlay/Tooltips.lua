@@ -1658,6 +1658,7 @@ end
 -------------------------------------------------------------------------------
 
 local function Initialize()
+    if HA.__collisionStandDown then return end
     -- Hook standard item tooltips
     HookTooltips()
 

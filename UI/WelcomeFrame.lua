@@ -25,24 +25,6 @@ local FEATURE_GAP = 14
 local WELCOME_SEEN_VERSION_MAX = HA.Constants.WELCOME_SEEN_VERSION_MAX or 4
 local SV_KEY = "hasSeenWelcomeV" .. WELCOME_SEEN_VERSION_MAX
 
-local function EnableSafeEscapeClose(frame)
-    if not frame then return end
-
-    frame:EnableKeyboard(true)
-    frame:SetPropagateKeyboardInput(true)
-    frame:HookScript("OnShow", function(self)
-        self:SetPropagateKeyboardInput(true)
-    end)
-    frame:SetScript("OnKeyDown", function(self, key)
-        if key == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            WelcomeFrame:Hide()
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
-    end)
-end
-
 -------------------------------------------------------------------------------
 -- Helpers: all anchored relative to a previous element
 -------------------------------------------------------------------------------
@@ -337,7 +319,9 @@ local function CreateWelcomeFrame()
     startBtn:SetScript("OnClick", function() WelcomeFrame:Hide() end)
 
     frame:Hide()
-    EnableSafeEscapeClose(frame)
+    if HA.EnableSafeEscapeClose then
+        HA.EnableSafeEscapeClose(frame, function() WelcomeFrame:Hide() end)
+    end
 
     welcomeFrame = frame
     return frame
@@ -397,12 +381,30 @@ function WelcomeFrame:IsShown()
     return welcomeFrame ~= nil and welcomeFrame:IsShown()
 end
 
+local combatShowPending = false
+
 function WelcomeFrame:CheckFirstRun()
     if HA.Addon and HA.Addon.db and not HA.Addon.db.global[SV_KEY] then
         C_Timer.After(1.5, function()
-            if HA.Addon.db and not HA.Addon.db.global[SV_KEY] then
-                self:Show()
+            if not (HA.Addon and HA.Addon.db and not HA.Addon.db.global[SV_KEY]) then
+                return
             end
+            if InCombatLockdown() then
+                if combatShowPending then return end
+                combatShowPending = true
+                local waitFrame = CreateFrame("Frame")
+                waitFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+                waitFrame:SetScript("OnEvent", function(f)
+                    f:UnregisterAllEvents()
+                    f:SetScript("OnEvent", nil)
+                    combatShowPending = false
+                    if HA.Addon and HA.Addon.db and not HA.Addon.db.global[SV_KEY] then
+                        WelcomeFrame:Show()
+                    end
+                end)
+                return
+            end
+            self:Show()
         end)
     end
 end

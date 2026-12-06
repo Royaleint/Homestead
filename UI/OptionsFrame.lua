@@ -338,6 +338,9 @@ local function CreateShell()
     ownerFrame:EnableMouse(true)
     ownerFrame:SetClampedToScreen(true)
     ownerFrame:Hide()
+    if HA.EnableSafeEscapeClose then
+        HA.EnableSafeEscapeClose(ownerFrame, function() ownerFrame:Hide() end)
+    end
 
     SetTitle(ownerFrame)
 
@@ -506,7 +509,9 @@ function OptionsFrame:IsShown()
 end
 
 function OptionsFrame:ShowSection(sectionKey)
+    if HA.__collisionStandDown then return end
     self:Initialize()
+    if not list then return end
 
     local model = HA.OptionsModel
     if not model or not model.GetSection then

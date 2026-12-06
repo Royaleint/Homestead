@@ -387,6 +387,7 @@ end
 -------------------------------------------------------------------------------
 
 local function Initialize()
+    if HA.__collisionStandDown then return end
     -- Register callbacks. Ownership rule: this module OWNS the "bags"
     -- update type — requested from core.lua's OnBagUpdate (BAG_UPDATE_DELAYED)
     -- and consumed here. Overlay/overlay.lua deliberately registers no "bags"

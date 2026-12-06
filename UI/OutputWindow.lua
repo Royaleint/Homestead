@@ -72,24 +72,6 @@ local function GetOutputHeight(text)
     return math.max(1, numLines * 16)
 end
 
-local function EnableSafeEscapeClose(frame)
-    if not frame then return end
-
-    frame:EnableKeyboard(true)
-    frame:SetPropagateKeyboardInput(true)
-    frame:HookScript("OnShow", function(self)
-        self:SetPropagateKeyboardInput(true)
-    end)
-    frame:SetScript("OnKeyDown", function(self, key)
-        if key == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            OutputWindow:Hide()
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
-    end)
-end
-
 -------------------------------------------------------------------------------
 -- Frame Creation
 -------------------------------------------------------------------------------
@@ -228,7 +210,9 @@ local function CreateOutputWindow()
     end)
 
     -- Close on Escape without touching UISpecialFrames.
-    EnableSafeEscapeClose(frame)
+    if HA.EnableSafeEscapeClose then
+        HA.EnableSafeEscapeClose(frame, function() OutputWindow:Hide() end)
+    end
 
     outputFrame = frame
     return frame

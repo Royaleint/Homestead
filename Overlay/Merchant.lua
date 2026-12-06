@@ -229,6 +229,7 @@ end
 -------------------------------------------------------------------------------
 
 local function Initialize()
+    if HA.__collisionStandDown then return end
     -- Register callbacks
     Events:RegisterCallback("merchant", UpdateAllMerchantOverlays)
     Events:RegisterCallback("OWNERSHIP_UPDATED", function()

@@ -284,6 +284,7 @@ local function WaitForBaganator()
 end
 
 local function Initialize()
+    if HA.__collisionStandDown then return end
     if IsAddonLoaded("Baganator") then
         RegisterWidget()
         return
