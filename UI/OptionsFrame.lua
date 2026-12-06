@@ -339,7 +339,15 @@ local function CreateShell()
     ownerFrame:SetClampedToScreen(true)
     ownerFrame:Hide()
     if HA.EnableSafeEscapeClose then
-        HA.EnableSafeEscapeClose(ownerFrame, function() ownerFrame:Hide() end)
+        -- Escape with a dropdown open closes the menu and keeps Options open (as the Hub window does)
+        HA.EnableSafeEscapeClose(ownerFrame, function()
+            local menus = Menu.GetManager()
+            if menus:IsAnyMenuOpen() then
+                menus:CloseMenus()
+            else
+                ownerFrame:Hide()
+            end
+        end)
     end
 
     SetTitle(ownerFrame)

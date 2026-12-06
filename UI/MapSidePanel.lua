@@ -3666,11 +3666,15 @@ State.ShiftMapRight = function()
     end
 end
 
+-- A maximized map was placed by Blizzard, so the saved windowed anchor is dropped unused.
 local function RestoreMapPosition()
     if not State.mapShifted or not State.savedMapPoint then return end
-    WorldMapFrame:SetPoint(State.savedMapPoint[1], State.savedMapPoint[2], State.savedMapPoint[3],
-        State.savedMapPoint[4], State.savedMapPoint[5])
+    if not WorldMapFrame.isMaximized then
+        WorldMapFrame:SetPoint(State.savedMapPoint[1], State.savedMapPoint[2], State.savedMapPoint[3],
+            State.savedMapPoint[4], State.savedMapPoint[5])
+    end
     State.mapShifted = false
+    State.savedMapPoint = nil
 end
 
 -------------------------------------------------------------------------------
@@ -4176,16 +4180,11 @@ State.combatFrame:SetScript("OnEvent", function()
     if pendingPopOut then
         -- User clicked Detach while map chrome was attached in combat.
         -- Intervening map close/maximize/Join toggle leaves pendingPopOut intact;
-        -- maximize already cleared mapShifted/savedMapPoint so PopOut() will not
-        -- restore a stale map anchor. Skip PopOut if the panel was explicitly
-        -- disabled/hidden for the session during the same combat.
-        local panelDisabled = HA.Addon and HA.Addon.db and HA.Addon.db.profile
-            and HA.Addon.db.profile.vendorTracer
-            and HA.Addon.db.profile.vendorTracer.showMapSidePanel == false
-        if not panelDisabled then
-            MapSidePanel:PopOut()
-            return
-        end
+        -- RestoreMapPosition skips the saved anchor if the map is maximized by now.
+        -- The player turning the panel off in the same combat clears pendingPopOut
+        -- (MapSidePanel:TurnOff).
+        MapSidePanel:PopOut()
+        return
     end
     if action == "apply" then
         -- Panel was shown during combat; apply map integration now
@@ -4697,10 +4696,7 @@ function MapSidePanel:Toggle()
     end
 
     if State.panelFrame:IsShown() then
-        HidePanel()
-        if HA.Addon and HA.Addon.db then
-            HA.Addon.db.profile.vendorTracer.showMapSidePanel = false
-        end
+        self:TurnOff()
     else
         ShowPanel()
         if HA.Addon and HA.Addon.db then
@@ -4720,6 +4716,16 @@ end
 function MapSidePanel:Hide()
     if State.panelFrame then
         HidePanel()
+    end
+end
+
+-- The player turning the panel off also drops a Detach queued during combat;
+-- Hide() alone keeps it, since the Join toggle hides the panel too.
+function MapSidePanel:TurnOff()
+    State.pendingPopOut = false
+    self:Hide()
+    if HA.Addon and HA.Addon.db then
+        HA.Addon.db.profile.vendorTracer.showMapSidePanel = false
     end
 end
 

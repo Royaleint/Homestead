@@ -367,12 +367,14 @@ function CatalogScanner:ScanFullCatalog(callback)
 
     -- Begin batch mode on CatalogStore to suppress per-item events
     local batchOpen = false
+    local batchAborted = false
     if HA.CatalogStore then
         HA.CatalogStore:BeginBatch()
         batchOpen = true
     end
 
     local function AbortBatch(err)
+        batchAborted = true
         isScanning = false
         scanRequestedDuringActive = false
         if batchOpen then
@@ -544,6 +546,9 @@ function CatalogScanner:ScanFullCatalog(callback)
 
     -- Start the first batch
     ProcessBatch()
+    if batchAborted then
+        return false, nil, "error"
+    end
     -- symmetric with the cooldown guard's explicit `false` above --
     -- a caller can now tell "scan started" from "blocked" without inspecting
     -- isScanning itself.
