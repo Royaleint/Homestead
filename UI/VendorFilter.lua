@@ -268,6 +268,7 @@ end
 local function GetEffectiveFaction(vendor)
     return PositionFaction(vendor, vendor.mapID)
 end
+VendorFilter.GetEffectiveFaction = GetEffectiveFaction
 
 -- Check if vendor is accessible to player's faction
 function VendorFilter.CanAccessVendor(vendor)

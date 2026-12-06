@@ -824,8 +824,13 @@ end
 
 local function GetVendorFramePoolKey(entry)
     local factionKey = "neutral"
-    if entry.isOppositeFaction and entry.vendor and entry.vendor.faction then
-        factionKey = entry.vendor.faction
+    if entry.isOppositeFaction and entry.vendor then
+        local effectiveFaction = HA.VendorFilter and HA.VendorFilter.GetEffectiveFaction
+            and HA.VendorFilter.GetEffectiveFaction(entry.vendor)
+            or entry.vendor.faction
+        if effectiveFaction then
+            factionKey = effectiveFaction
+        end
     end
 
     -- vendorType affects the icon set at frame-create time

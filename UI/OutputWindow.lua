@@ -13,7 +13,6 @@ local L = HA.L or {}
 -- Frame reference
 local outputFrame = nil
 local scrollFrame = nil
-local outputList = nil
 local editBox = nil
 local titleText = nil
 
@@ -64,14 +63,6 @@ local function RestoreGeometry(frame)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 end
 
-local function GetOutputHeight(text)
-    local numLines = 1
-    for _ in (text or ""):gmatch("\n") do
-        numLines = numLines + 1
-    end
-    return math.max(1, numLines * 16)
-end
-
 -------------------------------------------------------------------------------
 -- Frame Creation
 -------------------------------------------------------------------------------
@@ -113,47 +104,26 @@ local function CreateOutputWindow()
     local scrollContainer = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
     scrollContainer:SetPoint("TOPLEFT", 16, -50)
     scrollContainer:SetPoint("BOTTOMRIGHT", -16, 50)
-    local foundry = _G.Foundry_1_0
-    local List = foundry:RequireModule("List", 1)
-    outputList = List:New({
-        name = "HomesteadOutputList",
-        parent = scrollContainer,
-        elementType = "Frame",
-        extentCalculator = function(_, row)
-            return row.height
-        end,
-        initializer = function(rowFrame, row)
-            if not rowFrame.editBox then
-                rowFrame.editBox = CreateFrame("EditBox", nil, rowFrame)
-                rowFrame.editBox:SetMultiLine(true)
-                rowFrame.editBox:SetFontObject(ChatFontNormal)
-                rowFrame.editBox:SetAutoFocus(false)
-                rowFrame.editBox:EnableMouse(true)
-                rowFrame.editBox:SetScript("OnEscapePressed", function(self)
-                    self:ClearFocus()
-                    frame:Hide()
-                end)
-            end
-            rowFrame.editBox:SetAllPoints(rowFrame)
-            rowFrame.editBox:SetText(row.text or "")
-            rowFrame.editBox:SetCursorPosition(0)
-            rowFrame.editBox:ClearFocus()
-            -- Paired with the resetter's Hide: a recycled row's edit box comes back hidden.
-            rowFrame.editBox:Show()
-            editBox = rowFrame.editBox
-        end,
-        resetter = function(rowFrame)
-            if rowFrame.editBox then
-                rowFrame.editBox:Hide()
-                rowFrame.editBox:SetText("")
-            end
-        end,
-    })
-    local handles = outputList:GetNativeHandles()
-    scrollFrame = handles.scrollBox
-    scrollFrame:ClearAllPoints()
+    scrollFrame = CreateFrame("ScrollFrame", nil, scrollContainer, "ScrollFrameTemplate")
     scrollFrame:SetPoint("TOPLEFT", scrollContainer, "TOPLEFT", 6, -6)
     scrollFrame:SetPoint("BOTTOMRIGHT", scrollContainer, "BOTTOMRIGHT", -28, 6)
+
+    -- A multi-line edit box grows to its wrapped text; only its width is set,
+    -- and it follows the scroll frame as the window resizes.
+    editBox = CreateFrame("EditBox", nil, scrollFrame)
+    editBox:SetMultiLine(true)
+    editBox:SetFontObject(ChatFontNormal)
+    editBox:SetAutoFocus(false)
+    editBox:EnableMouse(true)
+    editBox:SetWidth(scrollFrame:GetWidth())
+    editBox:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+        frame:Hide()
+    end)
+    scrollFrame:SetScrollChild(editBox)
+    scrollFrame:SetScript("OnSizeChanged", function(_, width)
+        editBox:SetWidth(width)
+    end)
 
     -- Button container
     local buttonContainer = CreateFrame("Frame", nil, frame)
@@ -167,10 +137,8 @@ local function CreateOutputWindow()
     copyBtn:SetPoint("LEFT", 8, 0)
     copyBtn:SetText(L["Select All"] or "Select All")
     copyBtn:SetScript("OnClick", function()
-        if editBox then
-            editBox:SetFocus()
-            editBox:HighlightText()
-        end
+        editBox:SetFocus()
+        editBox:HighlightText()
         HA.Addon:Print(L["All text selected. Press Ctrl+C to copy to clipboard."] or "All text selected. Press Ctrl+C to copy to clipboard.")
     end)
 
@@ -203,10 +171,8 @@ local function CreateOutputWindow()
     -- ESC key handling
     frame:SetScript("OnHide", function()
         SaveGeometry(frame)
-        if editBox then
-            editBox:SetText("")
-            editBox:ClearFocus()
-        end
+        editBox:SetText("")
+        editBox:ClearFocus()
     end)
 
     -- Close on Escape without touching UISpecialFrames.
@@ -230,15 +196,10 @@ function OutputWindow:Show(title, text)
     -- Set title
     titleText:SetText(title or "Output")
 
-    -- Set text (read-only)
-    outputList:SetData({{ text = text or "", height = GetOutputHeight(text) }})
-    if editBox then
-        editBox:SetCursorPosition(0)
-        editBox:ClearFocus()
-    end
-
-    -- Reset scroll position (the list's native ScrollBox, so ScrollToBegin, not SetVerticalScroll)
-    scrollFrame:ScrollToBegin(ScrollBoxConstants.NoScrollInterpolation)
+    editBox:SetText(text or "")
+    editBox:SetCursorPosition(0)
+    editBox:ClearFocus()
+    scrollFrame:SetVerticalScroll(0)
 
     RestoreGeometry(outputFrame)
 

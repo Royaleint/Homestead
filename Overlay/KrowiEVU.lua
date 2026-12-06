@@ -16,6 +16,7 @@ local BUYBACK_TAB = 2
 -- Slots handed to us by Krowi, mapped to the merchant index it last drew in
 -- them (false for an empty slot), so ownership changes can repaint them.
 local trackedSlots = {}
+local trackedButtons = {}  -- slot.ItemButton -> true, for tooltip owner checks
 local isRegistered = false
 local waitFrame
 
@@ -26,6 +27,12 @@ local function IsAddonLoaded(name)
         return IsAddOnLoaded(name)
     end
     return false
+end
+
+-- True for a slot Krowi handed us, or that slot's item button; lets the
+-- tooltip treat its hovers as merchant hovers without relying on frame names.
+function Overlay.IsKrowiMerchantSlot(frame)
+    return frame ~= nil and (trackedSlots[frame] ~= nil or trackedButtons[frame] == true)
 end
 
 local function PaintSlot(slot, index)
@@ -48,6 +55,7 @@ local plugin = {}
 function plugin:OnItemSlotUpdated(slot, index)
     if not slot then return end
     trackedSlots[slot] = index or false
+    if slot.ItemButton then trackedButtons[slot.ItemButton] = true end
     PaintSlot(slot, index)
 end
 
@@ -92,10 +100,14 @@ local function Initialize()
         return
     end
 
+    -- Krowi's own ADDON_LOADED is not a readiness guarantee and never fires
+    -- again, and when it loaded before us it has already fired. Retry on every
+    -- later ADDON_LOADED and loading screen once it is loaded.
     waitFrame = CreateFrame("Frame")
     waitFrame:RegisterEvent("ADDON_LOADED")
+    waitFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
     waitFrame:SetScript("OnEvent", function(self, _, addonName)
-        if addonName == ADDON_NAME and Register() then
+        if (addonName == ADDON_NAME or IsAddonLoaded(ADDON_NAME)) and Register() then
             self:UnregisterAllEvents()
             waitFrame = nil
         end

@@ -112,7 +112,7 @@ end
 -- Vendor Pin Frame (zone-level individual vendor pins)
 -------------------------------------------------------------------------------
 
-function PinFrameFactory:CreateVendorPinFrame(vendor, isOppositeFaction)
+function PinFrameFactory:CreateVendorPinFrame(vendor, isOppositeFaction, sourceFilterOverride)
     local frame = CreateFrame("Frame", nil, UIParent)
 
     local baseSize = self:GetPinIconSize()
@@ -155,19 +155,22 @@ function PinFrameFactory:CreateVendorPinFrame(vendor, isOppositeFaction)
     end
 
     -- Faction emblem for opposite faction vendors
-    if isOppositeFaction and vendor.faction then
+    local effectiveFaction = HA.VendorFilter and HA.VendorFilter.GetEffectiveFaction
+        and HA.VendorFilter.GetEffectiveFaction(vendor)
+        or (vendor and vendor.faction)
+    if isOppositeFaction and effectiveFaction then
         frame.factionEmblem = frame:CreateTexture(nil, "ARTWORK", nil, 2)
         frame.factionEmblem:SetSize(10, 10)
         frame.factionEmblem:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 3)
 
-        if vendor.faction == "Alliance" then
+        if effectiveFaction == "Alliance" then
             frame.factionEmblem:SetAtlas("ui-frame-alliancecrest-portrait", true)
-        elseif vendor.faction == "Horde" then
+        elseif effectiveFaction == "Horde" then
             frame.factionEmblem:SetAtlas("ui-frame-hordecrest-portrait", true)
         end
     end
 
-    self:RefreshVendorPinCount(frame, vendor)
+    self:RefreshVendorPinCount(frame, vendor, nil, sourceFilterOverride)
 
     -- Store vendor data and status
     frame.vendor = vendor
@@ -264,7 +267,7 @@ end
 -- label a self-heal BadgeCalculation:RequestPrewarm call on a double cache
 -- miss — the HS_VENDOR_STATS_WARMED listener below passes "fill_double_miss"
 -- so the two call sites are distinguishable in a report.
-function PinFrameFactory:RefreshVendorPinCount(frame, vendor, reason)
+function PinFrameFactory:RefreshVendorPinCount(frame, vendor, reason, sourceFilterOverride)
     if not frame then return end
 
     local showCounts = HA.Addon and HA.Addon.db and HA.Addon.db.profile.vendorTracer.showPinCounts ~= false
@@ -280,11 +283,14 @@ function PinFrameFactory:RefreshVendorPinCount(frame, vendor, reason)
     end
 
     -- respect the active source filter so pin counts match the
-    -- side-panel filter. Defensive fallback to "all" if MapSidePanel isn't
-    -- loaded yet (early init order).
-    local sourceFilter = "all"
-    if HA.MapSidePanel and HA.MapSidePanel.GetSourceFilter then
-        sourceFilter = HA.MapSidePanel:GetSourceFilter() or "all"
+    -- side-panel filter, unless a caller (e.g. HybridMinimap) passes an explicit
+    -- override. Defensive fallback to "all" if MapSidePanel isn't loaded yet.
+    local sourceFilter = sourceFilterOverride
+    if not sourceFilter then
+        sourceFilter = "all"
+        if HA.MapSidePanel and HA.MapSidePanel.GetSourceFilter then
+            sourceFilter = HA.MapSidePanel:GetSourceFilter() or "all"
+        end
     end
 
     -- Whether this frame was ALREADY a double miss before this call — used
@@ -764,17 +770,22 @@ end
 -- unregister later (HA.Events:UnregisterCallbacks has no per-callback form).
 -------------------------------------------------------------------------------
 
+-- The HybridMinimap provider renders the same vendor pin frames.
+local function RefreshPendingVendorCounts(Provider, sourceFilterOverride)
+    if not Provider or not Provider.GetActiveVendorFrames then
+        return
+    end
+
+    for _, frame in ipairs(Provider:GetActiveVendorFrames()) do
+        if frame.hsStatsPending then
+            PinFrameFactory:RefreshVendorPinCount(frame, frame.vendor, "fill_double_miss", sourceFilterOverride)
+        end
+    end
+end
+
 if HA.Events then
     HA.Events:RegisterCallback("HS_VENDOR_STATS_WARMED", function()
-        local Provider = HA.HomesteadWorldMapProvider
-        if not Provider or not Provider.GetActiveVendorFrames then
-            return
-        end
-
-        for _, frame in ipairs(Provider:GetActiveVendorFrames()) do
-            if frame.hsStatsPending then
-                PinFrameFactory:RefreshVendorPinCount(frame, frame.vendor, "fill_double_miss")
-            end
-        end
+        RefreshPendingVendorCounts(HA.HomesteadWorldMapProvider)
+        RefreshPendingVendorCounts(HA.HybridMinimapProvider, "all")
     end)
 end

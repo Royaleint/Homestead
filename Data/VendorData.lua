@@ -1581,10 +1581,10 @@ function VendorData:BuildScannedIndex()
                         self.ScannedByItemID[itemID] = {}
                         itemCount = itemCount + 1
                     end
-                    table.insert(self.ScannedByItemID[itemID], npcID)
 
                     if not byItem[itemID] then
                         byItem[itemID] = {}
+                        table.insert(self.ScannedByItemID[itemID], npcID)
                     end
                     table.insert(byItem[itemID], item)
                 end
