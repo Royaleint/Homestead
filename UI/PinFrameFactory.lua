@@ -164,9 +164,9 @@ function PinFrameFactory:CreateVendorPinFrame(vendor, isOppositeFaction, sourceF
         frame.factionEmblem:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 3)
 
         if effectiveFaction == "Alliance" then
-            frame.factionEmblem:SetAtlas("ui-frame-alliancecrest-portrait", true)
+            frame.factionEmblem:SetAtlas("QuestPortraitIcon-Alliance-small", false)
         elseif effectiveFaction == "Horde" then
-            frame.factionEmblem:SetAtlas("ui-frame-hordecrest-portrait", true)
+            frame.factionEmblem:SetAtlas("QuestPortraitIcon-Horde-small", false)
         end
     end
 
@@ -512,9 +512,9 @@ function PinFrameFactory:CreateBadgePinFrame(badgeData)
         end
 
         if factionToShow == "Alliance" then
-            frame.factionEmblem:SetAtlas("ui-frame-alliancecrest-portrait", true)
+            frame.factionEmblem:SetAtlas("QuestPortraitIcon-Alliance-small", false)
         elseif factionToShow == "Horde" then
-            frame.factionEmblem:SetAtlas("ui-frame-hordecrest-portrait", true)
+            frame.factionEmblem:SetAtlas("QuestPortraitIcon-Horde-small", false)
         else
             frame.factionEmblem:Hide()
         end
