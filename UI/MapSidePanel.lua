@@ -90,6 +90,8 @@ State.isInitialized = false
 -- nothing, so assigning its result to the guard variable would leave it nil
 -- immediately and never actually debounce.
 State.pendingContentRefresh = false
+State.pendingItemNames = {}     -- itemID -> true: item rows drawn with a stand-in name
+State.watchingItemNames = false -- WatchItemName holds the ITEM_NAME_ARRIVED callback
 -- One free-list bucket per record kind, acquired and released through FramePoolUtils.
 -- Replaces the six per-kind row pools the manual scroll layout used.
 State.rowPool = { vendor = {}, summary = {}, subrow = {}, boss = {}, item = {}, header = {} }
@@ -131,6 +133,7 @@ local SOURCE_FILTER_LABELS = {
     profession = L["Profession"] or "Profession",
     event = L["Event"] or "Event",
     shop = L["Shop"] or "Shop",
+    talebound = L["Talebound"] or "Talebound",
     drop = L["Drop"] or "Drop",
     treasure = L["Treasure"] or "Treasure",
 }
@@ -366,6 +369,7 @@ end
 -- and there's no plan to.
 local MAP_DROPDOWN_HIDDEN_TYPES = {
     shop = true,
+    talebound = true,
 }
 
 local function AddSourceFilterMenuEntries(rootDescription)
@@ -435,7 +439,7 @@ local function GetVendorItemIDs(vendor, sourceFilter)
         return {}
     end
 
-    local itemIDs = HA.VendorData:GetMergedItemIDs(vendor)
+    local itemIDs = BC:VendorOrder(vendor, HA.VendorData:GetMergedItemIDs(vendor))
     if NormalizePanelSourceFilter(sourceFilter) == "all" then
         return itemIDs
     end
@@ -665,12 +669,12 @@ local function GetUnmetRequirements(itemID, npcID, presentation)
     return nil, reqs
 end
 
--- Zone and continent names in list order: accented Latin letters with their base letter (HA.NameSortKey), then the
+-- Zone and continent names in list order (HA.CompareNames), then the
 -- raw name, then the map, so equal-looking names never swap places between builds.
 local function MapNameBefore(an, bn, aid, bid)
     an, bn = an or "", bn or ""
-    local ka, kb = HA.NameSortKey(an), HA.NameSortKey(bn)
-    if ka ~= kb then return ka < kb end
+    local c = HA.CompareNames(an, bn)
+    if c ~= 0 then return c < 0 end
     if an ~= bn then return an < bn end
     return aid < bid
 end
@@ -955,10 +959,10 @@ local function CreateBossRow(parent)
         end
         if self.total and self.total > 0 then
             local stats = BC:GetDropGroupStats(self.dropGroup.records)
-            BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked, 0)
+            BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked)
         end
         tooltip:AddLine(" ")
-        tooltip:AddLine("Click to show items", 0.5, 0.5, 0.5)
+        tooltip:AddLine("Click to show decor", 0.5, 0.5, 0.5)
         tooltip:Show()
     end)
 
@@ -1232,7 +1236,7 @@ local function PopulateItemSourceList(row, itemID, sourceFilter)
         line.badge:Hide()
 
         if NormalizePanelSourceFilter(sourceFilter) == "all" then
-            line.text:SetText("Source details unavailable")
+            line.text:SetText(L["Source unknown"])
         else
             line.text:SetText("No matching " .. GetSourceFilterLabel(sourceFilter):lower() .. " sources")
         end
@@ -1381,12 +1385,18 @@ local function CreateItemResultRow(parent)
     return row
 end
 
+local WatchItemName  -- defined after ScheduleContentRefresh
+
 local function RenderItemRow(row, rec)
     local result = rec.result
     local sourceFilter = State.panelSourceFilter
 
     local itemID = result.itemID
-    local itemName = result.itemName or C_Item.GetItemNameByID(itemID) or ("Item " .. tostring(itemID))
+    local itemName, loading = HA.GetItemName(itemID, result.itemName)
+    if not itemName then
+        itemName = RETRIEVING_ITEM_INFO or ("Item " .. tostring(itemID))
+        if loading then WatchItemName(itemID) end
+    end
     local itemIcon = C_Item.GetItemIconByID(itemID)
     -- A vendor-sold row names the vendor the search chose; the item's own record for it is what the presentation matches.
     result.sourceData = HA.SearchProvider.SourceOf(result)
@@ -1425,7 +1435,7 @@ local function RenderItemRow(row, rec)
     else
         row.sourceBadge:Hide()
         if NormalizePanelSourceFilter(sourceFilter) == "all" then
-            row.sourceText:SetText("Source details unavailable")
+            row.sourceText:SetText(L["Source unknown"])
         else
             row.sourceText:SetText("No matching " .. GetSourceFilterLabel(sourceFilter):lower() .. " sources")
         end
@@ -1585,14 +1595,23 @@ local function CreateVendorRow(parent)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         tooltip:AddLine(HA.VendorData:GetVendorName(self.vendor) or "Unknown", 1, 1, 1)
         AddStateLine(tooltip, self)
+        -- A search result is the vendor as a whole: one that serves a different faction at each position names the
+        -- faction after each place.
+        local factionPlaces = self.searchMode and HA.VendorFactionPlaces(self.vendor)
         local place = HA.VendorPlaceText(self.vendor)
-        if place then
+        if factionPlaces then
+            for _, entry in ipairs(factionPlaces) do
+                local faction = entry.faction
+                local factionName = (faction == "Alliance" and L["Alliance"]) or (faction == "Horde" and L["Horde"]) or faction
+                tooltip:AddLine((L["%s (%s)"] or "%s (%s)"):format(entry.zone or "?", factionName), 0.7, 0.7, 0.7)
+            end
+        elseif place then
             tooltip:AddLine(place, 0.7, 0.7, 0.7)
         end
         if self.vendor.mapID and ORDER_HALL_MAPS[self.vendor.mapID] then
             tooltip:AddLine("Legion Order Hall", 1, 0.82, 0)
         end
-        if self.vendor.faction and self.vendor.faction ~= "Neutral" then
+        if not factionPlaces and self.vendor.faction and self.vendor.faction ~= "Neutral" then
             local factionColor = self.vendor.faction == "Alliance" and {0, 0.44, 0.87} or {0.77, 0.12, 0.23}
             tooltip:AddLine(self.vendor.faction, unpack(factionColor))
         end
@@ -1609,7 +1628,7 @@ local function CreateVendorRow(parent)
         end
         if self.total and self.total > 0 then
             local stats = BC:GetVendorStats(self.vendor, State.panelSourceFilter)
-            BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked, stats.unverified)
+            BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked)
         end
         tooltip:AddLine(" ")
         if self.searchMode then
@@ -1618,17 +1637,17 @@ local function CreateVendorRow(parent)
                 tooltip:AddLine(expansionText, 0.5, 0.5, 0.5)
             end
             if State.expandedVendorID == self.vendor.npcID then
-                tooltip:AddLine("Click to collapse items", 0.5, 0.5, 0.5)
+                tooltip:AddLine("Click to collapse decor", 0.5, 0.5, 0.5)
             else
-                tooltip:AddLine("Click to show items and go to vendor", 0.5, 0.5, 0.5)
+                tooltip:AddLine("Click to show decor and go to vendor", 0.5, 0.5, 0.5)
             end
         else
-            tooltip:AddLine("Click to show items", 0.5, 0.5, 0.5)
+            tooltip:AddLine("Click to show decor", 0.5, 0.5, 0.5)
         end
         tooltip:Show()
         -- Highlight the corresponding map pin at zone level
         if HA.VendorMapPins and HA.VendorMapPins.HighlightVendor and self.vendor.npcID then
-            HA.VendorMapPins:HighlightVendor(self.vendor.npcID)
+            HA.VendorMapPins:HighlightVendor(self.vendor.npcID, VF.SpotKey(HA.VendorData:GetUsableSpot(self.vendor)))
         end
     end)
 
@@ -1682,9 +1701,9 @@ local function CreateSummaryRow(parent)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         local level = State.currentDisplayLevel
         if level == "world" or row.isContinent then
-            tooltip:SetText("Navigate to continent")
+            tooltip:SetText("View continent map")
         else
-            tooltip:SetText("Navigate to zone")
+            tooltip:SetText("View zone map")
         end
         tooltip:Show()
     end)
@@ -1751,10 +1770,10 @@ local function CreateSummaryRow(parent)
             tooltip:AddLine(string.format("%d vendors", self.vendorCount), 0.7, 0.7, 0.7)
         end
         if self.totalItems > 0 then
-            BC.AddSummaryLine(tooltip, self.collectedItems, self.totalItems, self.lockedItems, self.unverifiedItems)
+            BC.AddSummaryLine(tooltip, self.collectedItems, self.totalItems, self.lockedItems)
         end
         tooltip:AddLine(" ")
-        tooltip:AddLine("Click to expand | Right-click to navigate", 0.5, 0.5, 0.5)
+        tooltip:AddLine("Click to expand | Right-click to view map", 0.5, 0.5, 0.5)
         tooltip:Show()
     end)
 
@@ -1862,7 +1881,7 @@ local function CreateSummarySubRow(parent)
         end
         tooltip:AddLine(" ")
         if self.vendor then
-            tooltip:AddLine("Click to view items", 0.5, 0.5, 0.5)
+            tooltip:AddLine("Click to view decor", 0.5, 0.5, 0.5)
         else
             tooltip:AddLine(self.isContinent and "Click to view continent" or "Click to view zone", 0.5, 0.5, 0.5)
         end
@@ -2090,10 +2109,11 @@ local function BuildZoneExpansionRows(zoneMapID, rows)
         if not VF.ShouldHideFromPanel(vendor) then
             local coords, badgeZoneMapID = BC.GetVendorBadgeZone(vendor)
             if coords and badgeZoneMapID == zoneMapID then
-                local canAccess = VF.CanAccessVendor(vendor)
-                local isOpposite = VF.IsOppositeFaction(vendor)
+                local spot = HA.VendorData:GetUsableSpot(vendor)
+                local canAccess = VF.CanAccessVendor(spot)
+                local isOpposite = VF.IsOppositeFaction(spot)
                 if canAccess or (isOpposite and showOpposite) then
-                    zoneVendors[#zoneVendors + 1] = vendor
+                    zoneVendors[#zoneVendors + 1] = spot
                 end
             end
         end
@@ -2347,7 +2367,7 @@ local function CreatePanel()
         end,
     })
 
-    State.searchEditBox.Instructions:SetText("Search items, vendors...")
+    State.searchEditBox.Instructions:SetText("Search decor, vendors...")
     State.searchEditBox.clearButton:HookScript("OnClick", function()
         ClearSearch(true)
         State.searchEditBox:ClearFocus()
@@ -2469,8 +2489,6 @@ local function CreatePanel()
         local _, max = self:GetMinMaxValues()
         local val = self:GetValue()
         if max > 0 then
-            local pct = math.floor(val / max * 100)
-            tooltip:AddLine(string.format("%d of %d items (%d%%)", val, max, pct), 0.4, 0.8, 0.8)
             local lockedVal = self.lockedValue or 0
             BC.AddSummaryLine(tooltip, val, max, lockedVal)
         end
@@ -2526,7 +2544,7 @@ local function CreatePanel()
     end)
     State.popOutButton:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Detach panel")
+        tooltip:SetText("Detach Panel")
         tooltip:Show()
     end)
     State.popOutButton:SetScript("OnLeave", HidePanelTooltip)
@@ -2540,7 +2558,7 @@ local function CreatePanel()
     State.sourceFilterDropdown:SetScript("OnClick", OpenSourceFilterDropdown)
     State.sourceFilterDropdown:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Item Source Filter")
+        tooltip:SetText("Decor Source Filter")
         tooltip:AddLine("Current: " .. GetSourceFilterLabel(State.panelSourceFilter), 1, 1, 1)
         tooltip:Show()
     end)
@@ -2573,7 +2591,7 @@ local function CreatePanel()
     end)
     State.reattachButton:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Attach to World Map")
+        tooltip:SetText("Attach to Map")
         tooltip:Show()
     end)
     State.reattachButton:SetScript("OnLeave", HidePanelTooltip)
@@ -2699,8 +2717,8 @@ end
 -- Uses WoW 11.0+ native MenuUtil (no library needed).
 local PIN_COLOR_NAMES = {
     default   = "Default (Gold)",
-    green     = "Green",
-    blue      = "Blue",
+    green     = "Bright Green",
+    blue      = "Ice Blue",
     lightblue = "Light Blue",
     cyan      = "Cyan",
     purple    = "Purple",
@@ -2709,6 +2727,20 @@ local PIN_COLOR_NAMES = {
     yellow    = "Yellow",
     white     = "White",
 }
+
+-- Hover tooltip for a context-menu entry: label as the title, text as the body.
+local function AttachMenuTooltip(element, title, text)
+    element:SetOnEnter(function(button)
+        local tooltip = GetPanelTooltip()
+        tooltip:ClearAllPoints()
+        tooltip:SetPoint("RIGHT", button, "LEFT", -3, 0)
+        tooltip:SetOwner(button, "ANCHOR_PRESERVE")
+        GameTooltip_SetTitle(tooltip, title)
+        GameTooltip_AddNormalLine(tooltip, text)
+        tooltip:Show()
+    end)
+    element:SetOnLeave(HidePanelTooltip)
+end
 
 local PIN_COLOR_ORDER = {
     "default", "green", "blue", "lightblue", "cyan",
@@ -2788,9 +2820,9 @@ local function CreateOverlayButton()
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         GameTooltip_SetTitle(tooltip, "Homestead")
         if State.isPoppedOut and State.panelFrame and State.panelFrame:IsShown() then
-            GameTooltip_AddNormalLine(tooltip, "Left-click: Show vendor panel")
+            GameTooltip_AddNormalLine(tooltip, "Left-click: Show Homestead Panel")
         else
-            GameTooltip_AddNormalLine(tooltip, "Left-click: Toggle vendor panel")
+            GameTooltip_AddNormalLine(tooltip, "Left-click: Toggle Homestead Panel")
         end
         GameTooltip_AddNormalLine(tooltip, "Right-click: Pin options")
         tooltip:Show()
@@ -2910,9 +2942,7 @@ local function UpdateProgressBar(collected, total, locked)
 
         -- Green fill for collected items
         State.progressBar:SetStatusBarColor(0.0, 0.7, 0.0)
-        local pct = collected / total
-        local pctDisplay = math.floor(pct * 100)
-        State.progressBarText:SetText(string.format("%d/%d (%d%%)", collected, total, pctDisplay))
+        State.progressBarText:SetText(string.format("Collected: %d/%d", collected, total))
 
         -- Store locked metadata for tooltip and OnUpdate layout
         State.progressBar.lockedValue = locked
@@ -3087,7 +3117,7 @@ function MapSidePanel:RefreshZoneSummaries(mapID, mapInfo)
 
     -- Summary line
     if totalItems > 0 then
-        State.summaryText:SetText(string.format("%d zones | %s items",
+        State.summaryText:SetText(string.format("%d zones | %s decor",
             zoneCount, FormatPurchasabilityCountText(totalCollected, totalItems, totalLocked)))
     else
         State.summaryText:SetText(string.format("%d zones", zoneCount))
@@ -3195,7 +3225,7 @@ function MapSidePanel:RefreshContinentSummaries(mapID, mapInfo)
 
     -- Summary line
     if totalItems > 0 then
-        State.summaryText:SetText(string.format("%d continents | %s items",
+        State.summaryText:SetText(string.format("%d continents | %s decor",
             contCount, FormatPurchasabilityCountText(totalCollected, totalItems, totalLocked)))
     else
         State.summaryText:SetText(string.format("%d continents", contCount))
@@ -3253,7 +3283,7 @@ function MapSidePanel:RefreshSearchResults()
             kind = "header",
             height = Layout.SEARCH_HEADER_HEIGHT,
             label = HA.DecorBrowser.Style.sourceLabel[sectionKey .. "s"] or HA.DecorBrowser.Style.sourceLabel[sectionKey]
-                or sectionKey == "vendorItem" and L["Decor"] or sectionKey,
+                or sectionKey == "vendorItem" and L["Decor (search)"] or sectionKey,
         }
     end
 
@@ -3326,15 +3356,13 @@ function MapSidePanel:RefreshSearchResults()
 
     SetListRows(rows)
     if vendorCount > 0 and itemCount > 0 then
-        State.summaryText:SetText(string.format("%d vendor%s, %d item%s found",
-            vendorCount, vendorCount == 1 and "" or "s",
-            itemCount, itemCount == 1 and "" or "s"))
+        State.summaryText:SetText(string.format("%d vendor%s, %d decor found",
+            vendorCount, vendorCount == 1 and "" or "s", itemCount))
     elseif vendorCount > 0 then
         State.summaryText:SetText(string.format("%d vendor%s found",
             vendorCount, vendorCount == 1 and "" or "s"))
     else
-        State.summaryText:SetText(string.format("%d item%s found",
-            itemCount, itemCount == 1 and "" or "s"))
+        State.summaryText:SetText(string.format("%d decor found", itemCount))
     end
 end
 
@@ -3410,7 +3438,7 @@ function MapSidePanel:RefreshInstanceDropSources(mapID, mapInfo, encounters)
     end
 
     if totalItems > 0 then
-        State.summaryText:SetText(string.format("%d boss%s | %s items",
+        State.summaryText:SetText(string.format("%d boss%s | %s decor",
             #groups, #groups == 1 and "" or "es",
             FormatPurchasabilityCountText(totalCollected, totalItems, totalLocked)))
     elseif #groups > 0 then
@@ -3590,7 +3618,7 @@ function MapSidePanel:RefreshContent()
 
     -- Summary line
     if totalItems > 0 then
-        State.summaryText:SetText(string.format("%d vendors | %s items",
+        State.summaryText:SetText(string.format("%d vendors | %s decor",
             counted, FormatPurchasabilityCountText(totalCollected, totalItems, totalLocked)))
     elseif counted > 0 then
         State.summaryText:SetText(string.format("%d vendors", counted))
@@ -4753,6 +4781,29 @@ local function ScheduleContentRefresh()
     end)
 end
 
+-- An item row drawn with a stand-in name waits here for the client to load the real one, as told by the shared
+-- ITEM_NAME_ARRIVED (the row asked through HA.GetItemName). The callback is held only while a name is out; names
+-- arriving together share ScheduleContentRefresh's debounce, and nothing is redrawn while the panel is hidden
+-- (showing it draws the rows again).
+local function OnItemName(arrivedID, success)
+    if not State.pendingItemNames[arrivedID] then return end
+    State.pendingItemNames[arrivedID] = nil
+    if next(State.pendingItemNames) == nil then
+        HA.Events:UnregisterCallback("ITEM_NAME_ARRIVED", OnItemName)
+        State.watchingItemNames = false
+    end
+    if success ~= false and State.panelFrame and State.panelFrame:IsShown() then
+        ScheduleContentRefresh()
+    end
+end
+
+WatchItemName = function(itemID)
+    State.pendingItemNames[itemID] = true
+    if State.watchingItemNames then return end
+    State.watchingItemNames = true
+    HA.Events:RegisterCallback("ITEM_NAME_ARRIVED", OnItemName)
+end
+
 -- Redraws the list when the wallet now gives a shown count or border a different answer. A wallet that has
 -- not changed since the list was drawn costs one comparison.
 CheckWalletRows = function()
@@ -5007,7 +5058,7 @@ function MapSidePanel:Initialize()
                 rootDescription:CreateTitle("Homestead")
 
                 -- Toggle: Show map pins
-                rootDescription:CreateCheckbox("Show Map Pins", function()
+                local showPinsCheckbox = rootDescription:CreateCheckbox("Show Map Pins", function()
                     return HA.Addon.db.profile.vendorTracer.showMapPins ~= false
                 end, function()
                     local newVal = HA.Addon.db.profile.vendorTracer.showMapPins == false
@@ -5020,6 +5071,7 @@ function MapSidePanel:Initialize()
                         end
                     end
                 end)
+                AttachMenuTooltip(showPinsCheckbox, "Show Map Pins", "Shows vendor locations on the world map.")
 
                 -- Submenu: Pin color
                 local colorSubmenu = rootDescription:CreateButton("Pin Color")
@@ -5050,7 +5102,7 @@ function MapSidePanel:Initialize()
 
                 -- Detach / Attach panel toggle (only when panel is visible or popped out)
                 if State.panelFrame and (State.panelFrame:IsShown() or State.isPoppedOut) then
-                    rootDescription:CreateCheckbox(
+                    local detachCheckbox = rootDescription:CreateCheckbox(
                         State.isPoppedOut and "Attach to Map" or "Detach Panel",
                         function() return State.isPoppedOut end,
                         function()
@@ -5061,6 +5113,11 @@ function MapSidePanel:Initialize()
                             end
                         end
                     )
+                    if State.isPoppedOut then
+                        AttachMenuTooltip(detachCheckbox, "Attach to Map", "Puts the Homestead Panel back on the edge of the world map.")
+                    else
+                        AttachMenuTooltip(detachCheckbox, "Detach Panel", "Moves the Homestead Panel into its own window. Choose Attach to Map to put it back.")
+                    end
                 end
 
                 -- Open full settings

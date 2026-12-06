@@ -82,8 +82,8 @@ Constants.ExcludedDecorItems = {
 -------------------------------------------------------------------------------
 -- Version Info
 -------------------------------------------------------------------------------
-Constants.VERSION = "2.19.0"
-Constants.RELEASE_DATE = "2026-11-26"   -- ISO YYYY-MM-DD. Bump alongside VERSION.
+Constants.VERSION = "2.20.0"
+Constants.RELEASE_DATE = "2026-12-01"   -- ISO YYYY-MM-DD. Bump alongside VERSION.
 Constants.ADDON_NAME = "Homestead"
 Constants.ADDON_SHORT = "HS"
 Constants.WELCOME_SEEN_VERSION_MAX = 4
@@ -146,6 +146,7 @@ Constants.SourceBadgeAtlas = {
     event       = "UI-HUD-Calendar-1-Up",
     drop        = "Crosshair_lootall_64",
     shop        = "hearthsteel-icon-32x32",
+    talebound   = "UI-HUD-MicroMenu-GameMenu-Mouseover",
     hearthsteel = "hearthsteel-icon-32x32",
     treasure    = "VignetteLoot",
 }

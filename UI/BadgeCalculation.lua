@@ -243,7 +243,7 @@ local function IsOwnershipExcluded(itemID, presentation)
 end
 
 -- True when the item has no source types other than vendor-like
--- (vendor/event/shop). Approximation of "this vendor-NPC is the only path."
+-- (vendor/event/shop/talebound). Approximation of "this vendor-NPC is the only path."
 -- Moved here from VendorMapPins.lua so BuildVendorStats' item
 -- loop can produce the "Vendor-only" count from the same population as
 -- collected/total/locked, instead of a second differently-filtered pass over
@@ -261,7 +261,8 @@ local function IsItemVendorOnly(itemID, sources)
     if not sources or #sources == 0 then return true end
     for _, src in ipairs(sources) do
         local normalizedType = SM.NormalizeSourceType and SM:NormalizeSourceType(src.type) or src.type
-        if normalizedType ~= "vendor" and normalizedType ~= "event" and normalizedType ~= "shop" then
+        if normalizedType ~= "vendor" and normalizedType ~= "event" and normalizedType ~= "shop"
+                and normalizedType ~= "talebound" then
             return false
         end
     end
@@ -522,6 +523,42 @@ function BadgeCalculation:UnreadVendorStats(vendor, sourceFilter)
     return stats
 end
 
+-- Sorts ids in place into the vendor window's order: wares this character's scan placed first, then wares with a
+-- shipped slot, then the rest as listed.
+local function VendorOrder(vendor, ids)
+    local VD = HA.VendorData
+    if not (ids and ids[2] and vendor and vendor.npcID and VD and VD.GetOffers and VD.GetScannedVendorRecord) then
+        return ids
+    end
+    local scanned, record = {}, VD:GetScannedVendorRecord(vendor)
+    for _, row in ipairs(record and record.items or EMPTY_ITEM_IDS) do
+        local id, slot = row.itemID, row.merchantSlot
+        if id and slot and (not scanned[id] or slot < scanned[id]) then scanned[id] = slot end
+    end
+    local offers = VD:GetOffers(vendor.npcID) or EMPTY_ITEM_IDS
+    local keys = {}
+    for i, id in ipairs(ids) do
+        local offer, group, slot = offers[id], 3, 0
+        if scanned[id] then
+            group, slot = 1, scanned[id]
+        elseif offer and offer.merchantSlot then
+            group, slot = 2, offer.merchantSlot
+        end
+        keys[i] = { group, slot, i, id }
+    end
+    table.sort(keys, function(a, b)
+        if a[1] ~= b[1] then return a[1] < b[1] end
+        if a[2] ~= b[2] then return a[2] < b[2] end
+        return a[3] < b[3]
+    end)
+    for i, key in ipairs(keys) do ids[i] = key[4] end
+    return ids
+end
+
+function BadgeCalculation:VendorOrder(vendor, ids)
+    return VendorOrder(vendor, ids)
+end
+
 -- The wares that count toward a vendor's collected and total under the "all" filter, in the vendor's
 -- order: the wares the catalog store's rule counts (CatalogStore:LeftOutReason, the pins' rule read without the
 -- full item presentation). Second, the wares left out, in the same order: { promotion = unowned promotion
@@ -541,6 +578,7 @@ function BadgeCalculation:GetCountedItemIDs(vendor)
     local itemIDs = HA.VendorData:GetMergedItemIDs(vendor) or EMPTY_ITEM_IDS
     local left = { promotion = {}, unknown = {} }
     counted = HA.PerformanceTrace:Measure("vendor_counted_wares", #itemIDs, function()
+        VendorOrder(vendor, itemIDs)
         local out = {}
         for _, itemID in ipairs(itemIDs) do
             local reason = store:LeftOutReason(itemID, vendor.npcID)
@@ -705,12 +743,10 @@ end
 
 -- Format the tooltip summary line: "Collected: X/Y | Locked: Z".
 -- Adds the line directly to the given tooltip. Shared by all vendor/zone tooltips.
--- Optional unverified count shown on a second line when > 0.
-function BadgeCalculation.AddSummaryLine(tooltip, collected, total, locked, unverified)
+function BadgeCalculation.AddSummaryLine(tooltip, collected, total, locked)
     collected = collected or 0
     total = total or 0
     locked = locked or 0
-    unverified = unverified or 0
 
     if total == 0 then return end
 
@@ -724,10 +760,6 @@ function BadgeCalculation.AddSummaryLine(tooltip, collected, total, locked, unve
             "|cFF00FF00Collected|r: %d/%d",
             collected, total
         ), 1, 1, 1)
-    end
-
-    if unverified > 0 then
-        tooltip:AddLine(string.format("(%d unverified)", unverified), 1.0, 0.82, 0.0)
     end
 end
 
@@ -871,8 +903,8 @@ end
 BadgeCalculation.COUNT_COLORS = { number = { 1, 1, 1 }, words = { 0.5, 0.5, 0.5 } }
 
 BadgeCalculation.ROW_WORDS = {
-    faction = L["%s only"], idle = L["Not active"], counting = L["Counting…"],
-    allDone = "", some = L["%d can get now"], live = L["Active now"],
+    faction = L["%s only"], idle = L["Not Active"], counting = L["Counting…"],
+    allDone = "", some = L["%d can get now"], live = L["Active Now"],
 }
 
 local FACTION_NAMES = { Alliance = L["Alliance"], Horde = L["Horde"] }
@@ -1232,8 +1264,9 @@ function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
                 local continent = BadgeCalculation.GetContinentForZone(zoneMapID)
 
                 if continent == continentMapID then
-                    local canAccess = VF.CanAccessVendor(vendor)
-                    local isOpposite = VF.IsOppositeFaction(vendor)
+                    local spot = HA.VendorData:GetUsableSpot(vendor)
+                    local canAccess = VF.CanAccessVendor(spot)
+                    local isOpposite = VF.IsOppositeFaction(spot)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
                     if canAccess or (isOpposite and showOpposite) then
@@ -1304,8 +1337,9 @@ function BadgeCalculation:GetChildMapVendorCounts(viewMapID, sourceFilter)
             if coords and mapID and not pinned[mapID] and not pinned[vendor.mapID] then
                 local childMapID = GetDirectChildOf(viewMapID, vendor.badgeMapID or mapID)
                 if childMapID then
-                    local canAccess = VF.CanAccessVendor(vendor)
-                    local isOpposite = VF.IsOppositeFaction(vendor)
+                    local spot = HA.VendorData:GetUsableSpot(vendor)
+                    local canAccess = VF.CanAccessVendor(spot)
+                    local isOpposite = VF.IsOppositeFaction(spot)
                     if canAccess or (isOpposite and showOpposite) then
                         AddVendorToZoneCounts(childCounts, childMapID, vendor, sourceFilter, isOpposite)
                     end
@@ -1369,8 +1403,9 @@ function BadgeCalculation:GetContinentVendorCounts(sourceFilter)
                 local continentMapID = BadgeCalculation.GetContinentForZone(zoneMapID)
 
                 if continentMapID then
-                    local canAccess = VF.CanAccessVendor(vendor)
-                    local isOpposite = VF.IsOppositeFaction(vendor)
+                    local spot = HA.VendorData:GetUsableSpot(vendor)
+                    local canAccess = VF.CanAccessVendor(spot)
+                    local isOpposite = VF.IsOppositeFaction(spot)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
                     if canAccess or (isOpposite and showOpposite) then

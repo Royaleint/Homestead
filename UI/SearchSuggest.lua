@@ -30,7 +30,7 @@ local FONT = "UserScaledFontGameHighlight"
 local DATA_EVENTS = { "GET_ITEM_INFO_RECEIVED", "COLOR_OVERRIDE_UPDATED", "COLOR_OVERRIDES_RESET" }
 local SOURCE_WORD = {
     quest = "Quest", achievement = "Achievement", profession = "Profession",
-    event = "Event", shop = "Shop", drop = "Drop",
+    event = "Event", shop = "Shop", talebound = "Talebound", drop = "Drop",
 }
 
 local function Key(r)
@@ -40,7 +40,7 @@ end
 
 local function KindWord(r)
     if r.vendor then return L["Vendor"] end
-    if r.section == "vendorItem" then return L["Decor"] end
+    if r.section == "vendorItem" then return L["Decor (search)"] end
     local word = SOURCE_WORD[r.sourceType]
     return word and L[word] or ""
 end

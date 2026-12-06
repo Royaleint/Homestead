@@ -1,7 +1,7 @@
 --[[
     Homestead - DropSources
     Generated: 2026-11-22 09:26:22
-    Total entries: 114
+    Total entries: 115
     Rows for patch 12.1.5 added by hand.
 
     World drop source data for housing decor items.
@@ -103,13 +103,12 @@ HA.DropSources = {
     [267008] = {mobName = "Zaxasj the Speaker", zone = "Crucible of Storms", mapID = 2133, coords = {x = 0.492, y = 0.524}, journalInstanceID = 1177, journalEncounterID = 2328, notes = "First boss (The Restless Cabal: Zaxasj + Fa'thuul); confirmed."},
     [267009] = {mobName = "Midnight Delve reward chests", notes = "Chance from Midnight Delve reward chests."},
     [267080] = {mobName = "Ancestral Bounty", notes = "Chance from Ancestral Bounty reward chests."},
-    [267645] = {mobName = "Chimaerus", zone = "The Dreamrift", journalInstanceID = 1314, journalEncounterID = 2795, notes = "Argent trophy. Availability and difficulty requirements are unconfirmed."},
-    [267646] = {mobName = "Midnight Falls", zone = "March on Quel'Danas", journalInstanceID = 1308, journalEncounterID = 2740, notes = "Argent trophy. Availability and difficulty requirements are unconfirmed."},
-    [268049] = {mobName = "Crown of the Cosmos", zone = "The Voidspire", journalInstanceID = 1307, journalEncounterID = 2738, notes = "Argent trophy. Availability and difficulty requirements are unconfirmed."},
+    [267645] = {mobName = "Chimaerus", zone = "The Dreamrift", journalInstanceID = 1314, journalEncounterID = 2795},
+    [267646] = {mobName = "Midnight Falls", zone = "March on Quel'Danas", journalInstanceID = 1308, journalEncounterID = 2740},
+    [268049] = {mobName = "Crown of the Cosmos", zone = "The Voidspire", journalInstanceID = 1307, journalEncounterID = 2738},
     [269269] = {mobName = "Alleria Windrunner", zone = "The Voidspire", journalInstanceID = 1307, journalEncounterID = 2738},
     [272361] = {mobName = "Vashnik the Malignant", zone = "The Venomous Abyss", journalInstanceID = 1320, journalEncounterID = 2882},
     [275855] = {mobName = "Ancestral Bounty", notes = "Chance from Ancestral Bounty reward chests."},
-    [276230] = {mobName = "Neighborhood bulletin-board Pepe", zone = "Founder's Point / Razorwind Shores", notes = "Interact with Pepe on the neighborhood bulletin board while using the Trans-Dimensional Bird Whistle or Festive Trans-Dimensional Bird Whistle."},
     [278154] = {mobName = "Ral'kala", zone = "The Coiled Isle"},
     [278245] = {mobName = "King Dazar", zone = "King's Rest", journalInstanceID = 1041, journalEncounterID = 2172},
     [278378] = {mobName = "Ral'kala", zone = "The Coiled Isle"},
@@ -125,4 +124,6 @@ HA.DropSources = {
     [284194] = {mobName = "Yalnu", zone = "The Everbloom", journalInstanceID = 556, journalEncounterID = 1210},
     [284357] = {mobName = "Ancient Chest", zone = "The Labyrinth of Kindo'jan", notes = "After first looting the decor, additional copies can be purchased from Telemancer Astrandis."},
     [284359] = {mobName = "Ancestral Bounty", notes = "Chance from Ancestral Bounty reward chests. Other world loot routes are unconfirmed."},
+    [284605] = {mobName = "Cordana Felsong", zone = "Vault of the Wardens", journalInstanceID = 707, journalEncounterID = 1470},
+    [285096] = {mobName = "Keristrasza", zone = "The Nexus", journalInstanceID = 281, journalEncounterID = 621},
 }

@@ -33,6 +33,7 @@ local NON_VENDOR_SOURCE_DESCRIPTORS = {
     { tableKey = "EventSources", type = "event", nameField = "vendorName" },
     { tableKey = "DropSources", type = "drop", nameField = "mobName", extraField = "zone" },
     { tableKey = "ShopSources", type = "shop", nameField = "name" },
+    { tableKey = "TaleboundSources", type = "talebound", nameField = "mode" },
 }
 
 local function ForEachNonVendorSourceItem(callback)
@@ -392,7 +393,7 @@ function SearchProvider:Search(query, options)
         if matchType then
             results[#results + 1] = {
                 resultType = "vendor",
-                vendor = entry.vendor,
+                vendor = VD:GetUsableSpot(entry.vendor),
                 matchCount = matchCount,
                 matchType = matchType,
                 matchedItems = matchedItems,  -- nil for vendor matches (all items relevant)
@@ -436,7 +437,10 @@ function SearchProvider:Search(query, options)
         local itemName = soldName[itemID]
         if itemName then
             local entry = searchIndex.vendorItems[vendor.npcID]
-            entry.source = entry.source or HA.SourceManager:BuildVendorSource(nil, vendor)
+            local spot = VD:GetUsableSpot(vendor)
+            if entry.sourceSpot ~= spot then
+                entry.source, entry.sourceSpot = HA.SourceManager:BuildVendorSource(nil, spot), spot
+            end
             itemResults[#itemResults + 1] = {
                 resultType = "item",
                 itemID = itemID,
@@ -513,7 +517,7 @@ function SearchProvider:Search(query, options)
     -- Achievement / Event / Shop / Drop) so the panel can emit section headers on section
     -- transitions. Name matches first, then alphabetical within each group.
     local SOURCE_TYPE_ORDER = {
-        vendorItem = 0, profession = 1, quest = 2, achievement = 3, event = 4, shop = 5, drop = 6,
+        vendorItem = 0, profession = 1, quest = 2, achievement = 3, event = 4, shop = 5, talebound = 6, drop = 7,
     }
     table.sort(itemResults, function(a, b)
         local ao = SOURCE_TYPE_ORDER[a.section or a.sourceType] or 99
@@ -521,8 +525,8 @@ function SearchProvider:Search(query, options)
         if ao ~= bo then return ao < bo end
         if a.nameMatch ~= b.nameMatch then return a.nameMatch end
         local an, bn = a.itemName or "", b.itemName or ""
-        local ka, kb = HA.NameSortKey(an), HA.NameSortKey(bn)
-        if ka ~= kb then return ka < kb end
+        local c = HA.CompareNames(an, bn)
+        if c ~= 0 then return c < 0 end
         if an ~= bn then return an < bn end
         return a.itemID < b.itemID
     end)
@@ -549,9 +553,11 @@ function SearchProvider.SourceOf(r)
     return r.sourceData
 end
 
--- Whether a row with this sort key, kind (0 vendor, 1 decor) and ID goes before the picked entry.
-local function Tier1Before(key, kind, id, entry)
-    if key ~= entry.key then return key < entry.key end
+-- Whether a row with this name, kind (0 vendor, 1 decor) and ID goes before the picked entry: names in list order
+-- (HA.CompareNames), then a vendor before decor, then the lower ID.
+local function Tier1Before(name, kind, id, entry)
+    local c = HA.CompareNames(name, entry.name)
+    if c ~= 0 then return c < 0 end
     if kind ~= entry.kind then return kind < entry.kind end
     return id < entry.id
 end
@@ -565,20 +571,20 @@ function SearchProvider.Suggest(results, keep, max)
         if not keep or keep(r) then
             n = n + 1
             if r.nameMatch then
-                local key, kind, id
+                local name, kind, id
                 if r.vendor then
-                    key, kind, id = HA.NameSortKey(HA.VendorData:GetVendorOrderName(r.vendor) or ""), 0, r.vendor.npcID
+                    name, kind, id = HA.VendorData:GetVendorOrderName(r.vendor) or "", 0, r.vendor.npcID
                 else
-                    key, kind, id = HA.NameSortKey(r.itemName or ""), 1, r.itemID
+                    name, kind, id = r.itemName or "", 1, r.itemID
                 end
                 local count = #picked
-                if count < max or Tier1Before(key, kind, id, picked[count]) then
+                if count < max or Tier1Before(name, kind, id, picked[count]) then
                     local i = math.min(count + 1, max)
-                    while i > 1 and Tier1Before(key, kind, id, picked[i - 1]) do
+                    while i > 1 and Tier1Before(name, kind, id, picked[i - 1]) do
                         picked[i] = picked[i - 1]
                         i = i - 1
                     end
-                    picked[i] = { r = r, key = key, kind = kind, id = id }
+                    picked[i] = { r = r, name = name, kind = kind, id = id }
                 end
             elseif #rest < max then
                 rest[#rest + 1] = r

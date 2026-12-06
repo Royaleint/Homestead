@@ -188,8 +188,9 @@ function MinimapPinCollect:RefreshMinimapPins()
                         break
                     end
 
-                    -- Use npcID for deduplication (vendor tables may be different objects)
-                    if vendor.npcID and not addedVendors[vendor.npcID] then
+                    -- Use npcID and position for deduplication (vendor tables may be different objects)
+                    local spotKey = vendor.npcID and VF.SpotKey(vendor)
+                    if spotKey and not addedVendors[spotKey] then
                         -- Minimap has no source filter; pass nil and let
                         -- the completion check default to "all" internally.
                         local shouldSkipVendor = VF.ShouldHideVendor(vendor)
@@ -215,7 +216,7 @@ function MinimapPinCollect:RefreshMinimapPins()
                         end
 
                         if shouldSkipVendor then
-                            addedVendors[vendor.npcID] = true
+                            addedVendors[spotKey] = true
                         else
                             -- Get best coordinates (scanned preferred over static)
                             local coords, vendorMapID = VF.GetBestVendorCoordinates(vendor)
@@ -246,7 +247,7 @@ function MinimapPinCollect:RefreshMinimapPins()
                                     )
 
                                     if worldX and worldY then
-                                        addedVendors[vendor.npcID] = true
+                                        addedVendors[spotKey] = true
                                         addedCount = addedCount + 1
                                         pendingPins[#pendingPins + 1] = {
                                             vendor = vendor,

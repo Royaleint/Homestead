@@ -2,6 +2,40 @@
 
 ---
 
+## Homestead v2.20.0 (12-01-2026)
+
+Holiday and Timewalking vendors, new vendor decor, and collected counts that stay put.
+
+---
+
+## Vendors
+
+- Added the Brewfest and Feast of Winter Veil vendors in Razorwind Shores and Founder's Point, and eight Timewalking vendors. Each shows while its holiday or Timewalking week runs.
+- Added seven more vendors, including Brundall Chiselgut and Jaluu the Generous, and new decor at more than a dozen others.
+- A vendor with a spot for each faction now shows the one your faction can use.
+- Decor sold in Talebound now shows Talebound as its source, with its price.
+- A quest requirement now counts either faction's version of the quest.
+
+---
+
+## Collection and Homestead Panel
+
+- Collected decor stays collected after its last copy is gone.
+- Collected counts update right after you buy decor.
+- More decor items are recognized, so they can be searched and counted as collected.
+- Vendor rows show how many decor items you can get now, and the Homestead Panel lists only vendors that are selling right now.
+- Settings and tooltips use clearer, consistent wording.
+
+---
+
+## Fixes
+
+- Fixed Housing Catalog decor sometimes missing its collected mark after login.
+- Fixed decor in the Homestead Panel sometimes staying on a placeholder name.
+- Fixed Endeavors progress on the Housing Dashboard not updating reliably.
+
+---
+
 ## Homestead v2.19.0 (11-26-2026)
 
 Purchase requirements, shop decor in search, and price fixes.

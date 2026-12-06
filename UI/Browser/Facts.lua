@@ -59,7 +59,7 @@ end
 -- A source's data type to its Sources type.
 F.SOURCE_TYPE = {
     vendor = "vendors", achievement = "achievements", quest = "quests", profession = "professions",
-    drop = "drops", event = "events", shop = "shop",
+    drop = "drops", event = "events", shop = "shop", talebound = "talebound",
 }
 
 -- The game's own hyperlink for the source types it describes, by Sources type.
@@ -85,7 +85,7 @@ function F.SourceKey(sourceType, data, itemID)
         return HA.SourceManager:GetDropGroupKey(data)
     elseif sourceType == "events" then
         return data.event
-    elseif sourceType == "shop" then
+    elseif sourceType == "shop" or sourceType == "talebound" then
         return itemID
     end
     return nil

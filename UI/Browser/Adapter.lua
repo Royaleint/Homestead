@@ -23,6 +23,20 @@ function D.MemoVersion()
     return memoVersion
 end
 
+-- Empties the catalog memo in place; the memo version stays put.
+function D.WipeCatalogMemo()
+    wipe(B.State.catalogMemo)
+end
+
+-- The scanner's read state, with "ready" shown as "counting" while the can-get walk is being rebuilt (raw: the
+-- scanner's own, for deciding whether a check can run). Every browser read of the phase goes through here; the
+-- stale and done values pass through.
+function D.ReadState(raw)
+    local state, stale, done = HA.CatalogScanner:GetReadState()
+    if state == "ready" and not raw and B.CanGet.Building() then state = "counting" end
+    return state, stale, done
+end
+
 function D.IsReady()
     return (HA.VendorData and HA.VendorIdentity and HA.CatalogStore and HA.SourceManager) and true or false
 end
@@ -31,10 +45,9 @@ function D.ItemName(itemID, info)
     return (HA.GetItemName(itemID, info and info.name))
 end
 
-function D.NameArrived(itemID, success)
-    if not HA.ItemNameArrived(itemID, success) then return false end
+-- An asked-for name arrived (the shared ITEM_NAME_ARRIVED).
+function D.NameArrived()
     nameGen = nameGen + 1
-    return true
 end
 
 function D.NameGen()
@@ -50,16 +63,16 @@ function D.IsListedVendor(vendor)
     return HA.BadgeCalculation:IsListedVendor(vendor)
 end
 
--- Vendor tables only, one per vendor key, rebuilt after each InvalidateMemos.
+-- Per vendor key, the row GetUsableSpot hands out.
 function D.ListedVendors()
     if listed then return listed end
     listed = {}
-    local seen = {}
-    for _, v in ipairs(HA.VendorData:GetAllVendors(true)) do
+    local seen, VD = {}, HA.VendorData
+    for _, v in ipairs(VD:GetAllVendors(true)) do
         local key = D.IsListedVendor(v) and B.Facts.SourceKey("vendors", v)
         if key and not seen[key] then
             seen[key] = true
-            listed[#listed + 1] = v
+            listed[#listed + 1] = VD:GetUsableSpot(v)
         end
     end
     return listed
@@ -161,7 +174,7 @@ end
 function D.VendorCounts(vendor, noPrewarm)
     local BC = HA.BadgeCalculation
     if not (BC and vendor and vendor.npcID) then return nil end
-    if HA.CatalogScanner:GetReadState() ~= "ready" then
+    if D.ReadState() ~= "ready" then
         local stats = BC:UnreadVendorStats(vendor, "all")
         return stats.collected, stats.total
     end
@@ -286,7 +299,7 @@ function D.ReportText(r)
 end
 
 function D.VendorNote(vendor)
-    if vendor.event then return L["Seasonal: %s"]:format(vendor.event) end
+    if vendor.event then return L["Holiday: %s"]:format(vendor.event) end
     if vendor.endeavor then
         local ED = HA.EndeavorsData
         local theme = ED and ED.GetThemeForVendor and ED:GetThemeForVendor(vendor)

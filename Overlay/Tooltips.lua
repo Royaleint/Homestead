@@ -522,6 +522,8 @@ end
 -------------------------------------------------------------------------------
 
 local HEARTHSTEEL_ICON = "|A:hearthsteel-icon-32x32:16:16|a"
+-- Cropped to the visible art, 408x240 of the 512x256 texture; at 24 high that is 41 wide.
+local TALEBOUND_LOGO = "|TInterface\\Glues\\Common\\Glues-WoW-TaleboundLogo:24:41:0:0:512:256:53:461:8:248|t"
 
 local function WhiteName(name)
     return "|cFFFFFFFF" .. name .. "|r"
@@ -562,15 +564,44 @@ local function PlaceText(data)
 end
 
 -- A vendor's place as every surface shows it: the text of its source line, both spots for a vendor who stands in
--- two. nil when it has none.
+-- two. nil when it has none. Two positions on one map are one zone, so the row's own subzone names its spot.
 function HA.VendorPlaceText(vendor)
     local mapID, zone = vendor.mapID, vendor.zone
     local altMapID, _, _, altZone = HA.VendorData:GetOtherPosition(vendor)
     -- The copy at the second position names the zones in the same order as the vendor's own row.
-    if altMapID and mapID == vendor.altMapID then
+    if altMapID and vendor.isAltPosition then
         mapID, zone, altMapID, altZone = altMapID, altZone, mapID, zone
     end
     return JoinPlace(PlaceNames(mapID, zone, vendor.subzone, vendor.areaID, altMapID, altZone))
+end
+
+-- A faction's localized name in its colour.
+local function FactionText(faction)
+    local color = faction == "Alliance" and "|cFF0078FF" or "|cFFFF0000"
+    local name = (faction == "Alliance" and L["Alliance"]) or (faction == "Horde" and L["Horde"]) or faction
+    return color .. name .. "|r"
+end
+
+-- Whether a vendor's two positions serve different factions.
+local function SplitsFactions(faction, altFaction)
+    return faction ~= nil and altFaction ~= nil and faction ~= altFaction
+end
+
+-- A vendor whose two positions serve different factions, as { zone, faction } for each position, the vendor's
+-- primary row first, so a surface that lists the positions can name each one's faction. nil for any other vendor.
+function HA.VendorFactionPlaces(vendor)
+    if not SplitsFactions(vendor.faction, vendor.altFaction) then return nil end
+    local altMapID, _, _, altZone, altSubzone = HA.VendorData:GetOtherPosition(vendor)
+    if not altMapID then return nil end
+    local own = { zone = MapName(vendor.mapID, vendor.zone), faction = vendor.faction }
+    local other = { zone = MapName(altMapID, altZone), faction = vendor.altFaction }
+    -- Two positions on one map are told apart by their subzones.
+    if altMapID == vendor.mapID and vendor.subzone and altSubzone then
+        own.zone = (L["%s, %s"] or "%s, %s"):format(vendor.subzone, own.zone)
+        other.zone = (L["%s, %s"] or "%s, %s"):format(altSubzone, other.zone)
+    end
+    if vendor.isAltPosition then return { other, own } end
+    return { own, other }
 end
 
 -- A vendor source's name: the client's name for its vendor once known, else the shipped one.
@@ -656,6 +687,11 @@ function HA.FormatSourceLine(source, decorateName)
         local where = vendor and place and (L["%s, %s"] or "%s, %s"):format(vendor, place) or vendor or place
         if where then return (L["Event: %s - %s"] or "Event: %s - %s"):format(Name(decorateName, event), where) end
         return (L["Event: %s"] or "Event: %s"):format(Name(decorateName, event))
+    elseif t == "talebound" then
+        local line = Name(decorateName, L["Talebound"] or "Talebound")
+        local cost = data.cost and HA.VendorData and HA.VendorData:FormatCost(data.cost)
+        if cost then line = (L["%s, %s"] or "%s, %s"):format(line, cost) end
+        return line
     elseif t == "shop" then
         local summary = Name(decorateName, ShopSummary(data))
         if data.expires then summary = (L["%s (until %s)"] or "%s (until %s)"):format(summary, data.expires) end
@@ -672,9 +708,9 @@ end
 -- Each renderer adds the lines for one source type.
 -------------------------------------------------------------------------------
 
-local function RenderVendorSourceLines(tooltip, source, parsedTag, _itemID, _completion, detailed)
+local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, detailed)
     if not detailed then
-        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName) .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
         return
     end
 
@@ -684,8 +720,13 @@ local function RenderVendorSourceLines(tooltip, source, parsedTag, _itemID, _com
     local locationText = subzone
         and (subzone .. " (" .. zoneName .. ")")
         or zoneName
+    -- Two positions that serve different factions name each one's faction after its place.
+    local splitFactions = altZone and SplitsFactions(source.data.faction, source.data.altFaction)
+    if splitFactions then
+        locationText = (L["%s (%s)"] or "%s (%s)"):format(locationText, FactionText(source.data.faction))
+    end
 
-    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(vendorName)) .. NotSellingTag(source.data) .. parsedTag,
+    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(vendorName)) .. NotSellingTag(source.data),
         COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     tooltip:AddLine("  " .. LabelLine(L["Location:"] or "Location:", WhiteName(locationText)), COLOR_WHITE.r, COLOR_WHITE.g, COLOR_WHITE.b)
 
@@ -693,6 +734,9 @@ local function RenderVendorSourceLines(tooltip, source, parsedTag, _itemID, _com
         local altLocationText = source.data.altSubzone
             and (source.data.altSubzone .. " (" .. altZone .. ")")
             or altZone
+        if splitFactions then
+            altLocationText = (L["%s (%s)"] or "%s (%s)"):format(altLocationText, FactionText(source.data.altFaction))
+        end
         tooltip:AddLine("  " .. LabelLine(L["Location:"] or "Location:", WhiteName(altLocationText)), COLOR_WHITE.r, COLOR_WHITE.g, COLOR_WHITE.b)
     end
 
@@ -702,7 +746,7 @@ local function RenderVendorSourceLines(tooltip, source, parsedTag, _itemID, _com
     end
 
     -- Show faction if not neutral
-    if source.data.faction and source.data.faction ~= "Neutral" then
+    if not splitFactions and source.data.faction and source.data.faction ~= "Neutral" then
         local faction = source.data.faction
         local factionColor = faction == "Alliance" and "|cFF0078FF" or "|cFFFF0000"
         if faction == "Alliance" then
@@ -722,45 +766,48 @@ local function RenderVendorSourceLines(tooltip, source, parsedTag, _itemID, _com
                 -- "Vendor Price", not "Cost": Blizzard's native item tooltip can carry a
                 -- "Sell Price" (sell-back) line on the same tooltip; an unqualified "Cost"
                 -- label reads as contradicting it.
+                if costStr == (L["Price unknown"] or "Price unknown") then
+                    costStr = L["Unknown"] or "Unknown"
+                end
                 tooltip:AddLine("  " .. LabelLine(L["Vendor Price:"] or "Vendor Price:", WhiteName(costStr)), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
             end
         end
     end
 end
 
-local function RenderQuestSourceLines(tooltip, source, parsedTag, _itemID, completion, detailed)
+local function RenderQuestSourceLines(tooltip, source, _itemID, completion, detailed)
     local questName = source.data.questName or L["Unknown Quest"] or "Unknown Quest"
     local questColor = completion and completion.color or "|cFFFFFFFF"
     local statusSuffix = completion and (completion.color .. completion.suffix .. "|r") or ""
 
     if not detailed then
         local line = HA.FormatSourceLine(source, function(name) return questColor .. name .. "|r" end)
-        tooltip:AddLine(line .. statusSuffix .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+        tooltip:AddLine(line .. statusSuffix, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
         return
     end
 
-    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", L["Quest"] or "Quest") .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", L["Quest"] or "Quest"), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     tooltip:AddLine("  " .. questColor .. questName .. "|r" .. statusSuffix, 1, 1, 1)
 end
 
-local function RenderAchievementSourceLines(tooltip, source, parsedTag, _itemID, completion, detailed)
+local function RenderAchievementSourceLines(tooltip, source, _itemID, completion, detailed)
     local achievementName = source.data.achievementName or L["Unknown Achievement"] or "Unknown Achievement"
     local nameColor = completion and completion.color or "|cFFFFFFFF"
     local statusSuffix = completion and (completion.color .. completion.suffix .. "|r") or ""
 
     if not detailed then
         local line = HA.FormatSourceLine(source, function(name) return nameColor .. name .. "|r" end)
-        tooltip:AddLine(line .. statusSuffix .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+        tooltip:AddLine(line .. statusSuffix, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
         return
     end
 
-    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", L["Achievement"] or "Achievement") .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", L["Achievement"] or "Achievement"), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     tooltip:AddLine("  " .. nameColor .. achievementName .. "|r" .. statusSuffix, 1, 1, 1)
 end
 
-local function RenderProfessionSourceLines(tooltip, source, parsedTag, _itemID, completion, detailed)
+local function RenderProfessionSourceLines(tooltip, source, _itemID, completion, detailed)
     if not detailed then
-        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName) .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
         return
     end
 
@@ -770,11 +817,11 @@ local function RenderProfessionSourceLines(tooltip, source, parsedTag, _itemID, 
     local recipeColor = completion and completion.color or "|cFF808080"
     local recipeSuffix = completion and (completion.color .. completion.suffix .. "|r") or "|cFF808080 (" .. (L["Unknown"] or "Unknown") .. ")|r"
 
-    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(professionDisplay)) .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(professionDisplay)), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     tooltip:AddLine("  " .. LabelLine(L["Recipe:"] or "Recipe:", recipeColor .. recipeName .. "|r" .. recipeSuffix), 1, 1, 1)
 end
 
-local function RenderEventSourceLines(tooltip, source, parsedTag, _itemID, _completion, detailed)
+local function RenderEventSourceLines(tooltip, source, _itemID, _completion, detailed)
     local eventName = source.data.event or L["Unknown Event"] or "Unknown Event"
 
     -- Show active/inactive status (omit when unknown/nil)
@@ -790,14 +837,14 @@ local function RenderEventSourceLines(tooltip, source, parsedTag, _itemID, _comp
     end
 
     if not detailed then
-        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName) .. statusText .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName) .. statusText, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
         return
     end
 
-    local vendorName = source.data.vendorName or L["Event Vendor"] or "Event Vendor"
+    local vendorName = source.data.vendorName or L["Holiday Vendor"] or "Holiday Vendor"
     local currency = source.data.currency
 
-    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(eventName)) .. statusText .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(eventName)) .. statusText, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     tooltip:AddLine("  " .. LabelLine(L["Vendor:"] or "Vendor:", WhiteName(vendorName)), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     if source.data.zone then
         tooltip:AddLine("  " .. LabelLine(L["Zone:"] or "Zone:", WhiteName((Places(source.data)))), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
@@ -807,15 +854,15 @@ local function RenderEventSourceLines(tooltip, source, parsedTag, _itemID, _comp
     end
 end
 
-local function RenderDropSourceLines(tooltip, source, parsedTag, _itemID, _completion, detailed)
+local function RenderDropSourceLines(tooltip, source, _itemID, _completion, detailed)
     if not detailed then
-        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName) .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
         return
     end
 
     local mobName = source.data.mobName or L["Unknown"] or "Unknown"
     local zone = source.data.zone or L["Unknown Location"] or "Unknown Location"
-    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", L["Drop"] or "Drop") .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", L["Drop"] or "Drop"), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     tooltip:AddLine("  |cFFFFFFFF" .. mobName .. "|r", COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     tooltip:AddLine("  " .. LabelLine(L["Zone:"] or "Zone:", WhiteName(zone)), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     if source.data.notes then
@@ -823,16 +870,20 @@ local function RenderDropSourceLines(tooltip, source, parsedTag, _itemID, _compl
     end
 end
 
-local function RenderShopSourceLines(tooltip, source, parsedTag, _itemID, _completion, detailed)
+local function RenderTaleboundSourceLines(tooltip, source)
+    tooltip:AddLine(TALEBOUND_LOGO .. " " .. HA.FormatSourceLine(source, WhiteName), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+end
+
+local function RenderShopSourceLines(tooltip, source, _itemID, _completion, detailed)
     local data = source.data
     local method = data.method or "hearthsteel"
 
     if not detailed then
-        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName) .. parsedTag, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     else
         local isPromo = method == "promo"
         local sourceName = isPromo and (L["Promotion"] or "Promotion") or L["In-Game Shop"] or "In-Game Shop"
-        tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(sourceName)) .. parsedTag,
+        tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(sourceName)),
             COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
         if not isPromo and method ~= "unlisted" then
             tooltip:AddLine("  " .. LabelLine(L["Zone:"] or "Zone:", WhiteName(L["N/A"] or "N/A")), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
@@ -864,6 +915,7 @@ local SOURCE_RENDERERS = {
     profession = RenderProfessionSourceLines,
     event = RenderEventSourceLines,
     shop = RenderShopSourceLines,
+    talebound = RenderTaleboundSourceLines,
     drop = RenderDropSourceLines,
 }
 
@@ -975,11 +1027,10 @@ local function AddSourceInfoToTooltip(tooltip, itemID, context, detailed, presen
     for _, source in ipairs(sourcesToRender) do
         local renderer = SOURCE_RENDERERS[source.type]
         if renderer then
-            local parsedTag = source._isParsed and " |cFFAAAAFF(" .. (L["unverified"] or "unverified") .. ")|r" or ""
             local completion = HA.SourceManager.GetCompletionStatus
                 and HA.SourceManager:GetCompletionStatus(itemID, source.type, source.data)
                 or nil
-            renderer(tooltip, source, parsedTag, itemID, completion, detailed)
+            renderer(tooltip, source, itemID, completion, detailed)
             renderedAny = true
             renderedTypes[#renderedTypes + 1] = source.type
             renderedSources[#renderedSources + 1] = source
@@ -1134,18 +1185,18 @@ local function AddDecorInfoToTooltip(tooltip, itemLink, gate)
     if (not db or db.showOwned ~= false) and not unreported then
         local statusLabel = L["Status:"] or "Status:"
         if availabilityState == "owned" or isOwned == true then
-            gatedTooltip:AddLine(LabelLine(statusLabel, L["Owned"] or "Owned"), COLOR_GREEN.r, COLOR_GREEN.g, COLOR_GREEN.b)
+            gatedTooltip:AddLine(LabelLine(statusLabel, L["Collected"] or "Collected"), COLOR_GREEN.r, COLOR_GREEN.g, COLOR_GREEN.b)
         elseif vendorNpcID and availabilityState == "purchasable" then
             gatedTooltip:AddLine(LabelLine(statusLabel, L["Available"] or "Available"), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
         elseif vendorNpcID and availabilityState == "locked"
                 or availabilityState == "blocked" and presentation and presentation.requirementLocked then
             gatedTooltip:AddLine(LabelLine(statusLabel, L["Locked"] or "Locked"), COLOR_RED.r, COLOR_RED.g, COLOR_RED.b)
         elseif availabilityState == "otherFaction" then
-            gatedTooltip:AddLine(LabelLine(statusLabel, L["Other faction only"] or "Other faction only"), COLOR_RED.r, COLOR_RED.g, COLOR_RED.b)
+            gatedTooltip:AddLine(LabelLine(statusLabel, L["Opposite faction only"] or "Opposite faction only"), COLOR_RED.r, COLOR_RED.g, COLOR_RED.b)
         elseif availabilityState == "available" then
-            gatedTooltip:AddLine(LabelLine(statusLabel, L["Available Now"] or "Available Now"), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+            gatedTooltip:AddLine(LabelLine(statusLabel, L["Available"] or "Available"), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
         elseif availabilityState == "blocked" then
-            gatedTooltip:AddLine(LabelLine(statusLabel, L["Blocked"] or "Blocked"), COLOR_RED.r, COLOR_RED.g, COLOR_RED.b)
+            gatedTooltip:AddLine(LabelLine(statusLabel, L["Locked"] or "Locked"), COLOR_RED.r, COLOR_RED.g, COLOR_RED.b)
         elseif isOwned == false then
             gatedTooltip:AddLine(LabelLine(statusLabel, L["Not Collected"] or "Not Collected"), COLOR_RED.r, COLOR_RED.g, COLOR_RED.b)
         else

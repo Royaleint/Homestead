@@ -35,6 +35,7 @@ read_globals = {
     "BANK_CONTAINER",
     "MIN_CHARACTER_SEARCH", -- search letter threshold, 1 in koKR, zhCN and zhTW
     "MERCHANT_ITEMS_PER_PAGE",
+    "RETRIEVING_ITEM_INFO",
 
     -- WoW frames/UI
     "BackdropTemplateMixin",
@@ -57,7 +58,7 @@ read_globals = {
     "HOUSING_DECOR_FIRST_ACQUISITION_AVAILABLE",
     "GameTooltip_AddColoredLine", "GameTooltip_AddColoredDoubleLine", "GameTooltip_AddHighlightLine",
     "CAMERA_TRANSITION_TYPE_IMMEDIATE", "CAMERA_MODIFICATION_TYPE_DISCARD",
-    "NORMAL_FONT_COLOR", "Item",
+    "NORMAL_FONT_COLOR", "Item", "ContinuableContainer",
     "ItemRefTooltip", "HandleModifiedItemClick", "IsModifiedClick",
     "SetItemRef", "LinkUtil", "LinkTypes", "PlayerIsTimerunning", "HousingDashboardFrame",
     "MerchantFrame", "MerchantFrameTab1", "MerchantFrameTab2",
@@ -124,7 +125,7 @@ read_globals = {
     "GetCoinTextureString",
     "GetCVarBool",  -- dungeon/delve entrance map-legend filter check
     "GetMerchantItemInfo", "GetMerchantItemLink", "GetMerchantNumItems",
-    "GetLocale",
+    "GetLocale", "strcmputf8i",
     "GetMoney",
     "GetProfessions", "GetProfessionInfo", -- professionRank requirements
     "GetRealZoneText",

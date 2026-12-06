@@ -49,6 +49,7 @@ local ShouldShowOppositeFaction
 local CanAccessVendor
 local IsOppositeFaction
 local GetVendorXY
+local SpotKey
 
 -- Badge/collection helpers delegated to BadgeCalculation (loaded before this file)
 local BC = HA.BadgeCalculation
@@ -92,6 +93,26 @@ local MAP_FILTER_SOURCE_LABELS = {
     drop   = "Drop Pins",
 }
 
+local MAP_FILTER_SOURCE_TOOLTIPS = {
+    vendor = "Shows pins for vendors that sell housing decor, on the world map and minimap.",
+    drop   = "Shows pins on zone and dungeon maps for decor that drops from bosses and other creatures.",
+}
+
+-- Hover tooltip for a filter-menu checkbox: label as the title, text as the body.
+local function AttachMapFilterTooltip(checkbox, title, text)
+    checkbox:SetOnEnter(function(button)
+        GameTooltip:ClearAllPoints()
+        GameTooltip:SetPoint("RIGHT", button, "LEFT", -3, 0)
+        GameTooltip:SetOwner(button, "ANCHOR_PRESERVE")
+        GameTooltip_SetTitle(GameTooltip, title)
+        GameTooltip_AddNormalLine(GameTooltip, text)
+        GameTooltip:Show()
+    end)
+    checkbox:SetOnLeave(function()
+        GameTooltip:Hide()
+    end)
+end
+
 -- Sane fallback for a future source type that hasn't earned a display-name
 -- entry above yet: capitalize the registry key ("quest" -> "Quest Pins").
 local function GetMapFilterSourceLabel(sourceKey)
@@ -115,11 +136,11 @@ local function SetMapFilterSourceEnabled(sourceKey, enabled)
     end
 end
 
--- "Fully-collected vendors" entry in the same Homestead menu
+-- "Show Fully-Collected Vendors" entry in the same Homestead menu
 -- section, SHOW-semantics matching Blizzard's filter idiom (checked =
 -- shown). Reads/writes the vendorTracer.hideCompletedVendorPins
--- flag the options panel row (OptionsModel.lua) already owns, inverted —
--- checked here means the flag is NOT set.
+-- flag, inverted, exactly as the options panel row (OptionsModel.lua)
+-- does. Checked means the flag is NOT set.
 local function IsCompletedVendorPinsShown()
     local vendorTracer = HA.Addon and HA.Addon.db and HA.Addon.db.profile.vendorTracer
     return not (vendorTracer and vendorTracer.hideCompletedVendorPins)
@@ -131,7 +152,7 @@ local function SetCompletedVendorPinsShown(shown)
     vendorTracer.hideCompletedVendorPins = not shown
 end
 
--- "Vendor pin item details" entry in the same Homestead menu
+-- "Show Pin Decor Details" entry in the same Homestead menu
 -- section, mirroring the options panel row (OptionsModel.lua) that owns
 -- vendorTracer.showVendorPinItemDetails. Same two-surface pattern as
 -- IsCompletedVendorPinsShown/SetCompletedVendorPinsShown above.
@@ -569,7 +590,9 @@ end
 -- Pin Management
 -------------------------------------------------------------------------------
 
-function VendorMapPins:HighlightVendor(npcID)
+-- Enlarges the vendor's pin. spotKey, a VendorFilter.SpotKey, asks for the pin at that position, and the first of
+-- the vendor's pins stands in when that one is not drawn.
+function VendorMapPins:HighlightVendor(npcID, spotKey)
     self:ClearHighlight()
 
     local targetNPCID = tonumber(npcID)
@@ -578,31 +601,38 @@ function VendorMapPins:HighlightVendor(npcID)
     local activeFrames = WorldMapProvider and WorldMapProvider.GetActiveVendorFrames
         and WorldMapProvider:GetActiveVendorFrames() or {}
 
-    for _, frame in ipairs(activeFrames) do
-        local vendor = frame and frame.vendor
-        if frame and frame:IsShown() and vendor and vendor.npcID == targetNPCID then
-            highlightedPinFrame = frame
-            highlightOriginalScale = frame:GetScale() or 1
-            highlightOriginalFrameLevel = frame:GetFrameLevel() or 1
-
-            frame:SetScale(highlightOriginalScale * 1.4)
-            frame:SetFrameLevel(highlightOriginalFrameLevel + 10)
-
-            if not highlightOverlay then
-                highlightOverlay = frame:CreateTexture(nil, "OVERLAY")
-                highlightOverlay:SetAtlas("auctionhouse-itemicon-border-artifact", false)
-                highlightOverlay:SetBlendMode("ADD")
+    local frame
+    for _, candidate in ipairs(activeFrames) do
+        local vendor = candidate and candidate.vendor
+        if candidate and candidate:IsShown() and vendor and vendor.npcID == targetNPCID then
+            if spotKey == nil or SpotKey(vendor) == spotKey then
+                frame = candidate
+                break
             end
-
-            highlightOverlay:SetParent(frame)
-            highlightOverlay:ClearAllPoints()
-            highlightOverlay:SetPoint("CENTER", frame, "CENTER", 0, 0)
-            highlightOverlay:SetSize(frame:GetWidth() + 8, frame:GetHeight() + 8)
-            highlightOverlay:SetVertexColor(1, 0.85, 0.2, 0.95)
-            highlightOverlay:Show()
-            return
+            frame = frame or candidate
         end
     end
+    if not frame then return end
+
+    highlightedPinFrame = frame
+    highlightOriginalScale = frame:GetScale() or 1
+    highlightOriginalFrameLevel = frame:GetFrameLevel() or 1
+
+    frame:SetScale(highlightOriginalScale * 1.4)
+    frame:SetFrameLevel(highlightOriginalFrameLevel + 10)
+
+    if not highlightOverlay then
+        highlightOverlay = frame:CreateTexture(nil, "OVERLAY")
+        highlightOverlay:SetAtlas("auctionhouse-itemicon-border-artifact", false)
+        highlightOverlay:SetBlendMode("ADD")
+    end
+
+    highlightOverlay:SetParent(frame)
+    highlightOverlay:ClearAllPoints()
+    highlightOverlay:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    highlightOverlay:SetSize(frame:GetWidth() + 8, frame:GetHeight() + 8)
+    highlightOverlay:SetVertexColor(1, 0.85, 0.2, 0.95)
+    highlightOverlay:Show()
 end
 
 function VendorMapPins:ClearHighlight()
@@ -941,7 +971,7 @@ end
 
 local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderState)
     local showOpposite = ShouldShowOppositeFaction()
-    local addedVendors = {}  -- Track by npcID to avoid duplicates
+    local addedVendors = {}  -- Track by SpotKey to avoid duplicates
     local shouldLogSilvermoonDebug = IsDebugModeEnabled() and IsSilvermoonClusterDebugMap(mapID)
     local staticVendorCount = 0
     local staticProcessedCount = 0
@@ -955,19 +985,20 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
     -- Helper function to process a vendor
     local function ProcessVendor(vendor)
         if not vendor or not vendor.npcID then return end
-        if addedVendors[vendor.npcID] then return end
+        local spotKey = SpotKey(vendor)
+        if addedVendors[spotKey] then return end
 
         -- Endeavor vendors are visible only when their theme is active.
         if HA.EndeavorsData and HA.EndeavorsData.IsVendorActive
                 and not HA.EndeavorsData:IsVendorActive(vendor) then
-            addedVendors[vendor.npcID] = true
+            addedVendors[spotKey] = true
             return
         end
 
         -- Skip unreleased or no-decor vendors
         if ShouldHideVendor(vendor) then
             -- Mark as processed to avoid re-checking in scanned vendors loop
-            addedVendors[vendor.npcID] = true
+            addedVendors[spotKey] = true
             return
         end
 
@@ -979,7 +1010,7 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
         -- cache miss, so it runs second, matching the minimap and
         -- EmitPortalBadges chokepoints.
         if ShouldHideCompletedVendorPin(vendor, filter) then
-            addedVendors[vendor.npcID] = true
+            addedVendors[spotKey] = true
             return
         end
 
@@ -1011,7 +1042,7 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
                             mapID, staticMapID, sx, sy)
                     end
                 end
-                addedVendors[vendor.npcID] = true
+                addedVendors[spotKey] = true
                 if ok then
                     renderState.vendorPins[#renderState.vendorPins + 1] = {
                         vendor = vendor,
@@ -1052,7 +1083,7 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
                 if shouldSkip then
                     staticSkippedCount = staticSkippedCount + 1
                     -- Mark as processed to prevent re-check in scanned vendors loop
-                    addedVendors[vendor.npcID] = true
+                    addedVendors[SpotKey(vendor)] = true
                     if HA.DevAddon and HA.Addon.db.profile.debug then
                         HA.Addon:Debug(format("Skipping static vendor %s (%d) on map %d - %s",
                             vendor.name or "Unknown", vendor.npcID, queryMapID, skipReason or "unknown"))
@@ -1072,7 +1103,7 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
             -- Only process if this scanned vendor's mapID matches the current map or a child map
             -- AND we haven't already added this vendor from static data
             -- A saved scan never shows a holiday vendor outside its holiday.
-            if validMapIDs[scannedData.mapID] and not addedVendors[npcID]
+            if validMapIDs[scannedData.mapID] and not addedVendors[npcID] and not addedVendors[-npcID]
                     and not HA.VendorData:IsHolidayVendorHidden(npcID) then
                 scannedFallbackCount = scannedFallbackCount + 1
                 -- Try to get full vendor info from static data, fall back to scanned data
@@ -1458,6 +1489,7 @@ function VendorMapPins:Initialize()
     CanAccessVendor = VendorFilter.CanAccessVendor
     IsOppositeFaction = VendorFilter.IsOppositeFaction
     GetVendorXY = VendorFilter.GetVendorXY
+    SpotKey = VendorFilter.SpotKey
 
     -- Get settings from saved variables
     if HA.Addon and HA.Addon.db and HA.Addon.db.profile.vendorTracer then
@@ -1506,7 +1538,7 @@ function VendorMapPins:Initialize()
 
             rootDescription:CreateTitle("Homestead")
             for _, sourceKey in ipairs(sourceKeys) do
-                rootDescription:CreateCheckbox(GetMapFilterSourceLabel(sourceKey), function()
+                local sourceCheckbox = rootDescription:CreateCheckbox(GetMapFilterSourceLabel(sourceKey), function()
                     return IsMapFilterSourceEnabled(sourceKey)
                 end, function()
                     SetMapFilterSourceEnabled(sourceKey, not IsMapFilterSourceEnabled(sourceKey))
@@ -1518,6 +1550,10 @@ function VendorMapPins:Initialize()
                     self:RequestWorldMapRefresh("map_filter_toggled", 0.1)
                     self:RequestMinimapRefresh("map_filter_toggled", 0.1)
                 end)
+                local sourceTooltip = MAP_FILTER_SOURCE_TOOLTIPS[sourceKey]
+                if sourceTooltip then
+                    AttachMapFilterTooltip(sourceCheckbox, GetMapFilterSourceLabel(sourceKey), sourceTooltip)
+                end
             end
 
             -- Parity with the options panel row's effect set
@@ -1527,7 +1563,7 @@ function VendorMapPins:Initialize()
             -- this setting -- the first version deferred badge suppression -- so
             -- the invalidate call is not currently load-bearing; it
             -- becomes load-bearing once badge suppression lands.
-            local completedCheckbox = rootDescription:CreateCheckbox(HA.L["Fully-collected vendors"], IsCompletedVendorPinsShown, function()
+            local completedCheckbox = rootDescription:CreateCheckbox(HA.L["Show Fully-Collected Vendors"], IsCompletedVendorPinsShown, function()
                 SetCompletedVendorPinsShown(not IsCompletedVendorPinsShown())
                 self:InvalidateBadgeCache()
                 self:RequestWorldMapRefresh("map_filter_completed_toggled", 0.1)
@@ -1537,7 +1573,7 @@ function VendorMapPins:Initialize()
                 GameTooltip:ClearAllPoints()
                 GameTooltip:SetPoint("RIGHT", button, "LEFT", -3, 0)
                 GameTooltip:SetOwner(button, "ANCHOR_PRESERVE")
-                GameTooltip_SetTitle(GameTooltip, HA.L["Fully-collected vendors"])
+                GameTooltip_SetTitle(GameTooltip, HA.L["Show Fully-Collected Vendors"])
                 GameTooltip_AddNormalLine(GameTooltip, HA.L["desc_map_filter_completed_vendors"])
                 GameTooltip:Show()
             end)
@@ -1549,14 +1585,14 @@ function VendorMapPins:Initialize()
             -- unlike the completed-vendor filter above, this doesn't change
             -- which pins are shown, only what their tooltips render, and
             -- tooltip content is already rebuilt fresh on every hover.
-            local itemDetailsCheckbox = rootDescription:CreateCheckbox(HA.L["Vendor pin item details"], IsVendorPinItemDetailsShown, function()
+            local itemDetailsCheckbox = rootDescription:CreateCheckbox(HA.L["Show Pin Decor Details"], IsVendorPinItemDetailsShown, function()
                 SetVendorPinItemDetailsShown(not IsVendorPinItemDetailsShown())
             end)
             itemDetailsCheckbox:SetOnEnter(function(button)
                 GameTooltip:ClearAllPoints()
                 GameTooltip:SetPoint("RIGHT", button, "LEFT", -3, 0)
                 GameTooltip:SetOwner(button, "ANCHOR_PRESERVE")
-                GameTooltip_SetTitle(GameTooltip, HA.L["Vendor pin item details"])
+                GameTooltip_SetTitle(GameTooltip, HA.L["Show Pin Decor Details"])
                 GameTooltip_AddNormalLine(GameTooltip, HA.L["desc_vendor_pin_item_details"])
                 GameTooltip:Show()
             end)

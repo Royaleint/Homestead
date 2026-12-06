@@ -1,6 +1,6 @@
 --[[
     Homestead - CalendarDetector
-    Detects active seasonal holidays via C_Calendar API
+    Detects active seasonal holidays and Timewalking weeks via C_Calendar API
 
     Uses CALENDAR_UPDATE_EVENT_LIST as primary reactive detection,
     with a periodic re-check as safety net for missed events.
@@ -47,6 +47,55 @@ local holidayIDToEvent = {
     ["201"] = "Children's Week",
     ["398"] = "Pirates' Day",
     ["409"] = "Day of the Dead",
+    -- Timewalking weeks: the Holidays table rows named "Timewalking Dungeon Event", one or more per region group.
+    ["1508"] = "Classic Timewalking",
+    ["1583"] = "Classic Timewalking",
+    ["1584"] = "Classic Timewalking",
+    ["1585"] = "Classic Timewalking",
+    ["559"] = "Burning Crusade Timewalking",
+    ["622"] = "Burning Crusade Timewalking",
+    ["623"] = "Burning Crusade Timewalking",
+    ["624"] = "Burning Crusade Timewalking",
+    ["562"] = "Wrath Timewalking",
+    ["616"] = "Wrath Timewalking",
+    ["617"] = "Wrath Timewalking",
+    ["618"] = "Wrath Timewalking",
+    ["587"] = "Cataclysm Timewalking",
+    ["628"] = "Cataclysm Timewalking",
+    ["629"] = "Cataclysm Timewalking",
+    ["630"] = "Cataclysm Timewalking",
+    ["643"] = "Mists of Pandaria Timewalking",
+    ["652"] = "Mists of Pandaria Timewalking",
+    ["654"] = "Mists of Pandaria Timewalking",
+    ["656"] = "Mists of Pandaria Timewalking",
+    ["1056"] = "Warlords of Draenor Timewalking",
+    ["1063"] = "Warlords of Draenor Timewalking",
+    ["1065"] = "Warlords of Draenor Timewalking",
+    ["1068"] = "Warlords of Draenor Timewalking",
+    ["1263"] = "Legion Timewalking",
+    ["1265"] = "Legion Timewalking",
+    ["1267"] = "Legion Timewalking",
+    ["1269"] = "Legion Timewalking",
+    ["1271"] = "Legion Timewalking",
+    ["1273"] = "Legion Timewalking",
+    ["1275"] = "Legion Timewalking",
+    ["1277"] = "Legion Timewalking",
+    ["1666"] = "Battle for Azeroth Timewalking",
+    ["1667"] = "Battle for Azeroth Timewalking",
+    ["1668"] = "Battle for Azeroth Timewalking",
+    ["1669"] = "Battle for Azeroth Timewalking",
+    ["1703"] = "Shadowlands Timewalking",
+    ["1704"] = "Shadowlands Timewalking",
+    ["1705"] = "Shadowlands Timewalking",
+    ["1706"] = "Shadowlands Timewalking",
+    ["1707"] = "Shadowlands Timewalking",
+    ["1708"] = "Shadowlands Timewalking",
+    ["1709"] = "Shadowlands Timewalking",
+    ["1710"] = "Shadowlands Timewalking",
+    ["1719"] = "Dragonflight Timewalking",
+    ["1720"] = "Dragonflight Timewalking",
+    ["1721"] = "Dragonflight Timewalking",
+    ["1722"] = "Dragonflight Timewalking",
 }
 
 
@@ -71,45 +120,15 @@ local function ViewTodaysMonth(today)
     return false
 end
 
-local function ScanTodaysHolidays()
-    if not C_Calendar or not C_Calendar.GetNumDayEvents or not C_Calendar.GetDayEvent then
-        return nil
-    end
+-- The calendar filters hide their events from GetNumDayEvents/GetDayEvent:
+-- "Weekly Holidays" covers the Timewalking weeks, "Holidays" the seasonal ones.
+-- luacheck: globals C_CVar
+local CALENDAR_FILTER_CVARS = { "calendarShowWeeklyHolidays", "calendarShowHolidays" }
+local scanning = false  -- a calendar event fired while a filter is switched must not start a second scan
 
-    -- Seasonal vendor path is enabled after live verification of the downstream UI.
-    if not CalendarDetector.enableSeasonalDetection then return nil end
-
-    local today = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
-    if not today then return nil end
-
-    -- GetNumDayEvents/GetDayEvent(0, ...) read whatever month the
-    -- calendar UI is currently VIEWED at (offset 0 = viewed month), which is
-    -- NOT necessarily the real current month — if the player (or another
-    -- addon) paged the in-game calendar to a different month, this scan
-    -- would silently read that month's events instead of today's. Before the
-    -- calendar window has ever been shown the viewed month is the client
-    -- default (observed 11/2004), not today. With the window closed nobody is
-    -- paging it, so move the view to today and re-read. Otherwise (window
-    -- open, or the move did not take) bail and keep prior state rather than
-    -- risk a false "no holidays" read.
-    -- month/year are plain numbers here (not the calendarType/sequenceType
-    -- string fields guarded against below), so no pcall needed for this read.
-    local movedView = false
-    if C_Calendar.GetMonthInfo then
-        local monthInfo = C_Calendar.GetMonthInfo()
-        if monthInfo and (monthInfo.month ~= today.month or monthInfo.year ~= today.year) then
-            movedView = ViewTodaysMonth(today)
-            monthInfo = C_Calendar.GetMonthInfo()
-        end
-        if monthInfo and (monthInfo.month ~= today.month or monthInfo.year ~= today.year) then
-            if HA.Addon then
-                HA.Addon:Debug("CalendarDetector: calendar UI is viewing a different month than today, "
-                    .. "skipping scan, keeping prior state")
-            end
-            return nil, "viewed_month_mismatch"
-        end
-    end
-
+-- Reads today's events from the viewed month. Returns the found table, or nil
+-- and a reason when the scan cannot be trusted.
+local function ReadTodaysEvents(today, movedView)
     local numEvents = C_Calendar.GetNumDayEvents(0, today.monthDay)
     if not numEvents then return nil end
     -- Right after moving the view the month's events may not be loaded yet; an
@@ -151,7 +170,80 @@ local function ScanTodaysHolidays()
     return found
 end
 
+local function ScanTodaysHolidays()
+    if not C_Calendar or not C_Calendar.GetNumDayEvents or not C_Calendar.GetDayEvent then
+        return nil
+    end
+
+    -- Seasonal vendor path is enabled after live verification of the downstream UI.
+    if not CalendarDetector.enableSeasonalDetection then return nil end
+
+    local today = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
+    if not today then return nil end
+
+    -- GetNumDayEvents/GetDayEvent(0, ...) read whatever month the
+    -- calendar UI is currently VIEWED at (offset 0 = viewed month), which is
+    -- NOT necessarily the real current month — if the player (or another
+    -- addon) paged the in-game calendar to a different month, this scan
+    -- would silently read that month's events instead of today's. Before the
+    -- calendar window has ever been shown the viewed month is the client
+    -- default (observed 11/2004), not today. With the window closed nobody is
+    -- paging it, so move the view to today and re-read. Otherwise (window
+    -- open, or the move did not take) bail and keep prior state rather than
+    -- risk a false "no holidays" read.
+    -- month/year are plain numbers here (not the calendarType/sequenceType
+    -- string fields guarded against below), so no pcall needed for this read.
+    local movedView = false
+    if C_Calendar.GetMonthInfo then
+        local monthInfo = C_Calendar.GetMonthInfo()
+        if monthInfo and (monthInfo.month ~= today.month or monthInfo.year ~= today.year) then
+            movedView = ViewTodaysMonth(today)
+            monthInfo = C_Calendar.GetMonthInfo()
+        end
+        if monthInfo and (monthInfo.month ~= today.month or monthInfo.year ~= today.year) then
+            if HA.Addon then
+                HA.Addon:Debug("CalendarDetector: calendar UI is viewing a different month than today, "
+                    .. "skipping scan, keeping prior state")
+            end
+            return nil, "viewed_month_mismatch"
+        end
+    end
+
+    local switched = {}
+    if C_CVar and C_CVar.GetCVar and C_CVar.SetCVar then
+        for _, cvar in ipairs(CALENDAR_FILTER_CVARS) do
+            if C_CVar.GetCVar(cvar) == "0" then switched[#switched + 1] = cvar end
+        end
+    end
+    if #switched == 0 then return ReadTodaysEvents(today, movedView) end
+
+    -- A filter is off. With the calendar window open the player may be in the
+    -- filter menu, so leave the setting alone and keep prior state.
+    if IsBlizzardCalendarShown() then return nil, "filter_off_window_open" end
+
+    -- Switch each off filter on for the read and back off on every path. A
+    -- switch that did not take would read a filtered list and clear a running
+    -- holiday, so the read only happens once every filter reads on.
+    scanning = true
+    local ok, found, reason = pcall(function()
+        for _, cvar in ipairs(switched) do C_CVar.SetCVar(cvar, "1") end
+        for _, cvar in ipairs(switched) do
+            if C_CVar.GetCVar(cvar) ~= "1" then return nil, "filter_switch_failed" end
+        end
+        return ReadTodaysEvents(today, movedView)
+    end)
+    local failed, failure = not ok, not ok and found or nil
+    for _, cvar in ipairs(switched) do
+        local restored, err = pcall(C_CVar.SetCVar, cvar, "0")
+        if not restored and not failed then failed, failure = true, err end
+    end
+    scanning = false
+    if failed then error(failure, 0) end
+    return found, reason
+end
+
 local function RefreshHolidays()
+    if scanning then return end
     local result, unavailableReason = ScanTodaysHolidays()
     if result == nil then
         -- Calendar data not available yet. If the scan aborted on combat-secret

@@ -61,9 +61,9 @@ S.layout = {
 S.row = { pad = 6, gap = 2, tile = 30, icon = 22, iconPad = 4, maxIcons = 14, dim = 0.6,
     flag = 30, check = 11, checkLift = 1 }
 S.ware = { size = 48, gap = 4 }
--- The catalog tile: its narrowest width (the columns share out the grid's width), the gap, and the pad round the
--- icon, which fills the tile, and the name under it.
-S.tile = { min = 92, gap = 3, pad = 2 }
+-- The catalog tile, a square picture: its narrowest width (the columns share out the grid's width), the gaps
+-- across and down, the flat icon's inset and the frame atlas.
+S.tile = { min = 93, gapX = 5, gapY = 10, inset = 5, atlas = "house-chest-list-item-default" }
 -- Overview bars: a source's slim track, the gap between a bar's text and its track, the collection bar's height
 -- (the Housing Dashboard's Endeavor bar), a source's icon and its card's width.
 S.bar = { track = 8, gap = SP.xs, big = 25, icon = 32, card = 184 }
@@ -162,7 +162,7 @@ S.color = {
     source = {
         vendors = { 0.80, 0.69, 0.50 }, achievements = { 0.90, 0.62, 0.22 }, quests = { 0.95, 0.82, 0.35 },
         professions = { 0.38, 0.58, 0.92 }, drops = { 0.64, 0.42, 0.86 }, events = { 0.88, 0.42, 0.32 },
-        shop = { 0.42, 0.72, 0.95 },
+        shop = { 0.42, 0.72, 0.95 }, talebound = { 0.55, 0.85, 0.70 },
     },
 }
 local K = S.color
@@ -174,11 +174,11 @@ S.state = {
     owned = { word = L["Collected"], glyph = "check", color = K.body },
     can = { word = L["Can get now"], glyph = "dot", color = K.can },
     short = { word = L["Not enough: %s"], glyph = "coin", color = K.stop },
-    unpriced = { word = L["Price not recorded"], color = K.body },
+    unpriced = { word = L["Price unknown"], color = K.body },
     locked = { word = L["Requires: %s"], glyph = "lock", color = K.body },
     faction = { word = WORDS.faction, glyph = "stop", color = K.stop },
     event = { word = L["%s only"], glyph = "clock", color = K.body },
-    notOwned = { word = L["Not collected"], color = K.body },
+    notOwned = { word = L["Not Collected"], color = K.body },
     counting = { word = WORDS.counting, color = K.body },
     allDone = { word = WORDS.allDone, glyph = "check", color = K.body },
     some = { word = WORDS.some, glyph = "dot", color = K.can },
@@ -188,7 +188,7 @@ S.state = {
 
 S.sourceLabel = {
     vendors = L["Vendors"], achievements = L["Achievements"], quests = L["Quests"], professions = L["Professions"],
-    drops = L["Drops"], events = L["Events"], shop = L["Shop"],
+    drops = L["Drops"], events = L["Events"], shop = L["Shop"], talebound = L["Talebound"],
 }
 
 S.kind = { [1] = L["Furnishings"], [2] = L["Structural"], [3] = L["Accents"], [4] = L["Lighting"], other = L["Other"] }

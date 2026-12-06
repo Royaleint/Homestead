@@ -91,7 +91,7 @@ local function Draw(keep)
             local t = v and "vendor" or r.section or r.sourceType
             if t ~= group then
                 group = t
-                data[#data + 1] = { kind = "header", text = S.sourceLabel[t .. "s"] or S.sourceLabel[t] or L["Decor"] }
+                data[#data + 1] = { kind = "header", text = S.sourceLabel[t .. "s"] or S.sourceLabel[t] or L["Decor (search)"] }
             end
             data[#data + 1] = { kind = "row", r = r }
         end
@@ -185,9 +185,14 @@ end
 -- Any refresh but a repaint searches again: a name that arrived or a moved index can change the results.
 function Page:Refresh(reason)
     if not results then return end
-    if reason == "paint" and rev == Engine():GetRevision() then
-        W.RepaintRows(list)
-        return
+    if rev == Engine():GetRevision() then
+        if reason == "paint" then
+            W.RepaintRows(list)
+            return
+        elseif reason == "return" then
+            Draw(true)
+            return
+        end
     end
     Run()
     Draw(true)
