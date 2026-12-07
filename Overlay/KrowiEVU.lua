@@ -85,6 +85,7 @@ local function Register()
 end
 
 local function Initialize()
+    if HA.__collisionStandDown then return end
     if isRegistered or waitFrame then return end
 
     if IsAddonLoaded(ADDON_NAME) and Register() then

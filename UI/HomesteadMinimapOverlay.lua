@@ -36,6 +36,9 @@ local lastFacing
 local lastPlayerX
 local lastPlayerY
 local lastMinimapScale
+local lastMinimapWidth
+local lastMinimapHeight
+local pinsHidden = false
 local minimapWidth
 local minimapHeight
 local mapRadius
@@ -155,11 +158,21 @@ local function AcquireFrame(pin)
 end
 
 local function GetPlayerWorldPosition()
-    local y, x = _G.UnitPosition("player")
+    local y, x, _, instanceID = _G.UnitPosition("player")
     if not x or not y then
-        return nil, nil
+        return nil, nil, nil
     end
-    return x, y
+    return x, y, instanceID
+end
+
+local function HideAllPins()
+    if pinsHidden then
+        return
+    end
+    for _, pin in ipairs(activePins) do
+        pin.frame:Hide()
+    end
+    pinsHidden = true
 end
 
 function Overlay:GetHybridMinimapState()
@@ -340,25 +353,24 @@ function Overlay:RefreshPositions(force)
     end
 
     if ShouldHideMinimapPins() then
-        for _, pin in ipairs(activePins) do
-            pin.frame:Hide()
-        end
+        HideAllPins()
         return
     end
 
-    local playerX, playerY = GetPlayerWorldPosition()
+    local playerX, playerY, playerInstanceID = GetPlayerWorldPosition()
     local rotateMinimap = rotateMinimapEnabled
     local facing = rotateMinimap and _G.GetPlayerFacing() or nil
 
     if not playerX or not playerY or (rotateMinimap and not facing) then
-        for _, pin in ipairs(activePins) do
-            pin.frame:Hide()
-        end
+        HideAllPins()
         return
     end
 
-    local zoom = _G.Minimap:GetZoom()
-    local minimapScale = _G.Minimap:GetScale()
+    local minimap = _G.Minimap
+    local zoom = minimap:GetZoom()
+    local minimapScale = minimap:GetScale()
+    local curWidth = minimap:GetWidth()
+    local curHeight = minimap:GetHeight()
 
     -- a raw position change no longer forces a redraw on its own —
     -- only one that exceeds the current sub-pixel threshold does. lastPlayerX/
@@ -378,28 +390,36 @@ function Overlay:RefreshPositions(force)
     end
 
     if force
+            or pinsHidden
             or zoom ~= lastZoom
             or facing ~= lastFacing
             or positionChanged
-            or minimapScale ~= lastMinimapScale then
+            or minimapScale ~= lastMinimapScale
+            or curWidth ~= lastMinimapWidth
+            or curHeight ~= lastMinimapHeight then
         lastZoom = zoom
         lastFacing = facing
         lastPlayerX = playerX
         lastPlayerY = playerY
         lastMinimapScale = minimapScale
+        lastMinimapWidth = curWidth
+        lastMinimapHeight = curHeight
         RefreshPlacementMetrics(facing)
         if not mapRadius or mapRadius <= 0 then
-            for _, pin in ipairs(activePins) do
-                pin.frame:Hide()
-            end
+            HideAllPins()
             return
         end
     else
         return
     end
 
+    pinsHidden = false
     for _, pin in ipairs(activePins) do
-        DrawPin(pin, playerX, playerY, rotateMinimap)
+        if pin.instanceID and playerInstanceID and pin.instanceID ~= playerInstanceID then
+            pin.frame:Hide()
+        else
+            DrawPin(pin, playerX, playerY, rotateMinimap)
+        end
     end
 end
 
@@ -434,6 +454,9 @@ function Overlay:Clear()
     lastPlayerX = nil
     lastPlayerY = nil
     lastMinimapScale = nil
+    lastMinimapWidth = nil
+    lastMinimapHeight = nil
+    pinsHidden = false
     lastReconciledMapID = nil
     lastReconciledHidden = nil
 end
@@ -603,6 +626,7 @@ function Overlay:SetPins(pinRecords)
     end
 
     activePins = newActivePins
+    pinsHidden = false
 
     if #activePins > 0 then
         self:RefreshPositions(true)

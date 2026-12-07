@@ -312,8 +312,6 @@ local function CreateWhatsNewFrame()
     frame:SetFrameLevel(200)
     frame:SetMovable(true)
     frame:EnableMouse(true)
-    frame:EnableKeyboard(true)
-    frame:SetPropagateKeyboardInput(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
@@ -387,19 +385,10 @@ local function CreateWhatsNewFrame()
     closeButton:SetScript("OnClick", function() WhatsNewFrame:Hide() end)
 
     frame:Hide()
-    frame:HookScript("OnShow", function(self)
-        self:SetPropagateKeyboardInput(true)
-    end)
-    -- Close on Escape via SetScript instead of UISpecialFrames to avoid taint.
-    -- UISpecialFrames is read by protected Blizzard code; tinsert taints it.
-    frame:SetScript("OnKeyDown", function(self, key)
-        if key == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            WhatsNewFrame:Hide()
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
-    end)
+    -- Close on Escape via combat-safe helper instead of UISpecialFrames to avoid taint.
+    if HA.EnableSafeEscapeClose then
+        HA.EnableSafeEscapeClose(frame, function() WhatsNewFrame:Hide() end)
+    end
 
     whatsNewFrame = frame
     return frame
@@ -434,6 +423,8 @@ function WhatsNewFrame:Toggle()
         self:Show()
     end
 end
+
+local combatShowPending = false
 
 function WhatsNewFrame:Initialize()
     if not HA.Addon or not HA.Addon.db then return end
@@ -482,7 +473,7 @@ function WhatsNewFrame:Initialize()
 
     if lastSeen ~= "" and lastSeen ~= currentVersion and suppressed ~= currentVersion then
         if HA.WhatsNew and HA.WhatsNew[currentVersion] then
-            C_Timer.After(2, function()
+            local function TryAutoShow()
                 -- Re-check after delay in case state changed (including the
                 -- onboarding gate above — Welcome's own CheckFirstRun timer
                 -- can still fire in this window).
@@ -494,6 +485,23 @@ function WhatsNewFrame:Initialize()
                     and not stillWelcomeDue and not stillWelcomeShown then
                     WhatsNewFrame:Show(currentVersion)
                 end
+            end
+
+            C_Timer.After(2, function()
+                if InCombatLockdown() then
+                    if combatShowPending then return end
+                    combatShowPending = true
+                    local waitFrame = CreateFrame("Frame")
+                    waitFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+                    waitFrame:SetScript("OnEvent", function(f)
+                        f:UnregisterAllEvents()
+                        f:SetScript("OnEvent", nil)
+                        combatShowPending = false
+                        TryAutoShow()
+                    end)
+                    return
+                end
+                TryAutoShow()
             end)
         end
     end

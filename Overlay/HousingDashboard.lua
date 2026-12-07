@@ -172,14 +172,6 @@ local function RepaintNextFrame()
     UpdateMilestoneDisplay()
 end
 
-local progressFrame = CreateFrame("Frame")
-progressFrame:RegisterEvent("NEIGHBORHOOD_INITIATIVE_UPDATED")
-progressFrame:SetScript("OnEvent", function()
-    if repaintPending then return end
-    repaintPending = true
-    C_Timer.After(0, RepaintNextFrame)
-end)
-
 local function OnHousingDashboardLoaded()
     local frame = GetInitiativesFrame()
     if frame and frame.InitiativeSetFrame then
@@ -193,9 +185,22 @@ local function OnHousingDashboardLoaded()
     end
 end
 
--- Deferred registration — Blizzard_HousingDashboard is demand-loaded
-if C_AddOns.IsAddOnLoaded("Blizzard_HousingDashboard") then
-    OnHousingDashboardLoaded()
-else
-    _G.EventUtil.ContinueOnAddOnLoaded("Blizzard_HousingDashboard", OnHousingDashboardLoaded)
+if not HA.__collisionStandDown then
+    local progressFrame = CreateFrame("Frame")
+    progressFrame:RegisterEvent("NEIGHBORHOOD_INITIATIVE_UPDATED")
+    progressFrame:SetScript("OnEvent", function()
+        if repaintPending then return end
+        repaintPending = true
+        C_Timer.After(0, RepaintNextFrame)
+    end)
+
+    -- Deferred registration — Blizzard_HousingDashboard is demand-loaded
+    if C_AddOns.IsAddOnLoaded("Blizzard_HousingDashboard") then
+        OnHousingDashboardLoaded()
+    else
+        local eventUtil = _G and _G.EventUtil
+        if eventUtil and eventUtil.ContinueOnAddOnLoaded then
+            eventUtil.ContinueOnAddOnLoaded("Blizzard_HousingDashboard", OnHousingDashboardLoaded)
+        end
+    end
 end

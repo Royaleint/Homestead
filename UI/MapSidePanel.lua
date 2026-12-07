@@ -162,6 +162,7 @@ State.popOutButton = nil   -- Arrow button to detach (docked mode)
 State.closeButton = nil    -- X button (detached mode)
 State.reattachButton = nil -- Dock-back button (detached mode)
 State.pendingDockedAction = nil  -- "apply" | "remove" | "clear" | nil
+State.pendingPopOut = false
 State.isAutoDetached = false  -- Floating beside the maximized map (runtime only, never saved)
 State.autoPlacement = {}      -- Last applied mode, width, height, topOffset
 State.panelTooltip = nil
@@ -1557,7 +1558,7 @@ local function CreateVendorRow(parent)
                 local VF = HA.VendorFilter
                 if VF then
                     local _, vendorMapID = VF.GetUsableVendorCoordinates(self.vendor)
-                    if vendorMapID and WorldMapFrame then
+                    if vendorMapID and WorldMapFrame and not InCombatLockdown() then
                         if not WorldMapFrame:IsShown() then
                             WorldMapFrame:Show()
                         end
@@ -3665,11 +3666,15 @@ State.ShiftMapRight = function()
     end
 end
 
+-- A maximized map was placed by Blizzard, so the saved windowed anchor is dropped unused.
 local function RestoreMapPosition()
     if not State.mapShifted or not State.savedMapPoint then return end
-    WorldMapFrame:SetPoint(State.savedMapPoint[1], State.savedMapPoint[2], State.savedMapPoint[3],
-        State.savedMapPoint[4], State.savedMapPoint[5])
+    if not WorldMapFrame.isMaximized then
+        WorldMapFrame:SetPoint(State.savedMapPoint[1], State.savedMapPoint[2], State.savedMapPoint[3],
+            State.savedMapPoint[4], State.savedMapPoint[5])
+    end
     State.mapShifted = false
+    State.savedMapPoint = nil
 end
 
 -------------------------------------------------------------------------------
@@ -4108,19 +4113,32 @@ State.panelShowGeneration = 0  -- Incremented each Show, guards deferred callbac
 local function ApplyDockedIntegration()
     State.ShiftMapRight()
 
-    if not ShouldUseStandaloneMode() then
-        ReparentMapElements()
-        -- Defer border + content inset by one frame for accurate layout values.
-        -- Guard with generation counter so a quick close cancels this.
-        State.panelShowGeneration = State.panelShowGeneration + 1
-        local gen = State.panelShowGeneration
-        C_Timer.After(0, function()
-            if gen ~= State.panelShowGeneration then return end
-            if not State.panelFrame or not State.panelFrame:IsShown() then return end
-            UnifyTopBorder()
-            ApplyContentInset()
-        end)
+    if ShouldUseStandaloneMode() then
+        -- Release any joined map chrome left over from a mode toggle deferred across combat.
+        RestoreContentInset()
+        RestoreTopBorder()
+        RestoreMapElements()
+        return
     end
+
+    ReparentMapElements()
+    -- Defer border + content inset by one frame for accurate layout values.
+    -- Guard with generation counter so a quick close cancels this.
+    State.panelShowGeneration = State.panelShowGeneration + 1
+    local gen = State.panelShowGeneration
+    C_Timer.After(0, function()
+        if gen ~= State.panelShowGeneration then return end
+        if not State.panelFrame or not State.panelFrame:IsShown() then return end
+        if InCombatLockdown() then
+            if State.pendingDockedAction ~= "remove"
+                    and State.pendingDockedAction ~= "clear" then
+                State.pendingDockedAction = "apply"
+            end
+            return
+        end
+        UnifyTopBorder()
+        ApplyContentInset()
+    end)
 end
 
 local function RemoveDockedIntegration(restoreMapPosition)
@@ -4154,17 +4172,33 @@ State.combatFrame:SetScript("OnEvent", function()
         State.walletDirty = false
         CheckWalletRows()
     end
-    if not State.pendingDockedAction then return end
+    if not State.pendingDockedAction and not State.pendingPopOut then return end
     local action = State.pendingDockedAction
+    local pendingPopOut = State.pendingPopOut
     State.pendingDockedAction = nil
+    State.pendingPopOut = false
+    if pendingPopOut then
+        -- User clicked Detach while map chrome was attached in combat.
+        -- Intervening map close/maximize/Join toggle leaves pendingPopOut intact;
+        -- RestoreMapPosition skips the saved anchor if the map is maximized by now.
+        -- The player turning the panel off in the same combat clears pendingPopOut
+        -- (MapSidePanel:TurnOff).
+        MapSidePanel:PopOut()
+        return
+    end
     if action == "apply" then
         -- Panel was shown during combat; apply map integration now
         if State.panelFrame and State.panelFrame:IsShown() and not State.isPoppedOut
                 and not WorldMapFrame.isMaximized
                 and WorldMapFrame:IsShown() then
             ApplyDockedIntegration()
+        elseif State.savedPortraitState or State.savedTutorialState or State.savedNavBarState
+                or State.borderUnified or State.contentInsetApplied or State.mapShifted then
+            -- Map closed or panel hid while apply was pending; clear leftover integration.
+            action = "remove"
         end
-    elseif action == "remove" then
+    end
+    if action == "remove" then
         -- Panel was hidden during combat; restore map now. A map maximized since
         -- then was repositioned by Blizzard, so its saved point is stale.
         RemoveDockedIntegration(not WorldMapFrame.isMaximized)
@@ -4447,6 +4481,16 @@ end
 function MapSidePanel:PopOut()
     if not State.panelFrame then return end
     if State.isPoppedOut then return end
+
+    -- Do not move the panel while Blizzard's Portrait/Tutorial/NavBar or docked
+    -- border/inset are still attached during combat lockdown.
+    if InCombatLockdown() and (State.savedPortraitState or State.savedTutorialState
+            or State.savedNavBarState or State.borderUnified or State.contentInsetApplied) then
+        State.panelShowGeneration = State.panelShowGeneration + 1
+        State.pendingPopOut = true
+        return
+    end
+
     State.ExitAutoDetached()
 
     -- 1. Determine detached height: prefer saved user preference (from previous
@@ -4539,6 +4583,7 @@ function MapSidePanel:PopOut()
 end
 
 function MapSidePanel:DockPanel()
+    State.pendingPopOut = false
     if not State.panelFrame then return end
     if not State.isPoppedOut then return end
 
@@ -4651,10 +4696,7 @@ function MapSidePanel:Toggle()
     end
 
     if State.panelFrame:IsShown() then
-        HidePanel()
-        if HA.Addon and HA.Addon.db then
-            HA.Addon.db.profile.vendorTracer.showMapSidePanel = false
-        end
+        self:TurnOff()
     else
         ShowPanel()
         if HA.Addon and HA.Addon.db then
@@ -4674,6 +4716,16 @@ end
 function MapSidePanel:Hide()
     if State.panelFrame then
         HidePanel()
+    end
+end
+
+-- The player turning the panel off also drops a Detach queued during combat;
+-- Hide() alone keeps it, since the Join toggle hides the panel too.
+function MapSidePanel:TurnOff()
+    State.pendingPopOut = false
+    self:Hide()
+    if HA.Addon and HA.Addon.db then
+        HA.Addon.db.profile.vendorTracer.showMapSidePanel = false
     end
 end
 
@@ -5093,7 +5145,9 @@ function MapSidePanel:Initialize()
                 -- Open full settings
                 rootDescription:CreateDivider()
                 rootDescription:CreateButton("Open Settings", function()
-                    HideUIPanel(WorldMapFrame)
+                    if not InCombatLockdown() then
+                        HideUIPanel(WorldMapFrame)
+                    end
                     if HA.OptionsFrame and HA.OptionsFrame.Open then
                         HA.OptionsFrame:Open()
                     end

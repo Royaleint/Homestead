@@ -192,6 +192,7 @@ local function HookIntegration()
 end
 
 local function Initialize()
+    if HA.__collisionStandDown then return end
     if IsAddonLoaded("BetterBags") then
         HookIntegration()
         return

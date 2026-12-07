@@ -366,14 +366,39 @@ function CatalogScanner:ScanFullCatalog(callback)
     local scanStartedWarm = dataLoaded
 
     -- Begin batch mode on CatalogStore to suppress per-item events
+    local batchOpen = false
+    local batchAborted = false
     if HA.CatalogStore then
         HA.CatalogStore:BeginBatch()
+        batchOpen = true
+    end
+
+    local function AbortBatch(err)
+        batchAborted = true
+        isScanning = false
+        scanRequestedDuringActive = false
+        if batchOpen then
+            batchOpen = false
+            if HA.CatalogStore then
+                HA.CatalogStore:EndBatch()
+            end
+        end
+        if HA.Addon then
+            HA.Addon:Debug("CatalogScanner: batch aborted:", err)
+        end
+        if _G.geterrorhandler then
+            _G.geterrorhandler()(err)
+        end
     end
 
     HA.Addon:Debug("Starting catalog scan (item-by-item method)...")
 
     -- Collect all known item IDs
-    local itemList = CollectAllKnownItemIDs()
+    local okCollect, itemList = pcall(CollectAllKnownItemIDs)
+    if not okCollect then
+        AbortBatch(itemList)
+        return false, nil, "error"
+    end
     local totalItems = #itemList
     local currentIndex = 1
     local ownedCount = 0
@@ -385,7 +410,8 @@ function CatalogScanner:ScanFullCatalog(callback)
 
     if totalItems == 0 then
         isScanning = false
-        if HA.CatalogStore then
+        if batchOpen and HA.CatalogStore then
+            batchOpen = false
             HA.CatalogStore:EndBatch()
         end
         if scanStartedWarm then
@@ -397,7 +423,8 @@ function CatalogScanner:ScanFullCatalog(callback)
     end
 
     -- Process items in batches to prevent frame hitches
-    local function ProcessBatch()
+    local ProcessBatch
+    local function ProcessBatchBody()
         -- A login or /reload forces a full ~2,200-item pass (see
         -- RunLoginStorageForceLoad), which is ~110 batches of catalog probes and
         -- store writes; landing those on combat frames because the player
@@ -478,7 +505,8 @@ function CatalogScanner:ScanFullCatalog(callback)
             end
 
             -- End batch mode on CatalogStore (fires single OWNERSHIP_UPDATED + CATALOG_ITEM_UPDATED)
-            if HA.CatalogStore then
+            if batchOpen and HA.CatalogStore then
+                batchOpen = false
                 HA.CatalogStore:EndBatch()
             end
 
@@ -509,8 +537,18 @@ function CatalogScanner:ScanFullCatalog(callback)
         end
     end
 
+    ProcessBatch = function()
+        local ok, err = pcall(ProcessBatchBody)
+        if not ok then
+            AbortBatch(err)
+        end
+    end
+
     -- Start the first batch
     ProcessBatch()
+    if batchAborted then
+        return false, nil, "error"
+    end
     -- symmetric with the cooldown guard's explicit `false` above --
     -- a caller can now tell "scan started" from "blocked" without inspecting
     -- isScanning itself.
@@ -985,7 +1023,7 @@ end
 -- Manual scan command
 function CatalogScanner:ManualScan()
     local L = HA.L or {}
-    local started, cooldownRemaining = self:ScanFullCatalog(function(owned, checked)
+    local started, cooldownRemaining, reason = self:ScanFullCatalog(function(owned, checked)
         HA.Addon:Print("Catalog scan complete.")
         HA.Addon:Print("  Decor checked:", checked)
         HA.Addon:Print("  Decor collected:", owned)
@@ -1008,7 +1046,7 @@ function CatalogScanner:ManualScan()
     if started == false then
         if cooldownRemaining then
             HA.Addon:Print(L["Catalog scan is on cooldown. Try again in a few seconds."] or "Catalog scan is on cooldown. Try again in a few seconds.")
-        else
+        elseif reason ~= "error" then
             HA.Addon:Print(L["A catalog scan is already in progress."] or "A catalog scan is already in progress.")
         end
     end

@@ -338,6 +338,17 @@ local function CreateShell()
     ownerFrame:EnableMouse(true)
     ownerFrame:SetClampedToScreen(true)
     ownerFrame:Hide()
+    if HA.EnableSafeEscapeClose then
+        -- Escape with a dropdown open closes the menu and keeps Options open (as the Hub window does)
+        HA.EnableSafeEscapeClose(ownerFrame, function()
+            local menus = Menu.GetManager()
+            if menus:IsAnyMenuOpen() then
+                menus:CloseMenus()
+            else
+                ownerFrame:Hide()
+            end
+        end)
+    end
 
     SetTitle(ownerFrame)
 
@@ -506,7 +517,9 @@ function OptionsFrame:IsShown()
 end
 
 function OptionsFrame:ShowSection(sectionKey)
+    if HA.__collisionStandDown then return end
     self:Initialize()
+    if not list then return end
 
     local model = HA.OptionsModel
     if not model or not model.GetSection then
