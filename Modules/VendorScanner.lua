@@ -199,12 +199,6 @@ function VendorScanner:OnMerchantShow()
         end
     end
 
-    -- Match the shipped vendor by name; a differing NPC ID is recorded as a correction
-    local verification = vendorName and self:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
-    if verification and verification.corrected and HA.DevAddon then
-        HA.Addon:Debug("Corrected NPC ID for", vendorName, "from", verification.oldID, "to", verification.newID)
-    end
-
     local vendor = HA.VendorIdentity and HA.VendorIdentity:GetVendor(npcID)
     local mapID = vendor and vendor.locations and C_Map.GetBestMapForUnit("player")
     local scanKey = mapID and mapID > 0 and (npcID .. ":" .. mapID) or npcID
@@ -214,6 +208,12 @@ function VendorScanner:OnMerchantShow()
             HA.Addon:Debug("Vendor " .. npcID .. " already scanned this session")
         end
         return
+    end
+
+    -- Match the shipped vendor by name; a differing NPC ID is recorded as a correction
+    local verification = vendorName and self:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
+    if verification and verification.corrected and HA.DevAddon then
+        HA.Addon:Debug("Corrected NPC ID for", vendorName, "from", verification.oldID, "to", verification.newID)
     end
 
     -- Mark as scanned for this session
@@ -845,19 +845,88 @@ end
 -- missing coords in saved data. Never writes to the vendor table: some
 -- VendorData callers hand out shipped rows by reference.
 function VendorScanner:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
-    if not HA.VendorData or not HA.VendorData.GetAllVendors then return nil end
+    if not vendorName then return nil end
+    local VD = HA.VendorData
+    local VI = HA.VendorIdentity
+    if not VD and not VI then return nil end
+
+    -- Find matching shipped vendor without copying GetAllVendors().
+    local targetLower = vendorName:lower()
+    local matchedVendor = nil
+    local direct = (VI and VI.GetVendor and VI:GetVendor(npcID))
+        or (VD and VD.GetVendor and VD:GetVendor(npcID))
+    if direct and direct.name and direct.name:lower() == targetLower then
+        matchedVendor = direct
+    end
+    if not matchedVendor and VD and VD.VendorNameToNPC then
+        local mappedIDs = VD.VendorNameToNPC[vendorName]
+        if type(mappedIDs) == "table" then
+            for _, candidateID in ipairs(mappedIDs) do
+                local candidate = (VI and VI.GetVendor and VI:GetVendor(candidateID))
+                    or (VD.GetVendor and VD:GetVendor(candidateID))
+                if candidate and candidate.name and candidate.name:lower() == targetLower then
+                    matchedVendor = candidate
+                    break
+                end
+            end
+        elseif type(mappedIDs) == "number" then
+            local candidate = (VI and VI.GetVendor and VI:GetVendor(mappedIDs))
+                or (VD.GetVendor and VD:GetVendor(mappedIDs))
+            if candidate and candidate.name and candidate.name:lower() == targetLower then
+                matchedVendor = candidate
+            end
+        end
+    end
+    if not matchedVendor and VI and VI.Vendors then
+        for _, v in pairs(VI.Vendors) do
+            if v.name and v.name:lower() == targetLower then
+                matchedVendor = v
+                break
+            end
+        end
+    end
+    if not matchedVendor and VI and VI.StagedAdditions then
+        for _, v in pairs(VI.StagedAdditions) do
+            if v.name and v.name:lower() == targetLower then
+                matchedVendor = v
+                break
+            end
+        end
+    end
+    if not matchedVendor and HA.EndeavorsData and HA.EndeavorsData.Vendors then
+        for _, v in pairs(HA.EndeavorsData.Vendors) do
+            if v.name and v.name:lower() == targetLower then
+                matchedVendor = v
+                break
+            end
+        end
+    end
+    if not matchedVendor and HA.EventSources and HA.EventSources.EventVendors then
+        for id, v in pairs(HA.EventSources.EventVendors) do
+            local hidden = VD and VD.IsHolidayVendorHidden and VD:IsHolidayVendorHidden(id)
+            if not hidden and v.name and v.name:lower() == targetLower then
+                matchedVendor = v
+                break
+            end
+        end
+    end
+    if not matchedVendor and not VI and VD and VD.GetAllVendors then
+        for _, v in ipairs(VD:GetAllVendors()) do
+            if v.name and v.name:lower() == targetLower then
+                matchedVendor = v
+                break
+            end
+        end
+    end
+    if not matchedVendor then return nil end
 
     -- Get current player position for coordinate update
     local mapID = C_Map.GetBestMapForUnit("player")
     local position = mapID and C_Map.GetPlayerMapPosition(mapID, "player") or nil
     local currentCoords = position and { x = position.x, y = position.y } or nil
 
-    -- Search all known vendors for a name match
-    local allVendors = HA.VendorData:GetAllVendors()
-    for _, vendor in ipairs(allVendors) do
-        -- Case-insensitive name comparison
-        if vendor.name and vendor.name:lower() == vendorName:lower() then
-            local result = {
+    local vendor = matchedVendor
+    local result = {
                 vendor = vendor,
                 corrected = false,
                 coordsUpdated = false,
@@ -928,12 +997,7 @@ function VendorScanner:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
                 end
             end
 
-            return result
-        end
-    end
-
-    -- No matching vendor found in database - this is a new vendor
-    return nil
+    return result
 end
 
 -- Note: GetCorrectedNPCID, SaveVendorData,

@@ -486,19 +486,52 @@ end
 -- different priced bundles have no single scanned cost: the third return is
 -- then "unresolved" and the cost nil, whatever the row order.
 local function GetScannedItemAndCost(record, itemID)
-    if not record or not record.items or not itemID then return nil, nil end
+    if not record or not itemID then return nil, nil end
 
-    local matchingItem, firstCost, firstSignature
+    -- Fast path: O(1) indexed rows from ScannedItemsByNPC when available.
+    local rows = record.npcID and VendorData:GetScannedVendorItems(record.npcID, itemID)
+    if rows then
+        if #rows == 1 then
+            local row = rows[1]
+            return row, VendorData:NormalizeScannedCost(row)
+        end
+        local matchingItem, firstItem, firstCost, firstSignature
+        for _, item in ipairs(rows) do
+            matchingItem = matchingItem or item
+            local cost = VendorData:NormalizeScannedCost(item)
+            if cost then
+                if not firstCost then
+                    matchingItem, firstItem, firstCost = item, item, cost
+                else
+                    if not firstSignature then
+                        firstSignature = ScannedRowSignature(firstItem, firstCost)
+                    end
+                    if ScannedRowSignature(item, cost) ~= firstSignature then
+                        return matchingItem, nil, COST_STATUS_UNRESOLVED
+                    end
+                end
+            end
+        end
+        return matchingItem, firstCost
+    end
+
+    if not record.items then return nil, nil end
+
+    local matchingItem, firstItem, firstCost, firstSignature
     for _, item in ipairs(record.items) do
         if item.itemID == itemID then
             matchingItem = matchingItem or item
             local cost = VendorData:NormalizeScannedCost(item)
             if cost then
-                local signature = ScannedRowSignature(item, cost)
                 if not firstCost then
-                    matchingItem, firstCost, firstSignature = item, cost, signature
-                elseif signature ~= firstSignature then
-                    return matchingItem, nil, COST_STATUS_UNRESOLVED
+                    matchingItem, firstItem, firstCost = item, item, cost
+                else
+                    if not firstSignature then
+                        firstSignature = ScannedRowSignature(firstItem, firstCost)
+                    end
+                    if ScannedRowSignature(item, cost) ~= firstSignature then
+                        return matchingItem, nil, COST_STATUS_UNRESOLVED
+                    end
                 end
             end
         end
@@ -537,9 +570,30 @@ end
 -- once for both CanSkipSourceTextLookup and ResolveVendorItemCost.
 function VendorData:GetStaticItemCost(vendor, itemID)
     if not vendor or not itemID then return nil end
+    local npcID = vendor.npcID
     local staticItems = vendor.items
-    if (not staticItems or #staticItems == 0) and vendor.npcID then
-        staticItems = self:GetVendorItems(vendor.npcID)
+    -- O(1) lookup against VendorOffers when the vendor uses shipped offers
+    -- (no custom caller-supplied items, or items matches VendorItemsMemo).
+    if npcID and HA.VendorOffers and (not staticItems or #staticItems == 0
+            or (self.VendorItemsMemo and staticItems == self.VendorItemsMemo[npcID])) then
+        local tombstones = HA.VendorOffers.Tombstones
+        if tombstones and (tombstones[itemID] or tombstones[tostring(npcID) .. ":" .. tostring(itemID)]) then
+            return nil
+        end
+        local overrides = HA.VendorOffers.ManualOverrides and HA.VendorOffers.ManualOverrides[npcID]
+        local base = HA.VendorOffers.GeneratedBase and HA.VendorOffers.GeneratedBase[npcID]
+        local staged = HA.VendorOffers.StagedAdditions and HA.VendorOffers.StagedAdditions[npcID]
+        local offer = (overrides and overrides[itemID])
+            or (base and base[itemID])
+            or (staged and staged[itemID])
+        if offer then
+            return self:OfferToCost(offer)
+        end
+        return nil
+    end
+
+    if (not staticItems or #staticItems == 0) and npcID then
+        staticItems = self:GetVendorItems(npcID)
     end
     for _, item in ipairs(staticItems or {}) do
         if self:GetItemID(item) == itemID then
@@ -1050,10 +1104,10 @@ function VendorData:GetVendorsForFaction(faction)
     -- Static identity vendors
     local staticVendors = HA.VendorIdentity and HA.VendorIdentity.Vendors
     if staticVendors then
-        for _, vendor in pairs(staticVendors) do
+        for npcID, vendor in pairs(staticVendors) do
             local vendorFaction = vendor.faction or "Neutral"
             if vendorFaction == faction or vendorFaction == "Neutral" then
-                table.insert(result, ProjectVendorWithItems(self, vendor, vendor.npcID))
+                table.insert(result, ProjectVendorWithItems(self, vendor, vendor.npcID or npcID))
             end
         end
     end
@@ -1789,6 +1843,7 @@ function VendorData:Initialize()
 
     -- Build scanned vendor item index
     self:BuildScannedIndex()
+    self.isInitialized = true
 
     -- No VENDOR_SCANNED listener here: ScanPersistence:SaveVendorData already
     -- calls InvalidateVendorCaches() (which rebuilds this index) before firing
@@ -2593,6 +2648,10 @@ function VendorData:GetWorldDistance(mapID, pos, otherMapID, otherPos)
     local otherContinent, otherX, otherY = WorldPosition(otherMapID, otherPos)
     if otherContinent ~= continent then return nil end
     return (otherX - x) ^ 2 + (otherY - y) ^ 2
+end
+
+function VendorData:InvalidateScannedCaches()
+    self:BuildScannedIndex()
 end
 
 function VendorData:InvalidateVendorCaches()

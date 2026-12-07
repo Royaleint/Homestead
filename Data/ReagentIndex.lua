@@ -34,8 +34,16 @@ local REAGENT_TYPE_BASIC = 1
 -- reagentToDecor[reagentItemID] = { [decorItemID] = spellID }. Entries are
 -- only ever added.
 local reagentToDecor = {}
--- pending[spellID] = decorItemID for every recipe not yet fully read.
+-- spellToDecor[spellID] = decorItemID for all decor recipes in ProfessionSources.
+local spellToDecor = {}
+-- primedSpells[spellID] = true once a recipe has finished priming (or been dropped).
+local primedSpells = {}
+-- pending[spellID] = decorItemID for every known recipe not yet fully read.
 local pending = {}
+-- Bounded retry counter per spellID so permanently unresolvable recipes do not
+-- keep fallback events armed for the entire session.
+local recipeAttempts = {}
+local MAX_RECIPE_ATTEMPTS = 3
 
 local queue = {}
 local queueCursor = 1
@@ -50,9 +58,11 @@ local runChunks = 0
 local runCombatNoticed = false
 
 local eventFrame = nil
+local learnedEventFrame = nil
 local fallbackRegistered = false
 local fallbackTimer = nil
 local spellApiNoticeShown = false
+local pewRecheckDone = false
 
 local function DebugLine(message)
     if HA.DevAddon and HA.Addon.db.profile.debug then
@@ -82,13 +92,23 @@ end
 local namesAsked = {}
 
 -- Reads one recipe's schematic and indexes every item of every Basic slot.
--- The recipe leaves `pending` only when it has at least one Basic slot and
--- every Basic slot named at least one item; otherwise the items it did read
--- stay indexed and a later fallback run reads it again.
+-- The recipe leaves `pending` when every Basic slot resolved, when a non-empty
+-- schematic genuinely has 0 Basic item slots (e.g. currency/finishing only),
+-- or when the bounded fallback retry cap is reached. Empty cold schematics
+-- stay pending so fallback events retry once trade-skill data loads.
 local function PrimeRecipe(spellID)
     local decorItemID = pending[spellID]
+    local attempts = (recipeAttempts[spellID] or 0) + 1
+    recipeAttempts[spellID] = attempts
+
     local ok, schematic = pcall(C_TradeSkillUI.GetRecipeSchematic, spellID, false)
-    if not (ok and schematic and schematic.reagentSlotSchematics) then return end
+    if not (ok and schematic and schematic.reagentSlotSchematics) then
+        if attempts >= MAX_RECIPE_ATTEMPTS then
+            pending[spellID] = nil
+            primedSpells[spellID] = true
+        end
+        return
+    end
 
     local basicSlots, filledSlots = 0, 0
     for _, slot in ipairs(schematic.reagentSlotSchematics) do
@@ -121,8 +141,13 @@ local function PrimeRecipe(spellID)
         end
     end
 
-    if basicSlots > 0 and filledSlots == basicSlots then
+    -- Complete when all Basic slots resolved, when a non-empty schematic
+    -- genuinely has 0 Basic item slots, or once the bounded retry cap is hit.
+    if (basicSlots > 0 and filledSlots == basicSlots)
+            or (basicSlots == 0 and #schematic.reagentSlotSchematics > 0)
+            or attempts >= MAX_RECIPE_ATTEMPTS then
         pending[spellID] = nil
+        primedSpells[spellID] = true
     end
 end
 
@@ -201,6 +226,10 @@ local function CompleteRun()
     runChunks = 0
     runCombatNoticed = false
 
+    if not next(pending) then
+        wipe(namesAsked)
+    end
+
     UpdateFallbackRegistration()
 end
 
@@ -250,6 +279,35 @@ end
 -- Public API
 -------------------------------------------------------------------------------
 
+local function EnqueueKnownRecipes(trigger)
+    local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown
+    for spellID, decorItemID in pairs(spellToDecor) do
+        if not primedSpells[spellID] and not pending[spellID] then
+            if not isKnown or isKnown(spellID) then
+                pending[spellID] = decorItemID
+                Enqueue(spellID, trigger)
+            end
+        end
+    end
+end
+
+local function OnLearnedOrWorldEvent(self, event, recipeID)
+    if event == "NEW_RECIPE_LEARNED" then
+        local decorItemID = recipeID and spellToDecor[recipeID]
+        if decorItemID and not primedSpells[recipeID] and not pending[recipeID] then
+            recipeAttempts[recipeID] = nil
+            pending[recipeID] = decorItemID
+            Enqueue(recipeID, "learned")
+        end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        if not pewRecheckDone then
+            pewRecheckDone = true
+            self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+            EnqueueKnownRecipes("pew")
+        end
+    end
+end
+
 function ReagentIndex:Initialize()
     if initialized then return end
     initialized = true
@@ -258,9 +316,17 @@ function ReagentIndex:Initialize()
     if not sources then return end
     for decorItemID, entry in pairs(sources) do
         if type(decorItemID) == "number" and type(entry) == "table" and entry.spellID then
-            pending[entry.spellID] = decorItemID
-            Enqueue(entry.spellID, "login")
+            spellToDecor[entry.spellID] = decorItemID
         end
+    end
+
+    EnqueueKnownRecipes("login")
+
+    if not learnedEventFrame and CreateFrame then
+        learnedEventFrame = CreateFrame("Frame")
+        learnedEventFrame:SetScript("OnEvent", OnLearnedOrWorldEvent)
+        learnedEventFrame:RegisterEvent("NEW_RECIPE_LEARNED")
+        learnedEventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
     end
 end
 

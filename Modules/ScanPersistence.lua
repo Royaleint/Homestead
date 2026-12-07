@@ -306,7 +306,9 @@ end
 function ScanPersistence:SaveCostEvidence(scanData, terminationReason)
     local changed = self:MergeCostEvidence(scanData, terminationReason)
     if changed then
-        if HA.VendorData and HA.VendorData.InvalidateVendorCaches then
+        if HA.VendorData and HA.VendorData.InvalidateScannedCaches then
+            HA.VendorData:InvalidateScannedCaches()
+        elseif HA.VendorData and HA.VendorData.InvalidateVendorCaches then
             HA.VendorData:InvalidateVendorCaches()
         end
         if HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
@@ -830,7 +832,9 @@ function ScanPersistence:SaveVendorData(scanData)
     -- automatically -- route any new scan-save path through here (or call
     -- VendorData:BuildScannedIndex() directly) rather than assuming the event
     -- itself triggers a rebuild.
-    if HA.VendorData and HA.VendorData.InvalidateVendorCaches then
+    if HA.VendorData and HA.VendorData.InvalidateScannedCaches then
+        HA.VendorData:InvalidateScannedCaches()
+    elseif HA.VendorData and HA.VendorData.InvalidateVendorCaches then
         HA.VendorData:InvalidateVendorCaches()
     end
 

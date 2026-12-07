@@ -334,6 +334,12 @@ function HousingAddon:OnEnable()
         HA.CatalogStore:Initialize()
     end
 
+    -- Initialize VendorData early so SourceManager and startup events never
+    -- observe uninitialized vendor/offer/scanned indexes.
+    if HA.VendorData and HA.VendorData.Initialize then
+        HA.VendorData:Initialize()
+    end
+
     -- Initialize CatalogScanner for bulk ownership scanning
     if HA.CatalogScanner then
         HA.CatalogScanner:Initialize()

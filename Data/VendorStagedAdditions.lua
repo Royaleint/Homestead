@@ -24,5 +24,5 @@ HA.VendorOffers.StagedAdditions = {
 HA.VendorIdentity.StagedAdditions = {
 }
 
--- Staged identities join the map/expansion indexes built at VendorIdentity load.
-HA.VendorIdentity:BuildIndexes()
+-- Staged identities join the map/expansion indexes built in VendorData:Initialize()
+-- (or lazily on first VendorIdentity index read).

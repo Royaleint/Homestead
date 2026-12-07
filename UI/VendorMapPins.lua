@@ -346,11 +346,17 @@ local function StopMinimapWarmup()
     end
 end
 
+local merchantScanDirty = false
+
 -- Register/Unregister MERCHANT_CLOSED based on pin feature state.
 local function RegisterMerchantClosedEvent()
     if not merchantEventFrame then
         merchantEventFrame = CreateFrame("Frame")
         merchantEventFrame:SetScript("OnEvent", function()
+            if not merchantScanDirty then
+                return
+            end
+            merchantScanDirty = false
             -- Small delay to ensure scanned data is saved.
             C_Timer.After(0.3, function()
                 VendorMapPins:InvalidateBadgeCache()
@@ -1645,6 +1651,9 @@ function VendorMapPins:Initialize()
     -- Listen for vendor scan events to refresh pins with new data
     if HA.Events then
         HA.Events:RegisterCallback("VENDOR_SCANNED", function(vendorRecord, hadRequirementDiscovery)
+            if hadRequirementDiscovery or (vendorRecord and (vendorRecord.hasDecor or vendorRecord.hasHousing)) then
+                merchantScanDirty = true
+            end
             -- Newly discovered item requirements can change availability/lock
             -- state for that item wherever else it's sold, not just at this
             -- vendor — a per-vendor invalidation would leave other vendors'

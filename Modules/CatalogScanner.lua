@@ -258,23 +258,21 @@ local function ScanItem(itemID)
         return nil
     end
 
-    local byItemResult = nil
+    local byItemInfo = nil
 
     if C_HousingCatalog.GetCatalogEntryInfoByItem then
         local itemLink = "item:" .. tostring(itemID)
-        local success, info = pcall(function()
-            return C_HousingCatalog.GetCatalogEntryInfoByItem(itemLink, true)
-        end)
+        local success, info = pcall(C_HousingCatalog.GetCatalogEntryInfoByItem, itemLink, true)
 
         if success and info then
             answered.item = true
             if IsOwned(info) then
                 return BuildScanResult(itemID, info)
             end
-            -- byItem returned info with 0 counts — save result but fall through to
-            -- RecordID probe. Some items (e.g. 244778) return stale-0 via
-            -- byItem even when owned; RecordID is authoritative for those.
-            byItemResult = BuildScanResult(itemID, info)
+            -- byItem returned info with 0 counts — save raw info and defer
+            -- BuildScanResult until after RecordID/RoomID probes. Some items
+            -- (e.g. 244778) return stale-0 via byItem even when owned.
+            byItemInfo = info
         end
     end
 
@@ -285,7 +283,14 @@ local function ScanItem(itemID)
             local info = catalogStore:ProbeByDecorID(decorID)
             if info then
                 answered.decor = true
-                return BuildScanResult(itemID, info, decorID)
+                local result = BuildScanResult(itemID, info, decorID)
+                -- ProbeByDecorID already persisted owned entries with info.name.
+                if result.isOwned and info.name
+                        and (not catalogStore.GetItemIDFromDecorID
+                            or catalogStore:GetItemIDFromDecorID(decorID) == itemID) then
+                    result._persisted = true
+                end
+                return result
             end
         end
     end
@@ -310,7 +315,7 @@ local function ScanItem(itemID)
         end
     end
 
-    return byItemResult
+    return byItemInfo and BuildScanResult(itemID, byItemInfo) or nil
 end
 
 -- Debounced scan request — coalesces rapid housing events into a single scan
@@ -456,7 +461,7 @@ function CatalogScanner:ScanFullCatalog(callback)
                     end
 
                     -- Write to CatalogStore, the canonical ownership store.
-                    if HA.CatalogStore then
+                    if HA.CatalogStore and not result._persisted then
                         if result.isOwned then
                             -- Full path for owned items
                             HA.CatalogStore:SetOwned(result.itemID, result.name or itemData.name, result.recordID)

@@ -118,12 +118,19 @@ local function ChangedItems()
     return not changedAll and changedCount > 0 and changedSet or nil
 end
 
--- The items whose ownership changed since the last call, or nil when that is not known item by item (a change of
--- the unreported set, ClearAll, a long run of changes, or an update that named none). Starts the next set.
-function CatalogStore:TakeOwnershipChanges()
+-- Snapshots and resets the pending ownership delta for an OWNERSHIP_UPDATED
+-- dispatch so sessions with no TakeOwnershipChanges() drainer never latch
+-- changedAll = true permanently after CHANGED_CAP changes.
+local function ConsumeChangedItems()
     local items = ChangedItems()
     changedSet, changedCount, changedAll = {}, 0, false
     return items
+end
+
+-- The items whose ownership changed since the last call, or nil when that is not known item by item (a change of
+-- the unreported set, ClearAll, a long run of changes, or an update that named none). Starts the next set.
+function CatalogStore:TakeOwnershipChanges()
+    return ConsumeChangedItems()
 end
 
 -------------------------------------------------------------------------------
@@ -190,7 +197,7 @@ function CatalogStore:SetOwned(itemID, name, decorID)
         if batchDepth > 0 then
             batchOwnershipChanged = true
         elseif HA.Events then
-            HA.Events:Fire("OWNERSHIP_UPDATED", ChangedItems())
+            HA.Events:Fire("OWNERSHIP_UPDATED", ConsumeChangedItems())
         end
     end
 end
@@ -286,7 +293,7 @@ function CatalogStore:EndBatch()
 
     if HA.Events then
         if batchOwnershipChanged then
-            HA.Events:Fire("OWNERSHIP_UPDATED", ChangedItems())
+            HA.Events:Fire("OWNERSHIP_UPDATED", ConsumeChangedItems())
         end
         if batchDataChanged then
             HA.Events:Fire("CATALOG_ITEM_UPDATED")
@@ -300,7 +307,7 @@ end
 local function FireClearedUnreported()
     clearFirePending = false
     if HA.Events then
-        HA.Events:Fire("OWNERSHIP_UPDATED", ChangedItems())
+        HA.Events:Fire("OWNERSHIP_UPDATED", ConsumeChangedItems())
     end
 end
 
@@ -647,7 +654,7 @@ function CatalogStore:SetUnreported(itemIDs)
     if batchDepth > 0 then
         batchOwnershipChanged = true
     elseif HA.Events then
-        HA.Events:Fire("OWNERSHIP_UPDATED")
+        HA.Events:Fire("OWNERSHIP_UPDATED", ConsumeChangedItems())
     end
 end
 
@@ -876,7 +883,7 @@ function CatalogStore:ClearAll()
     NoteChanged()
 
     if HA.Events then
-        HA.Events:Fire("OWNERSHIP_UPDATED")
+        HA.Events:Fire("OWNERSHIP_UPDATED", ConsumeChangedItems())
     end
 end
 
@@ -1383,6 +1390,8 @@ function CatalogStore:Initialize()
 
     -- Initialize owned count from full table scan (one-time at startup)
     ownedCount = 0
+    local debugStartup = HA.DevAddon and HA.Addon and HA.Addon.db
+        and HA.Addon.db.profile and HA.Addon.db.profile.debug
     local totalItems = 0
     if ci then
         for itemID, record in pairs(ci) do
@@ -1395,18 +1404,18 @@ function CatalogStore:Initialize()
         end
     end
 
-    local staticCount = 0
-    if HA.DecorMapping then
-        for _ in pairs(HA.DecorMapping) do staticCount = staticCount + 1 end
-    end
+    if debugStartup then
+        local staticCount = 0
+        if HA.DecorMapping then
+            for _ in pairs(HA.DecorMapping) do staticCount = staticCount + 1 end
+        end
 
-    local indexSize = 0
-    for _ in pairs(decorToItemID) do indexSize = indexSize + 1 end
+        local indexSize = 0
+        for _ in pairs(decorToItemID) do indexSize = indexSize + 1 end
 
-    local roomIndexSize = 0
-    for _ in pairs(itemIDToRoom) do roomIndexSize = roomIndexSize + 1 end
+        local roomIndexSize = 0
+        for _ in pairs(itemIDToRoom) do roomIndexSize = roomIndexSize + 1 end
 
-    if HA.Addon then
         HA.Addon:Debug("CatalogStore: Initialized with", totalItems, "items,",
             ownedCount, "owned,", indexSize, "decorID mappings (" .. staticCount .. " static),",
             roomIndexSize, "room mappings,",

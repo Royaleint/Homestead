@@ -3070,6 +3070,7 @@ function VendorIdentity:BuildIndexes()
 end
 
 function VendorIdentity:GetVendor(npcID)
+    if not self.ByMapID then self:BuildIndexes() end
     local canonicalID = self.Aliases and self.Aliases[npcID]
     return self.Vendors[npcID]
         or (canonicalID and self.Vendors[canonicalID])
@@ -3082,6 +3083,7 @@ function VendorIdentity:HasVendor(npcID)
 end
 
 function VendorIdentity:GetAllVendors()
+    if not self.ByMapID then self:BuildIndexes() end
     local vendors = {}
     for _, vendor in pairs(self.Vendors) do
         vendors[#vendors + 1] = vendor
@@ -3122,6 +3124,7 @@ function VendorIdentity:GetAltCopy(npcID)
 end
 
 function VendorIdentity:GetLocationRows(npcID)
+    if not self.LocationRows then self:BuildIndexes() end
     return self.LocationRows[npcID]
 end
 
@@ -3150,6 +3153,6 @@ function VendorIdentity:GetAliasCount()
     return count
 end
 
-VendorIdentity:BuildIndexes()
+-- Indexes build once in VendorData:Initialize() (or lazily on first index read).
 
 return VendorIdentity
