@@ -28,6 +28,10 @@ local lastTooltipFrame = nil     -- Tooltip frame we most recently augmented
 local lastTooltipOwner = nil     -- Owner frame of last decor tooltip (for Shift refresh)
 local lastShiftState = false     -- Previous Shift key state (anti-thrash)
 
+local function DebugEnabled()
+    return HA.DevAddon and HA.Addon and HA.Addon.db and HA.Addon.db.profile.debug
+end
+
 -- Colors
 local COLOR_GREEN = {r = 0, g = 1, b = 0}
 local COLOR_RED = {r = 1, g = 0, b = 0}
@@ -178,8 +182,11 @@ local function AddRequirementsToTooltip(tooltip, itemID, npcID, dedupSet, reputa
                 -- progress-line pattern above). Only rendered when we can
                 -- resolve the player's current rank for this profession.
                 if GetProfessions and GetProfessionInfo then
+                    -- Positional slots (prof1, prof2, archaeology, fishing,
+                    -- cooking) with nil gaps, so ipairs would stop early.
                     local profIndices = { GetProfessions() }
-                    for _, profIndex in ipairs(profIndices) do
+                    for i = 1, 5 do
+                        local profIndex = profIndices[i]
                         if profIndex then
                             local profName, _, skillLevel = GetProfessionInfo(profIndex)
                             if profName == req.profession then
@@ -937,11 +944,15 @@ local function DetectContext(tooltip)
     if owner.isHomesteadPanelIcon then return "panel" end
 
     -- Merchant: only if a merchant is open on its Merchant tab AND the owner is a
-    -- merchant item button. Prevents misclassifying bag/AH/chat tooltips while the
-    -- vendor window is open, and Buyback tooltips, which reuse the same buttons.
+    -- merchant item button (Blizzard's, or a slot Krowi's Extended Vendor UI drew).
+    -- Prevents misclassifying bag/AH/chat tooltips while the vendor window is
+    -- open, and Buyback tooltips, which reuse the same buttons.
     if merchantFrameOpen and MerchantFrame and MerchantFrame.selectedTab == 1 then
         local ownerName = owner.GetName and owner:GetName()
         if ownerName and ownerName:match("^MerchantItem%d+ItemButton$") then
+            return "merchant"
+        end
+        if HA.Overlay and HA.Overlay.IsKrowiMerchantSlot and HA.Overlay.IsKrowiMerchantSlot(owner) then
             return "merchant"
         end
     end
@@ -1146,7 +1157,7 @@ local function AddDecorInfoToTooltip(tooltip, itemLink, gate)
     lastTooltipOwner = tooltip:GetOwner()
 
     -- Debug logging (dev mode only, throttled to avoid spam on repeated tooltip updates)
-    if HA.DevAddon and HA.Addon.db.profile.debug then
+    if DebugEnabled() then
         local debugKey = itemID .. context .. tostring(detailed)
         if debugKey ~= lastDebugKey then
             lastDebugKey = debugKey
@@ -1309,12 +1320,12 @@ end
 -- Note: EventRegistry callbacks receive (ownerID, ...) where ... are the TriggerEvent args
 local function OnHousingCatalogTooltipCreated(ownerID, entryFrame, tooltip)
     -- Debug logging (verbose, dev only)
-    if HA.DevAddon and HA.Addon.db.profile.debug then
+    if DebugEnabled() then
         HA.Addon:Debug("Catalog tooltip callback fired")
     end
 
     if not entryFrame or not tooltip then
-        if HA.DevAddon and HA.Addon.db.profile.debug then
+        if DebugEnabled() then
             HA.Addon:Debug("Catalog tooltip: missing entryFrame or tooltip")
         end
         return
@@ -1327,7 +1338,7 @@ local function OnHousingCatalogTooltipCreated(ownerID, entryFrame, tooltip)
     -- Get entry info from the catalog entry frame
     local entryInfo = entryFrame.entryInfo
     if not entryInfo then
-        if HA.DevAddon and HA.Addon.db.profile.debug then
+        if DebugEnabled() then
             HA.Addon:Debug("Catalog tooltip: no entryInfo on frame")
         end
         return
@@ -1344,7 +1355,7 @@ local function OnHousingCatalogTooltipCreated(ownerID, entryFrame, tooltip)
     end
 
     if type(itemID) ~= "number" then
-        if HA.DevAddon and HA.Addon.db.profile.debug then
+        if DebugEnabled() then
             HA.Addon:Debug("Catalog tooltip: no itemID found in entryInfo")
         end
 
@@ -1385,7 +1396,7 @@ local function OnHousingCatalogTooltipCreated(ownerID, entryFrame, tooltip)
         end
     end
 
-    if HA.DevAddon and HA.Addon.db.profile.debug then
+    if DebugEnabled() then
         HA.Addon:Debug("Catalog tooltip: processing itemID", itemID)
     end
 
@@ -1408,7 +1419,7 @@ local function OnHousingCatalogTooltipCreated(ownerID, entryFrame, tooltip)
         -- priority those corrections never reached this surface.
         local hasSource, renderedFactionsFromSources = AddSourceInfoToTooltip(gatedTooltip, itemID)
         renderedFactions = renderedFactionsFromSources
-        if hasSource and HA.DevAddon and HA.Addon.db.profile.debug then
+        if hasSource and DebugEnabled() then
             HA.Addon:Debug("Catalog tooltip: using Homestead source tables")
         end
 
@@ -1417,7 +1428,7 @@ local function OnHousingCatalogTooltipCreated(ownerID, entryFrame, tooltip)
         if not hasSource and entryInfo.sourceText and entryInfo.sourceText ~= "" then
             renderedFactions = RenderSourceText(gatedTooltip, entryInfo.sourceText, itemID)
             hasSource = true
-            if HA.DevAddon and HA.Addon.db.profile.debug then
+            if DebugEnabled() then
                 HA.Addon:Debug("Catalog tooltip: falling back to Blizzard sourceText")
             end
         end
@@ -1528,9 +1539,11 @@ end
 local function AddReagentUsageLine(gate, count)
     local text
     if count == 1 then
-        text = HA.L["Used in %d known recipe for decor you haven't collected"]
+        text = L["Used in %d known recipe for decor you haven't collected"]
+            or "Used in %d known recipe for decor you haven't collected"
     else
-        text = HA.L["Used in %d known recipes for decor you haven't collected"]
+        text = L["Used in %d known recipes for decor you haven't collected"]
+            or "Used in %d known recipes for decor you haven't collected"
     end
     gate:AddLine(string.format(text, count), COLOR_WHITE.r, COLOR_WHITE.g, COLOR_WHITE.b)
 end
@@ -1546,7 +1559,9 @@ local function OnTooltipSetItem(tooltip, data)
     local itemLink
     if data.guid then
         itemLink = C_Item.GetItemLinkByGUID(data.guid)
-    elseif data.id then
+    end
+    -- A GUID that no longer resolves (item moved or consumed) falls back to the ID.
+    if not itemLink and data.id then
         -- Try to get full item link
         local _, link = C_Item.GetItemInfo(data.id)
         itemLink = link or ("item:" .. data.id)
@@ -1658,6 +1673,7 @@ end
 -------------------------------------------------------------------------------
 
 local function Initialize()
+    if HA.__collisionStandDown then return end
     -- Hook standard item tooltips
     HookTooltips()
 

@@ -723,37 +723,39 @@ end
 -- module's internals to save three table wipes on a path where the catalog is
 -- almost always closed (RefreshVisibleOverlays skips the repaint entirely
 -- then). Getting such a gate wrong reintroduces precisely the staleness above.
-if HA.Events then
-    HA.Events:RegisterCallback("OWNERSHIP_UPDATED", RefreshVisibleOverlays)
-    HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", RefreshAvailabilityOverlays)
-    HA.Events:RegisterCallback("VENDOR_SCANNED", RefreshVisibleOverlays)
-    HA.Events:RegisterCallback("ACTIVE_ENDEAVOR_CHANGED", RefreshAvailabilityOverlays)
-    -- An owned item with no saved record reads live, and a cold catalog's live
-    -- read is a stale zero. When the catalog turns warm nothing else may fire,
-    -- so repaint then (once or twice a session; the repaint is idempotent).
-    HA.Events:RegisterCallback("HS_CATALOG_TRUE_WARM", RefreshVisibleOverlays)
-end
+if not HA.__collisionStandDown then
+    if HA.Events then
+        HA.Events:RegisterCallback("OWNERSHIP_UPDATED", RefreshVisibleOverlays)
+        HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", RefreshAvailabilityOverlays)
+        HA.Events:RegisterCallback("VENDOR_SCANNED", RefreshVisibleOverlays)
+        HA.Events:RegisterCallback("ACTIVE_ENDEAVOR_CHANGED", RefreshAvailabilityOverlays)
+        -- An owned item with no saved record reads live, and a cold catalog's live
+        -- read is a stale zero. When the catalog turns warm nothing else may fire,
+        -- so repaint then (once or twice a session; the repaint is idempotent).
+        HA.Events:RegisterCallback("HS_CATALOG_TRUE_WARM", RefreshVisibleOverlays)
+    end
 
--- Not wired, and not an oversight: CatalogStore:SetSources (the sourceText
--- parse pipeline) fires CATALOG_ITEM_UPDATED rather than any of the above, so
--- a fresh parse can lag this cache. That lag is pre-existing and deferred with
--- rationale in SourceManager.lua's allSourcesCache note — the memo
--- there has the same gap — and useParsedSources defaults false.
+    -- Not wired, and not an oversight: CatalogStore:SetSources (the sourceText
+    -- parse pipeline) fires CATALOG_ITEM_UPDATED rather than any of the above, so
+    -- a fresh parse can lag this cache. That lag is pre-existing and deferred with
+    -- rationale in SourceManager.lua's allSourcesCache note — the memo
+    -- there has the same gap — and useParsedSources defaults false.
 
--- Register external refresher so Overlay:RefreshAll() also updates catalog overlays
-if HA.Overlay then
-    HA.Overlay:RegisterExternalRefresher("catalogBadges", RefreshVisibleOverlays)
-end
+    -- Register external refresher so Overlay:RefreshAll() also updates catalog overlays
+    if HA.Overlay then
+        HA.Overlay:RegisterExternalRefresher("catalogBadges", RefreshVisibleOverlays)
+    end
 
--------------------------------------------------------------------------------
--- Deferred Initialization
--------------------------------------------------------------------------------
+    ---------------------------------------------------------------------------
+    -- Deferred Initialization
+    ---------------------------------------------------------------------------
 
-if C_AddOns.IsAddOnLoaded("Blizzard_HousingDashboard") then
-    OnHousingDashboardLoaded()
-else
-    local eventUtil = _G and _G.EventUtil
-    if eventUtil and eventUtil.ContinueOnAddOnLoaded then
-        eventUtil.ContinueOnAddOnLoaded("Blizzard_HousingDashboard", OnHousingDashboardLoaded)
+    if C_AddOns.IsAddOnLoaded("Blizzard_HousingDashboard") then
+        OnHousingDashboardLoaded()
+    else
+        local eventUtil = _G and _G.EventUtil
+        if eventUtil and eventUtil.ContinueOnAddOnLoaded then
+            eventUtil.ContinueOnAddOnLoaded("Blizzard_HousingDashboard", OnHousingDashboardLoaded)
+        end
     end
 end

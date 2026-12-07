@@ -73,6 +73,7 @@ local timer
 local lastSweepAt
 local emptySince, emptyCount = nil, 0
 local stopped = false
+local isInitialized = false
 
 -------------------------------------------------------------------------------
 -- Sweep
@@ -302,11 +303,15 @@ end
 
 -- fromTimer: an expiry, retry or unknown-expiry timer. Its empty sweep arms
 -- the next retry; an AREA_POIS_UPDATED sweep leaves the next one to events.
-local function RunSweep(fromTimer)
+-- isProbe: the first look after login, when POI data may not be in yet. Its
+-- empty result starts neither the event throttle nor the retry window.
+local function RunSweep(fromTimer, isProbe)
     local now = GetServerTime()
-    lastSweepAt = now
     local maps = GetSweepMaps()
     local detection = maps and HA.PerformanceTrace:Measure("dreamsurge_sweep", #maps, Sweep, maps)
+    if detection or not isProbe then
+        lastSweepAt = now
+    end
 
     if detection then
         emptySince, emptyCount, stopped = nil, 0, false
@@ -318,7 +323,7 @@ local function RunSweep(fromTimer)
         else
             Arm(UNKNOWN_EXPIRY_INTERVAL, false)
         end
-    else
+    elseif not isProbe then
         emptyCount = emptyCount + 1
         emptySince = emptySince or now
         if now - emptySince >= RETRY_WINDOW then
@@ -332,14 +337,19 @@ local function RunSweep(fromTimer)
 end
 
 -- isRetry keeps the empty-sweep series running; any other timer starts a new one.
-function Arm(delay, eventPath, isRetry)
+-- isProbe preserves the login-probe semantics when the initial sweep is deferred by combat.
+function Arm(delay, eventPath, isRetry, isProbe)
     if timer then timer:Cancel() end
     timer = C_Timer.NewTimer(math.max(delay, 0), function()
         timer = nil
+        if InCombatLockdown() then
+            Arm(EVENT_THROTTLE, eventPath, isRetry, isProbe)
+            return
+        end
         if not eventPath and not isRetry then
             emptySince, emptyCount, stopped = nil, 0, false
         end
-        RunSweep(not eventPath)
+        RunSweep(not eventPath, isProbe)
     end)
 end
 
@@ -347,6 +357,10 @@ local function OnAreaPOIsUpdated()
     local now = GetServerTime()
     if heldUntil and now < heldUntil then return end
     if timer or stopped then return end
+    if InCombatLockdown() then
+        Arm(EVENT_THROTTLE, true)
+        return
+    end
     local gap = EVENT_THROTTLE
     if emptyCount > 0 then gap = math.max(gap, RetryDelay(emptyCount)) end
     local wait = lastSweepAt and (lastSweepAt + gap - now) or 0
@@ -367,10 +381,20 @@ function DreamsurgeTracker:GetEffectiveLocation(npcID)
 end
 
 function DreamsurgeTracker:Initialize()
+    if isInitialized then return end
+    isInitialized = true
     local eventFrame = CreateFrame("Frame")
     eventFrame:RegisterEvent("AREA_POIS_UPDATED")
     eventFrame:SetScript("OnEvent", OnAreaPOIsUpdated)
 
     Resolve(GetServerTime())
-    RunSweep(false)
+    C_Timer.After(0, function()
+        if InCombatLockdown() then
+            if not timer then
+                Arm(EVENT_THROTTLE, true, false, true)
+            end
+        else
+            RunSweep(false, true)
+        end
+    end)
 end

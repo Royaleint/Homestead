@@ -205,8 +205,13 @@ end
 
 local function GetVendorFramePoolKey(entry)
     local factionKey = "neutral"
-    if entry.isOppositeFaction and entry.vendor and entry.vendor.faction then
-        factionKey = entry.vendor.faction
+    if entry.isOppositeFaction and entry.vendor then
+        local effectiveFaction = HA.VendorFilter and HA.VendorFilter.GetEffectiveFaction
+            and HA.VendorFilter.GetEffectiveFaction(entry.vendor)
+            or entry.vendor.faction
+        if effectiveFaction then
+            factionKey = effectiveFaction
+        end
     end
 
     local vendorTypeKey = (entry.vendor and entry.vendor.vendorType) or "none"
@@ -221,12 +226,12 @@ end
 local function AcquireVendorFrame(entry)
     local poolKey = GetVendorFramePoolKey(entry)
     local frame = AcquirePooledFrame(vendorFramePool, poolKey, function()
-        return PinFrameFactory:CreateVendorPinFrame(entry.vendor, entry.isOppositeFaction)
+        return PinFrameFactory:CreateVendorPinFrame(entry.vendor, entry.isOppositeFaction, "all")
     end)
     frame.vendor = entry.vendor
     frame.isOppositeFaction = entry.isOppositeFaction
     if PinFrameFactory.RefreshVendorPinCount then
-        PinFrameFactory:RefreshVendorPinCount(frame, entry.vendor)
+        PinFrameFactory:RefreshVendorPinCount(frame, entry.vendor, nil, "all")
     end
     return frame
 end
@@ -251,7 +256,25 @@ function Provider:RenderEntries(vendorPins)
     end
 end
 
+-- A tooltip left on a released pin would outlive it; close it only when it
+-- belongs to one of these pins, so a world map pin tooltip stays open.
+local function CloseTooltipOnActivePins()
+    local VMP = HA.VendorMapPins
+    if not (VMP and VMP.IsPinTooltipOwner) then return end
+    for _, frame in ipairs(activeVendorFrames) do
+        if VMP:IsPinTooltipOwner(frame) then
+            VMP:HidePinTooltip()
+            return
+        end
+    end
+end
+
+function Provider:GetActiveVendorFrames()
+    return activeVendorFrames
+end
+
 function Provider:RemoveAllData()
+    CloseTooltipOnActivePins()
     ReleaseAllNativePins()
     for i = #activeVendorFrames, 1, -1 do
         ReleasePooledFrame(vendorFramePool, activeVendorFrames[i], FlushVendorFrame)
@@ -301,11 +324,9 @@ local function DoRefresh()
         return
     end
 
-    local renderState = VMP:BuildWorldMapRenderState(mapID)
+    local vendorPins = VMP:BuildHybridMinimapVendorPins(mapID)
     Provider:RemoveAllData()
-    if renderState and renderState.vendorPins then
-        Provider:RenderEntries(renderState.vendorPins)
-    end
+    Provider:RenderEntries(vendorPins)
 end
 
 -- Public entry point. Every VendorMapPins-side poke and every canvas-dispatch

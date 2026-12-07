@@ -748,11 +748,11 @@ local function ProjectVendorWithItems(self, vendor, npcID)
     for key, value in pairs(vendor) do
         copy[key] = value
     end
-    copy.items = vendor.items or self:GetVendorItems(npcID or vendor.npcID)
+    copy.items = vendor.items or self:GetVendorItems(vendor.npcID or npcID)
 
     -- A vendor who follows a moving event stands where it is now.
     local tracker = HA.DreamsurgeTracker
-    if tracker and (npcID or vendor.npcID) == tracker.NPC_ID then
+    if tracker and (vendor.npcID or npcID) == tracker.NPC_ID then
         local mapID, x, y = tracker:GetEffectiveLocation(tracker.NPC_ID)
         if mapID then
             copy.mapID, copy.x, copy.y = mapID, x, y
@@ -766,7 +766,7 @@ end
 local function FindVendorRow(self, npcID)
     if HA.VendorIdentity then
         local vendor = HA.VendorIdentity:GetVendor(npcID)
-        if vendor then return vendor, true, npcID end
+        if vendor then return vendor, true, vendor.npcID or npcID end
     end
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         local vendor = HA.EndeavorsData.Vendors[npcID]
@@ -1581,10 +1581,10 @@ function VendorData:BuildScannedIndex()
                         self.ScannedByItemID[itemID] = {}
                         itemCount = itemCount + 1
                     end
-                    table.insert(self.ScannedByItemID[itemID], npcID)
 
                     if not byItem[itemID] then
                         byItem[itemID] = {}
+                        table.insert(self.ScannedByItemID[itemID], npcID)
                     end
                     table.insert(byItem[itemID], item)
                 end

@@ -655,10 +655,8 @@ function CG.Listen()
     end
 end
 
--------------------------------------------------------------------------------
 -- How much of the walk a check must redo. Reads only; a full check takes the level and day when it starts and
 -- the time when it publishes.
--------------------------------------------------------------------------------
 
 local AGE_CAP_SECONDS = 1800
 local lastFullAt, lastLevel, lastDate
@@ -851,4 +849,5 @@ end
 -- Moves at each publish, so a page that cached something built from the walk can tell.
 function CG.WalkGen() return walkGen end
 
-CG.Listen()
+local C = HA.Constants
+if not HA.__collisionStandDown and C and C.IsDecorBrowserAvailable and C.IsDecorBrowserAvailable() then CG.Listen() end

@@ -190,10 +190,14 @@ function HousingAddon:OnInitialize()
     self.db = F.DB:New({ name = addonName, sv = "HomesteadDB", defaults = Constants.Defaults, defaultProfile = true })
 
     -- One-time migration: pin size default was too large for native pin system.
-    -- Old default was 20, runtime clamped to 18. Reset users at either value to 10.
+    -- Old default was 20, runtime clamped to 18. Reset users at either value to 10
+    -- once, then allow explicit user selections of 18 to persist.
     local vt = self.db.profile.vendorTracer
-    if vt and vt.pinIconSize and vt.pinIconSize >= 18 then
-        vt.pinIconSize = 10
+    if vt and not vt.pinIconSizeMigrated then
+        if vt.pinIconSize and vt.pinIconSize >= 18 then
+            vt.pinIconSize = 10
+        end
+        vt.pinIconSizeMigrated = true
     end
 
     -- Initialize minimap button.
@@ -938,6 +942,71 @@ function HousingAddon:Print(...)
     end
     local msg = format("|cFF00FF00[Homestead]|r %s", table.concat(parts, " "))
     print(msg)
+end
+
+-- Shared combat-safe Escape close handler (matches Browser/Window.lua).
+-- Avoids UISpecialFrames taint and protects SetPropagateKeyboardInput during
+-- InCombatLockdown so dialogs never trigger ADDON_ACTION_BLOCKED or trap keys.
+-- Note: frames first built or left with propagation disabled during combat have
+-- keyboard input temporarily disabled until PLAYER_REGEN_ENABLED restores
+-- propagation and keyboard handling while open.
+local safeEscapeFrames = setmetatable({}, { __mode = "k" })
+local safeEscapeCombatFrame
+
+local function IsSafeEscapeInCombat()
+    return InCombatLockdown and InCombatLockdown()
+end
+
+local function SetSafeEscapePropagate(f, on)
+    if not IsSafeEscapeInCombat() then
+        f:SetPropagateKeyboardInput(on)
+    end
+end
+
+local function AssertSafeEscapePropagation(f)
+    if IsSafeEscapeInCombat() then
+        if f.GetPropagateKeyboardInput and not f:GetPropagateKeyboardInput() then
+            f:EnableKeyboard(false)
+        end
+        return
+    end
+    f:SetPropagateKeyboardInput(true)
+    f:EnableKeyboard(true)
+end
+
+function HA.EnableSafeEscapeClose(frame, onClose)
+    if not frame then return end
+
+    safeEscapeFrames[frame] = true
+    if not safeEscapeCombatFrame and CreateFrame then
+        safeEscapeCombatFrame = CreateFrame("Frame")
+        safeEscapeCombatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        safeEscapeCombatFrame:SetScript("OnEvent", function()
+            for f in pairs(safeEscapeFrames) do
+                AssertSafeEscapePropagation(f)
+            end
+        end)
+    end
+
+    AssertSafeEscapePropagation(frame)
+    frame:HookScript("OnShow", AssertSafeEscapePropagation)
+    frame:SetScript("OnKeyDown", function(self, key)
+        if key == "ESCAPE" then
+            SetSafeEscapePropagate(self, false)
+            if onClose then
+                onClose()
+            else
+                self:Hide()
+            end
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0, function()
+                    AssertSafeEscapePropagation(self)
+                end)
+            end
+        else
+            SetSafeEscapePropagate(self, true)
+        end
+    end)
 end
 
 -------------------------------------------------------------------------------

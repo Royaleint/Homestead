@@ -696,7 +696,7 @@ OptionsModel.sections = {
                     if value then
                         CallMapSidePanel("Show")
                     else
-                        CallMapSidePanel("Hide")
+                        CallMapSidePanel("TurnOff")
                     end
                 end,
             },

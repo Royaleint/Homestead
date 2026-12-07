@@ -384,9 +384,16 @@ function ScanPersistence:SaveVendorData(scanData)
         end
     end
 
+    local vendorName = scanData.vendorName
+    if (not vendorName or vendorName == "" or vendorName == "Unknown Vendor")
+            and existingData and existingData.name and existingData.name ~= ""
+            and existingData.name ~= "Unknown Vendor" then
+        vendorName = existingData.name
+    end
+
     local vendorRecord = {
         npcID = scanData.npcID,
-        name = scanData.vendorName,
+        name = vendorName,
         mapID = scanData.mapID,
         coords = scanData.coords,
         faction = scanData.faction or "Neutral",
@@ -467,9 +474,9 @@ function ScanPersistence:SaveVendorData(scanData)
     vendorRecord.expansion = scanData.expansion
 
     -- This scan's own position. StartScan stores 0.5/0.5 when the client gave
-    -- none, so either coordinate at exactly 0.5 means no position.
+    -- none, so that exact pair means no position.
     local scanHasPosition = scanData.coords and scanData.coords.x and scanData.coords.y
-        and scanData.coords.x ~= 0.5 and scanData.coords.y ~= 0.5
+        and not (scanData.coords.x == 0.5 and scanData.coords.y == 0.5)
 
     -- Merge with existing data if present (keep more complete record)
     if existingData then
@@ -684,8 +691,14 @@ function ScanPersistence:SaveVendorData(scanData)
             -- Unknown vendor: flag normally
             local existing = HA.Addon.db.global.noDecorVendors[scanData.npcID]
             local confirmCount = (existing and existing.confirmCount or 0) + 1
+            local noDecorName = vendorRecord.name
+            if (not noDecorName or noDecorName == "" or noDecorName == "Unknown Vendor")
+                    and existing and existing.name and existing.name ~= ""
+                    and existing.name ~= "Unknown Vendor" then
+                noDecorName = existing.name
+            end
             HA.Addon.db.global.noDecorVendors[scanData.npcID] = {
-                name = vendorRecord.name,
+                name = noDecorName,
                 confirmedAt = time(),
                 itemCount = vendorRecord.itemCount,
                 inDatabase = false,

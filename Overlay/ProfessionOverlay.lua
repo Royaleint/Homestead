@@ -131,13 +131,19 @@ end
 -- the Init path, GetElementData().data.recipeInfo on the live-repaint path);
 -- both expose recipeID, learned, and craftable. Returns shouldBadge (bool),
 -- itemID, entry. Smart-filter short-circuit order:
---   1. resolves to décor (else no badge)
---   2. can craft now: recipeInfo.learned == true AND recipeInfo.craftable == true
+--   1. master overlay toggle (profile.overlay.enabled)
+--   2. resolves to décor (else no badge)
+--   3. can craft now: recipeInfo.learned == true AND recipeInfo.craftable == true
 --      — read straight off the row's recipeInfo, ZERO extra C calls. `learned`
 --      subsumes the old profession+skillTier gate, so IsSourceAvailableNow (and
 --      its PlayerMeetsSkillLevel allocation) is no longer on the hot path.
---   3. doesn't own output: not IsOwned(itemID) — cache-only
+--   4. doesn't own output: not IsOwned(itemID) — cache-only
 function M:ShouldBadgeRecipe(recipeInfo)
+    local overlayCfg = HA.Addon and HA.Addon.db and HA.Addon.db.profile and HA.Addon.db.profile.overlay
+    if overlayCfg and overlayCfg.enabled == false then
+        return false
+    end
+
     local recipeID = recipeInfo and recipeInfo.recipeID
     local itemID, entry = self:ResolveDecorForRecipe(recipeID)
     if not itemID then
@@ -380,30 +386,32 @@ end
 -- Index build (file load) + deferred hook install
 -------------------------------------------------------------------------------
 
-BuildIndex()
+if not HA.__collisionStandDown then
+    BuildIndex()
 
-if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Blizzard_Professions") then
-    InstallHook()
-else
-    local eventUtil = _G and _G.EventUtil
-    if eventUtil and eventUtil.ContinueOnAddOnLoaded then
-        eventUtil.ContinueOnAddOnLoaded("Blizzard_Professions", InstallHook)
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Blizzard_Professions") then
+        InstallHook()
+    else
+        local eventUtil = _G and _G.EventUtil
+        if eventUtil and eventUtil.ContinueOnAddOnLoaded then
+            eventUtil.ContinueOnAddOnLoaded("Blizzard_Professions", InstallHook)
+        end
     end
-end
 
--------------------------------------------------------------------------------
--- Event-driven repaint (no new WoW event frame — inter-module only)
--------------------------------------------------------------------------------
+    ---------------------------------------------------------------------------
+    -- Event-driven repaint (no new WoW event frame — inter-module only)
+    ---------------------------------------------------------------------------
 
--- OWNERSHIP_UPDATED fires when a décor is acquired/removed; SOURCE_CACHES_INVALIDATED
--- fires when profession/availability caches change (SourceManager owns the single
--- WoW event frame). We only repaint — no duplicate WoW event registration.
-if HA.Events then
-    HA.Events:RegisterCallback("OWNERSHIP_UPDATED", Repaint)
-    HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", Repaint)
-end
+    -- OWNERSHIP_UPDATED fires when a décor is acquired/removed; SOURCE_CACHES_INVALIDATED
+    -- fires when profession/availability caches change (SourceManager owns the single
+    -- WoW event frame). We only repaint — no duplicate WoW event registration.
+    if HA.Events then
+        HA.Events:RegisterCallback("OWNERSHIP_UPDATED", Repaint)
+        HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", Repaint)
+    end
 
--- Let Overlay:RefreshAll() also drive profession-window badges.
-if HA.Overlay then
-    HA.Overlay:RegisterExternalRefresher("professionBadges", Repaint)
+    -- Let Overlay:RefreshAll() also drive profession-window badges.
+    if HA.Overlay then
+        HA.Overlay:RegisterExternalRefresher("professionBadges", Repaint)
+    end
 end

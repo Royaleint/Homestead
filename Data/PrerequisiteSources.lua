@@ -1,8 +1,8 @@
 --[[
     Homestead - PrerequisiteSources
-    Generated: 2026-11-30 15:29:13
+    Generated: 2026-12-06 14:00:11
     Prerequisite rows: 652
-    Total prerequisite entries: 700
+    Total prerequisite entries: 652
 
     Vendor purchase prerequisites: Blizzard web API rows plus hand-checked additions.
     Used by SourceManager:GetRequirements() as a high-confidence source.
@@ -425,22 +425,22 @@ HA.PrerequisiteSources = {
     [258747] = {{type = "reputation", faction = "Arakkoa Outcasts", standing = "Friendly"}},
     [258748] = {{type = "quest", id = 35273, name = "Hot Seat"}},
     [258749] = {{type = "quest", id = 35896, name = "The Avatar of Terokk"}},
-    [259055] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259056] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259057] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259058] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259059] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259060] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259061] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259062] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259063] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259064] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259065] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259066] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259067] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259068] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259069] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
-    [259070] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}, {type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259055] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259056] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259057] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259058] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259059] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259060] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259061] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259062] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259063] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259064] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259065] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259066] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259067] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259068] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259069] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
+    [259070] = {{type = "promotion", name = "Diablo IV: Lord of Hatred purchase bonus"}},
     [260202] = {{type = "reputation", faction = "Amani Tribe", standing = "Renown 18", factionID = 2696, renownLevel = 18}},
     [260514] = {{type = "reputation", faction = "Amani Tribe", standing = "Renown 18", factionID = 2696, renownLevel = 18}},
     [260515] = {{type = "reputation", faction = "Amani Tribe", standing = "Renown 18", factionID = 2696, renownLevel = 18}},

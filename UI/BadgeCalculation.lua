@@ -1179,7 +1179,8 @@ end
 
 -- Adds one countable vendor to zoneCounts[zoneMapID], creating the entry on
 -- first use. Shared by the continent zone badges and the child-map badges.
-local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter, isOpposite)
+-- oppositeFaction: the faction an opposite-faction spot serves, nil otherwise.
+local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter, oppositeFaction)
     local entry = zoneCounts[zoneMapID]
     if not entry then
         local mapInfo = C_Map.GetMapInfo(zoneMapID)
@@ -1212,12 +1213,10 @@ local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter
     if (stats.total or 0) > 0 then
         entry.vendorCount = entry.vendorCount + 1
 
-        if isOpposite then
+        if oppositeFaction then
             entry.oppositeFactionCount = entry.oppositeFactionCount + 1
-            -- Track the opposite faction for this zone
-            if vendor.faction then
-                entry.dominantFaction = vendor.faction
-            end
+            -- A "Neutral" vendor in a faction zone serves that zone's faction.
+            entry.dominantFaction = oppositeFaction
         end
 
         local hasUncollectedState = stats.hasUncollectedState
@@ -1270,7 +1269,8 @@ function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
                     if canAccess or (isOpposite and showOpposite) then
-                        AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter, isOpposite)
+                        AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter,
+                            isOpposite and VF.GetEffectiveFaction(spot) or nil)
                     end
                 end
             end
@@ -1341,7 +1341,8 @@ function BadgeCalculation:GetChildMapVendorCounts(viewMapID, sourceFilter)
                     local canAccess = VF.CanAccessVendor(spot)
                     local isOpposite = VF.IsOppositeFaction(spot)
                     if canAccess or (isOpposite and showOpposite) then
-                        AddVendorToZoneCounts(childCounts, childMapID, vendor, sourceFilter, isOpposite)
+                        AddVendorToZoneCounts(childCounts, childMapID, vendor, sourceFilter,
+                            isOpposite and VF.GetEffectiveFaction(spot) or nil)
                     end
                 end
             end
@@ -1395,8 +1396,8 @@ function BadgeCalculation:GetContinentVendorCounts(sourceFilter)
     for _, vendor in ipairs(allVendors) do
         if ShouldIncludeVendorInBadgeCounts(vendor)
                 and not VF.ShouldHideVendor(vendor) then
-            -- Get best coordinates (scanned preferred over static)
-            local coords, zoneMapID = VF.GetBestVendorCoordinates(vendor)
+            -- Same zone the zone badges count it under (badgeMapID, roll-up).
+            local coords, zoneMapID = BadgeCalculation.GetVendorBadgeZone(vendor)
 
             -- Only count vendors with valid coordinates
             if coords and zoneMapID then

@@ -266,6 +266,9 @@ local function WaitForBaganator()
 
     waitFrame = CreateFrame("Frame")
     waitFrame:RegisterEvent("ADDON_LOADED")
+    -- Also retried on loading screens: when Baganator loaded before us, no
+    -- later ADDON_LOADED is guaranteed.
+    waitFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
     waitFrame:SetScript("OnEvent", function(self)
         -- ADDON_LOADED fires once per addon and Baganator's own firing is not
         -- a readiness guarantee — its Corner Widget API can still be
@@ -284,10 +287,8 @@ local function WaitForBaganator()
 end
 
 local function Initialize()
-    if IsAddonLoaded("Baganator") then
-        RegisterWidget()
-        return
-    end
+    if HA.__collisionStandDown then return end
+    if IsAddonLoaded("Baganator") and RegisterWidget() then return end
 
     WaitForBaganator()
 end

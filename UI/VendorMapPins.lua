@@ -49,6 +49,7 @@ local ShouldShowOppositeFaction
 local CanAccessVendor
 local IsOppositeFaction
 local GetVendorXY
+local AreValidCoordinates
 local SpotKey
 
 -- Badge/collection helpers delegated to BadgeCalculation (loaded before this file)
@@ -508,6 +509,10 @@ end
 
 function VendorMapPins:CloseInteractivePinTooltip()
     HA.VendorPinTooltips:CloseInteractiveTooltip()
+end
+
+function VendorMapPins:IsPinTooltipOwner(pin)
+    return HA.VendorPinTooltips:IsTooltipPin(pin)
 end
 
 -------------------------------------------------------------------------------
@@ -1028,7 +1033,9 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
             -- Show vendor if accessible OR if opposite faction and setting enabled
             if canAccess or (isOpposite and showOpposite) then
                 -- Try projection with the coordinate source mapID first.
-                -- If that fails and the static mapID differs, retry with static.
+                -- If that fails and the static mapID differs, retry with static;
+                -- the pin then records the static map its position came from.
+                local pinMapID = vendorMapID
                 local ok, projectedX, projectedY, reason = MPP:ProjectVendorPinToZoneView(
                     mapID,
                     vendorMapID,
@@ -1037,16 +1044,17 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
                 )
                 if not ok and staticMapID and staticMapID ~= vendorMapID then
                     local sx, sy = GetVendorXY(vendor)
-                    if sx and sy then
+                    if sx and sy and AreValidCoordinates(sx, sy) then
                         ok, projectedX, projectedY, reason = MPP:ProjectVendorPinToZoneView(
                             mapID, staticMapID, sx, sy)
+                        if ok then pinMapID = staticMapID end
                     end
                 end
                 addedVendors[spotKey] = true
                 if ok then
                     renderState.vendorPins[#renderState.vendorPins + 1] = {
                         vendor = vendor,
-                        mapID = vendorMapID,
+                        mapID = pinMapID,
                         x = projectedX,
                         y = projectedY,
                         reason = reason,
@@ -1147,6 +1155,21 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
 end
 
 VendorMapPins.pinSourceProviders.vendor = { collect = CollectVendorPinRecords }
+
+-- Vendor pins for the HybridMinimap canvas. Like the round minimap it shows
+-- vendors only and ignores the side panel's source filter; only the vendor
+-- toggle in the map filter menu hides them.
+function VendorMapPins:BuildHybridMinimapVendorPins(mapID)
+    local renderState = { mapID = mapID, vendorPins = {} }
+    if not IsMapFilterSourceEnabled("vendor") then return renderState.vendorPins end
+
+    local validMapIDs = { [mapID] = true }
+    for _, childMapID in ipairs(MPP:GetMoreSpecificChildMapIDs(mapID)) do
+        validMapIDs[childMapID] = true
+    end
+    CollectVendorPinRecords(self, mapID, validMapIDs, nil, renderState)
+    return renderState.vendorPins
+end
 
 -------------------------------------------------------------------------------
 -- Drop pin provider
@@ -1489,6 +1512,7 @@ function VendorMapPins:Initialize()
     CanAccessVendor = VendorFilter.CanAccessVendor
     IsOppositeFaction = VendorFilter.IsOppositeFaction
     GetVendorXY = VendorFilter.GetVendorXY
+    AreValidCoordinates = VendorFilter.AreValidCoordinates
     SpotKey = VendorFilter.SpotKey
 
     -- Get settings from saved variables

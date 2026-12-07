@@ -41,7 +41,7 @@ local LINK = Facts.LINK
 local Page = {}
 local st = { type = "achievements" }
 local now, wide = nil, false
-local head, list, empty, torn, asked, cs, static, vend, vendVer, collapse, expand
+local head, list, empty, torn, asked, cs, static, staticGen, vend, vendVer, collapse, expand
 local well, shown, vid
 local Vend, V = {}, {}
 local P, colNow, slide
@@ -67,9 +67,10 @@ local function Continent(mapID)
     return id and conts[id] or nil
 end
 
+-- Rebuilt on the next read after the source data changes.
 local function Statics()
-    if static then return static end
-    static = {}
+    if static and staticGen == CG.SourcesGen() then return static end
+    static, staticGen = {}, CG.SourcesGen()
     for _, t in ipairs(TYPES) do
         local bucket, kind = { by = {} }, KIND[t]
         static[t] = bucket
@@ -458,7 +459,8 @@ local function BuildList(keep, zone)
                 if why then
                     hidden.hidden = hidden.hidden + 1
                     hidden[why] = hidden[why] + 1
-                    if why == "faction" then seen[""] = (seen[""] or 0) + 1 end
+                    local f = why == "faction" and (CG.FactionLabel(id) or "")
+                    if f then seen[f] = (seen[f] or 0) + 1 end
                 else
                     s.pick[#s.pick + 1] = id
                 end
