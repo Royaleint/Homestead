@@ -824,8 +824,13 @@ end
 
 local function GetVendorFramePoolKey(entry)
     local factionKey = "neutral"
-    if entry.isOppositeFaction and entry.vendor and entry.vendor.faction then
-        factionKey = entry.vendor.faction
+    if entry.isOppositeFaction and entry.vendor then
+        local effectiveFaction = HA.VendorFilter and HA.VendorFilter.GetEffectiveFaction
+            and HA.VendorFilter.GetEffectiveFaction(entry.vendor)
+            or entry.vendor.faction
+        if effectiveFaction then
+            factionKey = effectiveFaction
+        end
     end
 
     -- vendorType affects the icon set at frame-create time
@@ -843,17 +848,7 @@ local function GetVendorFramePoolKey(entry)
 end
 
 local function GetBadgeDisplayFactionKey(badgeData)
-    if badgeData and badgeData.dominantFaction then
-        return badgeData.dominantFaction
-    end
-    if badgeData and (badgeData.oppositeFactionCount or 0) > 0 then
-        local playerFaction = UnitFactionGroup("player")
-        if playerFaction == "Alliance" then
-            return "Horde"
-        end
-        return "Alliance"
-    end
-    return "none"
+    return PinFrameFactory:GetBadgeCrestFaction(badgeData) or "none"
 end
 
 -- The pool key used to bake vendorCount/uncollectedCount/

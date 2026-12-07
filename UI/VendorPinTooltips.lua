@@ -246,6 +246,12 @@ function VendorPinTooltips:CloseInteractiveTooltip()
     CloseInteractiveTooltip()
 end
 
+-- Whether the plain or the scrolling pin tooltip is showing for this pin.
+function VendorPinTooltips:IsTooltipPin(pin)
+    return (activeTooltipData ~= nil and activeTooltipData.pin == pin)
+        or (interactiveHover ~= nil and interactiveHover.pin == pin)
+end
+
 -------------------------------------------------------------------------------
 -- Tooltips
 -------------------------------------------------------------------------------
@@ -336,9 +342,10 @@ local function AddPinTooltipItemLine(tooltip, item, options, suffix)
 
     -- vendor-pin tooltips additionally show alternative-source glyphs
     -- trailing the name and the vendor's cost in a right-aligned column.
-    -- Drop-pin tooltips (isVendorContext false/absent) keep the plain
-    -- single-line rendering unchanged.
-    if options and options.isVendorContext then
+    -- Drop-pin tooltips and the details toggle off (showDetails false/absent)
+    -- keep the plain single-line rendering. isVendorContext stays a
+    -- source-filter input only.
+    if options and options.showDetails then
         local sourceIcons = BuildItemSourceIconText(itemID, allSources)
         local costTexts = HA.VendorData
             and HA.VendorData:FormatCostOptions(item and item.cost, item and item.costStatus)
@@ -401,7 +408,8 @@ local function AddVendorWareLines(tooltip, vendor, wares, first, last, itemDetai
             context = "vendorMapPin",
             npcID = vendor.npcID,
             sourceFilter = HA.VendorMapPins:GetActiveSourceFilter(),
-            isVendorContext = itemDetailsEnabled,
+            isVendorContext = true,
+            showDetails = itemDetailsEnabled,
         })
     end
 end
@@ -688,7 +696,7 @@ local function EnsureInteractiveTooltip()
         interactiveThumbHeld = false
         ScheduleInteractiveLeaveCheck()
     end)
-    bar:GetTrack():SetScript("OnLeave", ScheduleInteractiveLeaveCheck)
+    bar:GetTrack():HookScript("OnLeave", ScheduleInteractiveLeaveCheck)
     for _, child in ipairs({ thumb, bar:GetBackStepper(), bar:GetForwardStepper(), box, box.clearButton }) do
         child:HookScript("OnLeave", ScheduleInteractiveLeaveCheck)
     end
@@ -1026,9 +1034,10 @@ function VendorPinTooltips:ShowDropPinTooltip(pin, record)
     -- BadgeCalculation, so it needs its own exclusion guard. The denominator
     -- is the record count, so an item whose ownership we cannot resolve would
     -- otherwise inflate it and read as "0/1 collected" on a room plan.
+    -- Unobtainable items leave the total too, as in BuildDropGroupStats.
     -- The item still gets its tooltip line; only the summary count changes.
     local CS = HA.CatalogStore
-    local collected, locked, excluded = 0, 0, 0
+    local collected, locked, excluded, unobtainable = 0, 0, 0, 0
     for _, itemRecord in ipairs(record.records) do
         -- ent: groups can't rely on the header to name a boss, so each item
         -- line names its own (mobName may still differ between records that
@@ -1044,13 +1053,15 @@ function VendorPinTooltips:ShowDropPinTooltip(pin, record)
             excluded = excluded + 1
         elseif availabilityState == "owned" then
             collected = collected + 1
+        elseif availabilityState == "unobtainable" then
+            unobtainable = unobtainable + 1
         elseif availabilityState == "locked" then
             locked = locked + 1
         end
     end
 
     tooltip:AddLine(" ")
-    BC.AddSummaryLine(tooltip, collected, #record.records - excluded, locked)
+    BC.AddSummaryLine(tooltip, collected, #record.records - excluded - unobtainable, locked)
 
     tooltip:Show()
 end

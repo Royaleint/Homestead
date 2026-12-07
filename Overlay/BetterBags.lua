@@ -193,13 +193,13 @@ end
 
 local function Initialize()
     if HA.__collisionStandDown then return end
-    if IsAddonLoaded("BetterBags") then
-        HookIntegration()
-        return
-    end
+    if IsAddonLoaded("BetterBags") and HookIntegration() then return end
 
     local waitFrame = CreateFrame("Frame")
     waitFrame:RegisterEvent("ADDON_LOADED")
+    -- Also retried on loading screens: when BetterBags loaded before us, no
+    -- later ADDON_LOADED is guaranteed.
+    waitFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
     waitFrame:SetScript("OnEvent", function(self)
         -- ADDON_LOADED firing for BetterBags specifically is not a
         -- readiness guarantee — its AceAddon Events/Constants modules can

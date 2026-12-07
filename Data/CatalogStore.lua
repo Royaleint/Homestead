@@ -686,7 +686,7 @@ end
 
 -- Forward lookup: itemID → decorID (checks runtime record first, then static index)
 function CatalogStore:GetDecorIDFromItemID(itemID)
-    if not itemID then return nil end
+    if not itemID or excludedDecorItems[itemID] then return nil end
     if ci then
         local record = ci[itemID]
         if record and record.decorID and record.decorID ~= 0 then

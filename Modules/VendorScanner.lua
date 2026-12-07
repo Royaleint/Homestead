@@ -40,6 +40,8 @@ local isScanning = false
 local scanFrame = nil
 local pendingScanNpcID = nil      -- NPC ID waiting for MERCHANT_UPDATE
 local pendingScanRetries = 0      -- Retry counter for data loading
+local pendingScanTimer = nil      -- The one fallback/retry timer for the pending scan
+local pendingScanToken = 0        -- Bumped on every schedule and clear; a stale timer sees a newer token
 
 -- Configuration
 local SCAN_BATCH_SIZE = 5      -- Items to scan per frame
@@ -61,6 +63,24 @@ local ContinentToExpansion = Constants.ContinentToExpansion or {}
 -- Note: Requirement scraping (ScrapeItemRequirements, scanTooltip,
 -- RequirementPatterns) was removed — it caused GameTooltipMoneyFrame taint
 -- via SetMerchantItem. sourceText parsing in SourceTextParser.lua supersedes it.
+
+-- UnitName("npc") returns a secret value when unit identity is restricted.
+-- Secret and nil both mean there is no name to compare or store.
+local function ReadNpcName()
+    local name = UnitName("npc")
+    if (issecretvalue and issecretvalue(name)) or not name then return nil end
+    return name
+end
+
+local function ClearPendingScan()
+    if pendingScanTimer then
+        pendingScanTimer:Cancel()
+        pendingScanTimer = nil
+    end
+    pendingScanToken = pendingScanToken + 1
+    pendingScanNpcID = nil
+    pendingScanRetries = 0
+end
 
 -------------------------------------------------------------------------------
 -- Initialization
@@ -115,8 +135,7 @@ function VendorScanner:OnMerchantShow()
     if pendingScanNpcID then
         scannedVendorsThisSession[pendingScanNpcID] = nil
     end
-    pendingScanNpcID = nil
-    pendingScanRetries = 0
+    ClearPendingScan()
 
     -- Check if vendor scanning is enabled
     if HA.Addon and HA.Addon.db and not HA.Addon.db.profile.vendorScanning.enabled then
@@ -146,10 +165,10 @@ function VendorScanner:OnMerchantShow()
         return
     end
 
-    local vendorName = UnitName("npc") or "Unknown Vendor"
+    local vendorName = ReadNpcName()
 
     if HA.DevAddon then
-        HA.Addon:Debug("Merchant NPC ID:", npcID, "Name:", vendorName)
+        HA.Addon:Debug("Merchant NPC ID:", npcID, "Name:", vendorName or "(unavailable)")
     end
 
     -- Resolve NPC ID aliases to canonical ID (e.g., phased variants -> main entry)
@@ -164,7 +183,7 @@ function VendorScanner:OnMerchantShow()
     end
 
     -- Store locale vendor name for cross-reference (runs every visit, not gated by session dedup)
-    if HA.Addon and HA.Addon.db then
+    if vendorName and HA.Addon and HA.Addon.db then
         local locale = GetLocale()
         local normalized = vendorName:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
         local byLocale = HA.Addon.db.global.vendorNameByLocale
@@ -179,7 +198,7 @@ function VendorScanner:OnMerchantShow()
     end
 
     -- Match the shipped vendor by name; a differing NPC ID is recorded as a correction
-    local verification = self:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
+    local verification = vendorName and self:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
     if verification and verification.corrected and HA.DevAddon then
         HA.Addon:Debug("Corrected NPC ID for", vendorName, "from", verification.oldID, "to", verification.newID)
     end
@@ -200,9 +219,20 @@ function VendorScanner:OnMerchantShow()
     pendingScanRetries = 0
 
     -- Also set a fallback timer in case MERCHANT_UPDATE doesn't fire
-    C_Timer.After(0.2, function()
+    self:SchedulePendingScan(npcID, 0.2, "timer_fallback")
+end
+
+-- One timer serves the fallback and every retry: scheduling replaces the
+-- previous timer, so MERCHANT_UPDATE bursts cannot stack retries.
+function VendorScanner:SchedulePendingScan(npcID, delay, source)
+    if pendingScanTimer then pendingScanTimer:Cancel() end
+    pendingScanToken = pendingScanToken + 1
+    local token = pendingScanToken
+    pendingScanTimer = C_Timer.NewTimer(delay, function()
+        if token ~= pendingScanToken then return end
+        pendingScanTimer = nil
         if pendingScanNpcID == npcID then
-            self:TryStartScan(npcID, "timer_fallback")
+            self:TryStartScan(npcID, source)
         end
     end)
 end
@@ -239,19 +269,14 @@ function VendorScanner:TryStartScan(npcID, source)
             if HA.DevAddon then
                 HA.Addon:Debug("Merchant data not ready (attempt", pendingScanRetries, "), retrying...")
             end
-            -- Retry after a short delay
-            C_Timer.After(0.1, function()
-                if pendingScanNpcID == npcID then
-                    self:TryStartScan(npcID, "retry")
-                end
-            end)
+            self:SchedulePendingScan(npcID, 0.1, "retry")
             return
         else
             if HA.DevAddon then
                 HA.Addon:Debug("Merchant data still not ready after 5 attempts, giving up")
             end
             scannedVendorsThisSession[npcID] = nil
-            pendingScanNpcID = nil
+            ClearPendingScan()
             return
         end
     end
@@ -260,7 +285,7 @@ function VendorScanner:TryStartScan(npcID, source)
     if HA.DevAddon then
         HA.Addon:Debug("Starting scan from", source, "- found", numItems, "items")
     end
-    pendingScanNpcID = nil
+    ClearPendingScan()
     self:StartScan(npcID)
 end
 
@@ -271,9 +296,7 @@ function VendorScanner:OnMerchantClosed()
         scannedVendorsThisSession[pendingScanNpcID] = nil
     end
 
-    -- Clear pending scan
-    pendingScanNpcID = nil
-    pendingScanRetries = 0
+    ClearPendingScan()
 
     -- Stop any in-progress scan
     self:StopScan("merchant closed")
@@ -298,7 +321,7 @@ function VendorScanner:StartScan(npcID)
     numItems = math.min(numItems, MAX_ITEMS_TO_SCAN)
 
     -- Get vendor info
-    local vendorName = UnitName("npc") or "Unknown Vendor"
+    local vendorName = ReadNpcName() or "Unknown Vendor"
     local mapID = C_Map.GetBestMapForUnit("player")
     local position = mapID and C_Map.GetPlayerMapPosition(mapID, "player") or nil
 
@@ -856,7 +879,7 @@ function VendorScanner:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
             end
 
             -- Check if coords need updating (placeholder coords or missing)
-            if currentCoords and currentCoords.x ~= 0.5 and currentCoords.y ~= 0.5 then
+            if currentCoords and not (currentCoords.x == 0.5 and currentCoords.y == 0.5) then
                 local needsCoordsUpdate = false
 
                 -- Get existing coords (handles both old coords.x/y and new x/y formats)

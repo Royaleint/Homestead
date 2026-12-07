@@ -356,7 +356,10 @@ local function CreateWhatsNewFrame()
     frame:SetScript("OnHide", function()
         if HA.Addon and HA.Addon.db and frame.shownVersion then
             local globalDB = HA.Addon.db.global
-            globalDB.lastSeenVersion = frame.shownVersion
+            -- A fallback entry older than the one already seen never moves it back.
+            if not CompareVersions(globalDB.lastSeenVersion or "", frame.shownVersion) then
+                globalDB.lastSeenVersion = frame.shownVersion
+            end
             if frame.dontShowCheck and frame.dontShowCheck:GetChecked() then
                 globalDB.suppressWhatsNewUntil = frame.shownVersion
             elseif globalDB.suppressWhatsNewUntil == frame.shownVersion then

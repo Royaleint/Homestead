@@ -515,7 +515,7 @@ function SourceManager:IsSourceAvailableNow(itemID, source)
         local hasProf = self:PlayerHasProfession(data)
         if hasProf == false then
             available = false
-        elseif hasProf == true then
+        elseif hasProf == true and professionDataLoaded then
             local meetsLevel = self:PlayerMeetsSkillLevel(data)
             if meetsLevel == false then
                 available = false
@@ -604,6 +604,17 @@ function SourceManager:GetBestAvailableSource(itemID)
     return nil
 end
 
+-- The name a static source row is known by, per source type.
+local function GetSourceDisplayName(sourceType, data)
+    if not data then return nil end
+    if sourceType == "quest" then return data.questName end
+    if sourceType == "achievement" then return data.achievementName end
+    if sourceType == "profession" then return data.profession end
+    if sourceType == "drop" then return data.mobName end
+    if sourceType == "event" then return data.event end
+    return data.name
+end
+
 -- Get all sources for an item (for items with multiple acquisition methods).
 -- Walks registered providers via getSources(), then appends parsed sources.
 -- Unlike GetSource(), this returns every vendor location emitted by GetVendorSources().
@@ -635,18 +646,31 @@ function SourceManager:GetAllSources(itemID)
         if HA.SourceTextScanner then
             local parsed = HA.SourceTextScanner:GetParsedSource(itemID)
             if parsed and parsed.sources then
-                -- Composite dedupe: sourceType + name + zone
+                -- Composite dedupe: sourceType + name + zone. A static row with
+                -- no zone (quest, achievement, profession) matches any zone.
                 local seen = {}
                 for _, existing in ipairs(sources) do
-                    local key = (existing.type or "") .. "|" .. (existing.data and existing.data.name or "") .. "|" .. (existing.data and existing.data.zone or "")
-                    seen[key] = true
-                    if existing.data and existing.data.altZone then
-                        seen[(existing.type or "") .. "|" .. (existing.data.name or "") .. "|" .. existing.data.altZone] = true
+                    local data = existing.data
+                    local prefix = (existing.type or "") .. "|" .. (GetSourceDisplayName(existing.type, data) or "") .. "|"
+                    seen[prefix .. (data and data.zone or "*")] = true
+                    if data and data.altZone then
+                        seen[prefix .. data.altZone] = true
+                    end
+                    if existing.type == "profession" and data and data.skillTier then
+                        seen["profession|" .. data.skillTier .. "|*"] = true
+                        if data.skillLevel then
+                            seen["profession|" .. data.skillTier .. " (" .. tostring(data.skillLevel) .. ")|*"] = true
+                        end
                     end
                 end
                 for _, s in ipairs(parsed.sources) do
-                    local key = (s.sourceType or "") .. "|" .. (s.name or "") .. "|" .. (s.zone or "")
-                    if not seen[key] then
+                    local prefix = (s.sourceType or "") .. "|" .. (s.name or "") .. "|"
+                    local key = prefix .. (s.zone or "")
+                    local strippedPrefix = s.sourceType == "profession" and s.name
+                        and ("profession|" .. (s.name:gsub("%s*%(%d+%)$", "")) .. "|")
+                        or nil
+                    if not seen[key] and not seen[prefix .. "*"]
+                            and not (strippedPrefix and seen[strippedPrefix .. "*"]) then
                         seen[key] = true
                         sources[#sources + 1] = { type = s.sourceType, data = s, _isParsed = true }
                     end
@@ -1555,7 +1579,7 @@ local SERVER_DATE_STAMP_THROTTLE = 60  -- seconds
 -- own availability-derived caches without duplicating the C_DateAndTime call.
 function SourceManager:GetServerDateStamp()
     local now = GetTime and GetTime() or nil
-    if serverDateStampCache ~= nil and now and serverDateStampCacheTime
+    if now and serverDateStampCacheTime
             and (now - serverDateStampCacheTime) < SERVER_DATE_STAMP_THROTTLE then
         return serverDateStampCache
     end

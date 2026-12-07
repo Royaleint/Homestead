@@ -84,7 +84,7 @@ VendorIdentity.Vendors = {
         expansion = "Classic",
     },
     [2483] = {
-        name = "Jacquilina Dramet",
+        name = "Jaquilina Dramet",
         mapID = 50,
         x = 0.435,
         y = 0.23,

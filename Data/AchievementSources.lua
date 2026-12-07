@@ -1,6 +1,6 @@
 --[[
     Homestead - AchievementSources
-    Generated: 2026-11-22 02:55:36
+    Generated: 2026-12-06 15:45:13
     Total entries: 199
 
     Achievement source data for housing decor items.
@@ -301,6 +301,8 @@ local CATEGORY_EXPANSION = {
     -- Dragonflight
     ["Dragonflight"]     = "Dragonflight",
     ["Dragon Isles"]     = "Dragonflight",
+    -- Shadowlands
+    ["Shadowlands"]      = "Shadowlands",
     -- Battle for Azeroth
     ["Battle for Azeroth"] = "Battle for Azeroth",
     ["War Effort"]       = "Battle for Azeroth",
@@ -322,7 +324,7 @@ local CATEGORY_EXPANSION = {
 
 -- Expansion display order (single source of truth for sort and debug output)
 local EXPANSION_ORDER = {
-    "The War Within", "Midnight", "Dragonflight",
+    "The War Within", "Midnight", "Dragonflight", "Shadowlands",
     "Battle for Azeroth", "Legion", "Wrath of the Lich King",
     "Cross-expansion",
 }
