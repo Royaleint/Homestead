@@ -34,6 +34,7 @@ local SP = HA.ScanPersistence
 
 -- Scanner state
 local scannedVendorsThisSession = {}
+local verifiedVendorsThisSession = {}
 local emptySlotScansThisSession = {}  -- npcID -> completed scans that had empty slots
 local scanQueue = {}
 local isScanning = false
@@ -203,17 +204,31 @@ function VendorScanner:OnMerchantShow()
     local mapID = vendor and vendor.locations and C_Map.GetBestMapForUnit("player")
     local scanKey = mapID and mapID > 0 and (npcID .. ":" .. mapID) or npcID
     -- Check if we've already scanned this listing this session.
+    -- If a prior visit scanned without a readable name or needed a position
+    -- retry for coordinates, allow verification to complete on revisit.
     if scannedVendorsThisSession[scanKey] then
+        if not verifiedVendorsThisSession[scanKey] and vendorName then
+            local verification = self:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
+            if verification and verification.corrected and HA.DevAddon then
+                HA.Addon:Debug("Corrected NPC ID for", vendorName, "from", verification.oldID, "to", verification.newID)
+            end
+            if not (verification and verification.needsPositionRetry) then
+                verifiedVendorsThisSession[scanKey] = true
+            end
+        end
         if HA.DevAddon then
             HA.Addon:Debug("Vendor " .. npcID .. " already scanned this session")
         end
         return
     end
 
-    -- Match the shipped vendor by name; a differing NPC ID is recorded as a correction
+    -- Match the shipped vendor (ID-first, then name); a differing NPC ID is recorded as a correction
     local verification = vendorName and self:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
     if verification and verification.corrected and HA.DevAddon then
         HA.Addon:Debug("Corrected NPC ID for", vendorName, "from", verification.oldID, "to", verification.newID)
+    end
+    if vendorName and not (verification and verification.needsPositionRetry) then
+        verifiedVendorsThisSession[scanKey] = true
     end
 
     -- Mark as scanned for this session
@@ -958,23 +973,19 @@ function VendorScanner:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
             end
 
             -- Check if coords need updating (placeholder coords or missing)
-            if currentCoords and not (currentCoords.x == 0.5 and currentCoords.y == 0.5) then
-                local needsCoordsUpdate = false
+            local existingX = vendor.x or (vendor.coords and vendor.coords.x)
+            local existingY = vendor.y or (vendor.coords and vendor.coords.y)
+            local needsCoordsUpdate = false
+            if not existingX or not existingY then
+                needsCoordsUpdate = true
+            elseif existingX == 0.50 and existingY == 0.50 then
+                needsCoordsUpdate = true
+            elseif existingX == 0.5 and existingY == 0.5 then
+                needsCoordsUpdate = true
+            end
 
-                -- Get existing coords (handles both old coords.x/y and new x/y formats)
-                local existingX = vendor.x or (vendor.coords and vendor.coords.x)
-                local existingY = vendor.y or (vendor.coords and vendor.coords.y)
-
-                -- Check if database has placeholder coords (0.50, 0.50) or no coords
-                if not existingX or not existingY then
-                    needsCoordsUpdate = true
-                elseif existingX == 0.50 and existingY == 0.50 then
-                    needsCoordsUpdate = true
-                elseif existingX == 0.5 and existingY == 0.5 then
-                    needsCoordsUpdate = true
-                end
-
-                if needsCoordsUpdate then
+            if needsCoordsUpdate then
+                if currentCoords and not (currentCoords.x == 0.5 and currentCoords.y == 0.5) then
                     -- Store coordinate update in SavedVariables
                     if not HA.Addon.db.global.coordsUpdates then
                         HA.Addon.db.global.coordsUpdates = {}
@@ -994,6 +1005,8 @@ function VendorScanner:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
                     end
 
                     result.coordsUpdated = true
+                elseif not currentCoords then
+                    result.needsPositionRetry = true
                 end
             end
 
@@ -1020,6 +1033,7 @@ end
 function VendorScanner:ClearScannedData()
     SP:ClearScannedData()
     scannedVendorsThisSession = {}
+    verifiedVendorsThisSession = {}
     emptySlotScansThisSession = {}
 end
 
@@ -1030,6 +1044,7 @@ end
 function VendorScanner:ClearAllData()
     SP:ClearAllData()
     scannedVendorsThisSession = {}
+    verifiedVendorsThisSession = {}
     emptySlotScansThisSession = {}
 end
 

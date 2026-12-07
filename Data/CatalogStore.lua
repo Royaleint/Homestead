@@ -15,8 +15,8 @@
       SetSources()       — _save() + CATALOG_ITEM_UPDATED
       SetRequirements()  — _save() + CATALOG_ITEM_UPDATED
       Save()             — _save() + CATALOG_ITEM_UPDATED
-      OWNERSHIP_UPDATED carries the items changed so far when the change names them, else nothing;
-      TakeOwnershipChanges() hands a listener the same set and starts the next one.
+      OWNERSHIP_UPDATED carries and consumes the items changed so far when the change names them,
+      else nothing; TakeOwnershipChanges() drains any remaining unconsumed set (nil after dispatch).
 
     Batch mode (BeginBatch/EndBatch):
       All per-item events suppressed. EndBatch fires one of each if needed.
@@ -127,8 +127,8 @@ local function ConsumeChangedItems()
     return items
 end
 
--- The items whose ownership changed since the last call, or nil when that is not known item by item (a change of
--- the unreported set, ClearAll, a long run of changes, or an update that named none). Starts the next set.
+-- Drains any unconsumed ownership delta since the last dispatch or call, or nil when already
+-- consumed by OWNERSHIP_UPDATED or not known item by item (unreported set, ClearAll, or cap).
 function CatalogStore:TakeOwnershipChanges()
     return ConsumeChangedItems()
 end
@@ -1390,7 +1390,7 @@ function CatalogStore:Initialize()
 
     -- Initialize owned count from full table scan (one-time at startup)
     ownedCount = 0
-    local debugStartup = HA.DevAddon and HA.Addon and HA.Addon.db
+    local debugStartup = HA.Addon and HA.Addon.db
         and HA.Addon.db.profile and HA.Addon.db.profile.debug
     local totalItems = 0
     if ci then
