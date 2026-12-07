@@ -2,6 +2,33 @@
 
 ---
 
+## Homestead v2.20.1 (12-06-2026)
+
+New vendor decor, faction crests on map pins, and combat fixes.
+
+---
+
+## Vendors
+
+- New decor at Naynar, Telemancer Astrandis, Tai'tasi and Pyxni Pennypocket.
+- Second Chair Pawdo shows a pin in each of his cities, and Zuronar and Lord Candren show both of their locations.
+- More decor now shows the quest, reputation, renown or achievement you need to buy it.
+
+---
+
+## Map
+
+- Opposite-faction vendor pins now show that faction's crest.
+
+---
+
+## Fixes
+
+- Fixed errors and stuck keyboard input when opening, closing or moving Homestead windows or the Homestead Panel during combat.
+- Fixed wrong locations and stock at several vendors.
+
+---
+
 ## Homestead v2.20.0 (12-01-2026)
 
 Holiday and Timewalking vendors, new vendor decor, and collected counts that stay put.
