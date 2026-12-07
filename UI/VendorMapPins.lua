@@ -554,6 +554,13 @@ function VendorMapPins:InvalidateAllCaches()
     lastMinimapMapID = nil
 end
 
+-- Marks only the world map render state dirty without wiping filter-keyed
+-- BadgeCalculation caches (used when switching MapSidePanel source filters).
+function VendorMapPins:MarkWorldMapDirty()
+    lastRenderedWorldMapID = nil
+    worldMapDirty = true
+end
+
 function VendorMapPins:GetZoneVendorCounts(continentMapID, sourceFilter)
     return BC:GetZoneVendorCounts(continentMapID, sourceFilter or GetActiveSourceFilter())
 end

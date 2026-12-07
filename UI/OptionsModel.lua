@@ -94,12 +94,6 @@ local function RequestMinimapRefresh(reason)
     CallVendorMapPins("RequestMinimapRefresh", reason)
 end
 
-local function NotifyOptionsChanged()
-    if HA.OptionsFrame and HA.OptionsFrame.Refresh then
-        HA.OptionsFrame:Refresh()
-    end
-end
-
 function OptionsModel:GetPinPreviewColor()
     if HA.PinFrameFactory and HA.PinFrameFactory.GetPinColor then
         return HA.PinFrameFactory:GetPinColor()
@@ -346,7 +340,6 @@ OptionsModel.sections = {
                     if not vendorTracer then return end
                     vendorTracer.pinColorCustom = { r = r, g = g, b = b }
                     RefreshAllPinColors()
-                    NotifyOptionsChanged()
                 end,
             },
             {

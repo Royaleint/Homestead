@@ -1865,8 +1865,11 @@ function SourceManager:GetItemPresentation(itemID, options)
     -- doesn't match and whose primary source is unavailable falls through to
     -- bestSource) — skipping the probe there would silently wrong the badge.
     -- Standalone callers (tooltips, catalog) were never in scope for the skip.
-    local skipBestSourceProbe = npcID
-        and (context == "badge" or context == "vendorMapPin")
+    local skipBestSourceProbe = (npcID ~= nil
+        and (context == "badge" or context == "vendorMapPin"))
+        or (isOwned and (context == "badge" or context == "vendorMapPin"
+            or context == "dropMapPin" or context == "inventory"
+            or context == "housingDashboard"))
     if not skipBestSourceProbe then
         bestSource, offeredSource, requirementHeld = ScanSources(self, itemID, allSources)
     end
@@ -1876,7 +1879,7 @@ function SourceManager:GetItemPresentation(itemID, options)
     -- non-vendor (catalog) path can't glow "available" on an unobtainable
     -- promo item. Mirrors GetItemAvailabilityState's no-npcID branch.
     local hasPromotionRequirement = false
-    if not npcID and HA.PrerequisiteSources and HA.PrerequisiteSources[itemID] then
+    if not isOwned and not npcID and HA.PrerequisiteSources and HA.PrerequisiteSources[itemID] then
         for _, req in ipairs(HA.PrerequisiteSources[itemID]) do
             if req.type == "promotion" then
                 hasPromotionRequirement = true
@@ -1915,44 +1918,53 @@ function SourceManager:GetItemPresentation(itemID, options)
         end
     end
 
-    local primarySource = self:GetSource(itemID)
-    local preferredSource = nil
-    local desiredType = options.preferredSourceType
-    if desiredType then
-        desiredType = self:NormalizeSourceType(desiredType) or desiredType
-    end
+    local needsDisplaySource = options.preferredSourceType ~= nil
+        or options.preferredSourceData ~= nil
+        or not (context == "badge" or context == "vendorMapPin"
+            or context == "dropMapPin" or context == "inventory"
+            or context == "housingDashboard")
 
-    if options.preferredSourceData then
-        for _, source in ipairs(displaySources) do
-            if source.data == options.preferredSourceData then
-                preferredSource = source
-                break
+    local primarySource, displaySource, sourceType = nil, nil, nil
+    local sourceBadgeAtlas, primarySourceBadgeAtlas = nil, nil
+    if needsDisplaySource then
+        primarySource = self:GetSource(itemID)
+        local preferredSource = nil
+        local desiredType = options.preferredSourceType
+        if desiredType then
+            desiredType = self:NormalizeSourceType(desiredType) or desiredType
+        end
+
+        if options.preferredSourceData then
+            for _, source in ipairs(displaySources) do
+                if source.data == options.preferredSourceData then
+                    preferredSource = source
+                    break
+                end
             end
         end
-    end
 
-    if not preferredSource and desiredType then
-        for _, source in ipairs(displaySources) do
-            local normalizedType = self:NormalizeSourceType(source.type) or source.type
-            if normalizedType == desiredType then
-                preferredSource = source
-                break
+        if not preferredSource and desiredType then
+            for _, source in ipairs(displaySources) do
+                local normalizedType = self:NormalizeSourceType(source.type) or source.type
+                if normalizedType == desiredType then
+                    preferredSource = source
+                    break
+                end
             end
         end
-    end
 
-    local displaySource
-    if normalizedFilter ~= "all" then
-        displaySource = preferredSource or displaySources[1]
-    else
-        displaySource = preferredSource or bestSource or primarySource or displaySources[1]
+        if normalizedFilter ~= "all" then
+            displaySource = preferredSource or displaySources[1]
+        else
+            displaySource = preferredSource or bestSource or primarySource or displaySources[1]
+        end
+        sourceType = displaySource and self:NormalizeSourceType(displaySource.type) or nil
+        local primarySourceType = primarySource and self:NormalizeSourceType(primarySource.type) or nil
+        local sourceBadgeAtlases = HA.Constants and HA.Constants.SourceBadgeAtlas or nil
+        sourceBadgeAtlas = sourceType and sourceBadgeAtlases and sourceBadgeAtlases[sourceType] or nil
+        primarySourceBadgeAtlas = primarySourceType and sourceBadgeAtlases
+            and sourceBadgeAtlases[primarySourceType] or nil
     end
-    local sourceType = displaySource and self:NormalizeSourceType(displaySource.type) or nil
-    local primarySourceType = primarySource and self:NormalizeSourceType(primarySource.type) or nil
-    local sourceBadgeAtlases = HA.Constants and HA.Constants.SourceBadgeAtlas or nil
-    local sourceBadgeAtlas = sourceType and sourceBadgeAtlases and sourceBadgeAtlases[sourceType] or nil
-    local primarySourceBadgeAtlas = primarySourceType and sourceBadgeAtlases
-        and sourceBadgeAtlases[primarySourceType] or nil
 
     -- A reward whose achievement is done but which is not collected has a state of its own with no glow colour, so
     -- the catalog does not fall back to the available glow for it.
@@ -2174,13 +2186,21 @@ end
 -- Inventory render paths already know the slot contains this item.
 -- If the catalog does not report ownership, the item is present but unlearned.
 function SourceManager:GetInventoryItemStatus(itemID)
-    local presentation = self:GetItemPresentation(itemID, "inventory")
-    return presentation and presentation.inventoryStatus or nil
+    if not itemID then return nil end
+    local catalogStore = HA.CatalogStore
+    local isOwned = catalogStore and catalogStore.IsOwned
+        and catalogStore:IsOwned(itemID) == true
+    return isOwned and "owned" or "in_bags_unlearned"
 end
 
+-- Merchant render paths only need ownership status; read-only IsOwnedFresh
+-- preserves cold-cache probing without mid-render OWNERSHIP_UPDATED writes.
 function SourceManager:GetMerchantItemStatus(itemID)
-    local presentation = self:GetItemPresentation(itemID, "merchant")
-    return presentation and presentation.merchantStatus or nil
+    if not itemID then return nil end
+    local catalogStore = HA.CatalogStore
+    local isOwned = catalogStore and catalogStore.IsOwnedFresh
+        and catalogStore:IsOwnedFresh(itemID, true) == true
+    return isOwned and "owned" or "unowned"
 end
 
 -- Return primary source type for an item, normalized to canonical taxonomy.
