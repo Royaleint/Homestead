@@ -848,17 +848,7 @@ local function GetVendorFramePoolKey(entry)
 end
 
 local function GetBadgeDisplayFactionKey(badgeData)
-    if badgeData and badgeData.dominantFaction then
-        return badgeData.dominantFaction
-    end
-    if badgeData and (badgeData.oppositeFactionCount or 0) > 0 then
-        local playerFaction = UnitFactionGroup("player")
-        if playerFaction == "Alliance" then
-            return "Horde"
-        end
-        return "Alliance"
-    end
-    return "none"
+    return PinFrameFactory:GetBadgeCrestFaction(badgeData) or "none"
 end
 
 -- The pool key used to bake vendorCount/uncollectedCount/

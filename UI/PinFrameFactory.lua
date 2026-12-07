@@ -481,6 +481,21 @@ function PinFrameFactory:RefreshBadgePinVisuals(frame, badgeData)
     end
 end
 
+-- The faction crest a badge carries: "Alliance" or "Horde" when every vendor
+-- the badge counts is one the player's faction cannot use, nil otherwise. A
+-- badge that mixes usable and opposite-faction vendors carries no crest.
+function PinFrameFactory:GetBadgeCrestFaction(badgeData)
+    local opposite = badgeData and badgeData.oppositeFactionCount or 0
+    if opposite <= 0 or opposite < (badgeData.vendorCount or 0) then
+        return nil
+    end
+    local faction = badgeData.dominantFaction
+    if faction ~= "Alliance" and faction ~= "Horde" then
+        faction = UnitFactionGroup("player") == "Alliance" and "Horde" or "Alliance"
+    end
+    return faction
+end
+
 function PinFrameFactory:CreateBadgePinFrame(badgeData)
     local frame = CreateFrame("Frame", nil, UIParent)
 
@@ -495,28 +510,19 @@ function PinFrameFactory:CreateBadgePinFrame(badgeData)
     frame.icon:SetSize(iconSize, iconSize)
     frame.icon:SetAtlas("housing-decor-vendor_32", false)
 
-    -- Faction emblem. dominantFaction/oppositeFactionCount>0 resolve to the
-    -- SAME faction classification for every badgeData sharing this frame's
-    -- pool key (GetBadgeFramePoolKey bakes that classification into the key
-    -- itself), so — unlike the icon tint and count text above — this is
-    -- bucket-invariant and does not need a post-acquire refresh.
-    if badgeData.dominantFaction or (badgeData.oppositeFactionCount and badgeData.oppositeFactionCount > 0) then
+    -- Faction emblem, only on a badge whose vendors are all opposite-faction.
+    -- GetBadgeFramePoolKey bakes the same GetBadgeCrestFaction result into
+    -- the pool key, so every badgeData sharing this frame agrees on it and it
+    -- does not need a post-acquire refresh.
+    local crestFaction = self:GetBadgeCrestFaction(badgeData)
+    if crestFaction then
         frame.factionEmblem = frame:CreateTexture(nil, "ARTWORK", nil, 2)
         frame.factionEmblem:SetSize(12, 12)
         frame.factionEmblem:SetPoint("TOPLEFT", frame, "TOPLEFT", -2, 2)
-
-        local factionToShow = badgeData.dominantFaction
-        if not factionToShow then
-            local playerFaction = UnitFactionGroup("player")
-            factionToShow = playerFaction == "Alliance" and "Horde" or "Alliance"
-        end
-
-        if factionToShow == "Alliance" then
+        if crestFaction == "Alliance" then
             frame.factionEmblem:SetAtlas("QuestPortraitIcon-Alliance-small", false)
-        elseif factionToShow == "Horde" then
-            frame.factionEmblem:SetAtlas("QuestPortraitIcon-Horde-small", false)
         else
-            frame.factionEmblem:Hide()
+            frame.factionEmblem:SetAtlas("QuestPortraitIcon-Horde-small", false)
         end
     end
 
