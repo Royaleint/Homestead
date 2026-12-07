@@ -567,12 +567,21 @@ local function JoinPlace(zone, subzone, altZone)
 end
 
 local function PlaceText(data)
+    if data.vendor and data.vendor.locations then return HA.VendorPlaceText(data.vendor) end
     return JoinPlace(Places(data))
 end
 
 -- A vendor's place as every surface shows it: the text of its source line, both spots for a vendor who stands in
 -- two. nil when it has none. Two positions on one map are one zone, so the row's own subzone names its spot.
 function HA.VendorPlaceText(vendor)
+    if vendor.locations and not vendor.isMapLocation then
+        local place
+        for _, site in ipairs(HA.VendorData:GetLocationRows(vendor)) do
+            local zone = MapName(site.mapID, site.zone)
+            place = place and JoinPlace(place, nil, zone) or zone
+        end
+        return place
+    end
     local mapID, zone = vendor.mapID, vendor.zone
     local altMapID, _, _, altZone = HA.VendorData:GetOtherPosition(vendor)
     -- The copy at the second position names the zones in the same order as the vendor's own row.
@@ -764,18 +773,13 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
         tooltip:AddLine("  " .. LabelLine(L["Faction:"] or "Faction:", factionColor .. faction .. "|r"), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     end
 
-    -- Show cost if available (SourceManager includes cost in vendor source data).
-    -- An unresolved cost has no cost table but still shows its status.
-    if source.data.cost or source.data.costStatus == "unresolved" then
+    if source.data.cost then
         local costTexts = FormatCostOptions(source.data.cost, source.data.costStatus)
         if costTexts then
             for _, costStr in ipairs(costTexts) do
                 -- "Vendor Price", not "Cost": Blizzard's native item tooltip can carry a
                 -- "Sell Price" (sell-back) line on the same tooltip; an unqualified "Cost"
                 -- label reads as contradicting it.
-                if costStr == (L["Price unknown"] or "Price unknown") then
-                    costStr = L["Unknown"] or "Unknown"
-                end
                 tooltip:AddLine("  " .. LabelLine(L["Vendor Price:"] or "Vendor Price:", WhiteName(costStr)), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
             end
         end

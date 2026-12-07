@@ -1,8 +1,8 @@
 --[[
     Homestead - PrerequisiteSources
     Generated: 2026-12-06 14:00:11
-    Prerequisite rows: 652
-    Total prerequisite entries: 652
+    Prerequisite rows: 676
+    Total prerequisite entries: 676
 
     Vendor purchase prerequisites: Blizzard web API rows plus hand-checked additions.
     Used by SourceManager:GetRequirements() as a high-confidence source.
@@ -655,6 +655,23 @@ HA.PrerequisiteSources = {
     [285166] = {{type = "reputation", faction = "The Golden Lotus", standing = "Revered", factionID = 1269}},
     ["106901:251494"] = {{type = "reputation", faction = "Dreamweavers", standing = "Friendly", factionID = 1883}},
     ["135459:257394"] = {{type = "reputation", faction = "Talanji's Expedition", standing = "Honored", factionID = 2156}},
+    ["235252:247751"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258306"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258320"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258666"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258667"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258668"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258669"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258766"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258767"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258835"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258836"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["235252:258885"] = {{type = "reputation", faction = "The K'aresh Trust", standing = "Renown 15", factionID = 2658, renownLevel = 15}},
+    ["242723:263224"] = {{type = "reputation", faction = "Magisters", standing = "Host", factionID = 2711}},
+    ["242723:263225"] = {{type = "reputation", faction = "Magisters", standing = "Socialite", factionID = 2711}},
+    ["242726:246692"] = {{type = "reputation", faction = "Shades of the Row", standing = "Host", factionID = 2714}},
+    ["242726:250772"] = {{type = "reputation", faction = "Shades of the Row", standing = "Socialite", factionID = 2714}},
+    ["252043:253251"] = {{type = "quest", id = 39801, name = "The Splintered Fleet"}},
     ["252916:244656"] = {{type = "achievement", id = 62185, name = "Ever Painting"}},
     ["253387:251494"] = {{type = "reputation", faction = "Dreamweavers", standing = "Friendly", factionID = 1883}},
     ["255114:262614"] = {{type = "quest", id = 88994, name = "The Cauldron of Echoes"}},
@@ -664,4 +681,11 @@ HA.PrerequisiteSources = {
     ["255495:273147"] = {{type = "unknown", text = "Requires Ritual Sites Rank 3"}},
     ["255495:273157"] = {{type = "unknown", text = "Requires Ritual Sites Rank 3"}},
     ["255495:273159"] = {{type = "unknown", text = "Requires Ritual Sites Rank 3"}},
+    ["265581:267211"] = {{type = "achievement", id = 62905, name = "Pain of Command"}},
+    ["265581:276316"] = {{type = "achievement", id = 63384, name = "Prepared for a Showdown"}},
+    ["265581:276318"] = {{type = "achievement", id = 62905, name = "Pain of Command"}},
+    ["265581:276321"] = {{type = "achievement", id = 62905, name = "Pain of Command"}},
+    ["265581:276429"] = {{type = "achievement", id = 63384, name = "Prepared for a Showdown"}},
+    ["265581:276432"] = {{type = "achievement", id = 63384, name = "Prepared for a Showdown"}},
+    ["44337:244777"] = {{type = "quest", ids = {26187, 25720}, name = "The Downfall of Marl Wormthorn"}},
 }

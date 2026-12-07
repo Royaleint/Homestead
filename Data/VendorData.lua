@@ -333,16 +333,13 @@ end
 -- Format cost as a display string with icons (e.g., "10|Tgold|t 50|Tsilver|t" or "500 |Tcurrency|t").
 -- Alternative bundles join with a localized "or"; a bundle with several parts
 -- is parenthesized among alternatives. status defaults to cost.status, then
--- legacy. An unresolved cost renders "Price unknown" even when cost is nil.
+-- legacy. Unresolved or missing costs have no display text.
 -- formatBundle optionally replaces the per-bundle formatter: it takes a bundle
 -- and returns its text and part count, as FormatCostBundle does.
 function VendorData:FormatCost(cost, status, formatBundle)
     formatBundle = formatBundle or FormatCostBundle
     status = status or (cost and cost.status) or COST_STATUS_LEGACY
-    if status == COST_STATUS_UNRESOLVED then
-        return L["Price unknown"] or "Price unknown"
-    end
-    if not cost then return nil end
+    if not cost or status == COST_STATUS_UNRESOLVED then return nil end
 
     local text
     if cost.alternatives and #cost.alternatives > 0 then
@@ -359,9 +356,7 @@ function VendorData:FormatCost(cost, status, formatBundle)
             end
         end)
         -- An option with nothing to show cannot be told apart from free.
-        if not renderable then
-            return L["Price unknown"] or "Price unknown"
-        end
+        if not renderable then return nil end
         text = table.concat(options, " " .. (L["or"] or "or") .. " ")
     else
         text = formatBundle(cost)
@@ -659,7 +654,8 @@ function VendorData:GetMergedItemSet(vendor, includeOrderedIDs)
     local orderedItemIDs = includeOrderedIDs and {} or nil
 
     local function AddItem(itemID)
-        if itemID and not excludedDecorItems[itemID] and not itemSet[itemID] then
+        if itemID and not excludedDecorItems[itemID] and not itemSet[itemID]
+                and not self:IsOfferAwaitingMerchantConfirmation(vendor.npcID, itemID) then
             itemSet[itemID] = true
             if orderedItemIDs then
                 orderedItemIDs[#orderedItemIDs + 1] = itemID
@@ -793,6 +789,58 @@ function VendorData:GetVendor(npcID)
     local vendor, copied, foundID = FindVendorRow(self, npcID)
     if copied then return ProjectVendorWithItems(self, vendor, foundID) end
     return vendor
+end
+
+-- Indexed projections for a list-backed vendor, with its canonical row first.
+function VendorData:GetLocationRows(vendor)
+    if vendor and vendor.locations then
+        return HA.VendorIdentity:GetLocationRows(vendor.npcID)
+    end
+end
+
+function VendorData:GetLocationForMap(vendor, mapID)
+    for _, location in ipairs(self:GetLocationRows(vendor) or {}) do
+        if location.mapID == mapID then return location end
+    end
+end
+
+function VendorData:IsValidLocationCoordinates(coords)
+    if type(coords) ~= "table" then return false end
+    local x, y = coords.x, coords.y
+    return type(x) == "number" and type(y) == "number"
+        and x > 0 and x <= 1 and y > 0 and y <= 1 and x ~= 0.5 and y ~= 0.5
+end
+
+-- Older records can pair a missing position with coordinates from the last
+-- city. Accept their pair only close to the shipped spot on that map.
+function VendorData:GetLegacyLocationCoordinates(vendor, record)
+    if not record or record.mapID ~= vendor.mapID then return nil end
+    local coords = record.coords
+    if not coords or not self:IsValidLocationCoordinates(coords) then return nil end
+    local dx, dy = coords.x - vendor.x, coords.y - vendor.y
+    if dx * dx + dy * dy <= 0.02 * 0.02 then return coords end
+end
+
+function VendorData:GetScannedLocationCoordinates(vendor, record)
+    if record and record.locationCoords then
+        local coords = record.locationCoords[vendor.mapID]
+        if self:IsValidLocationCoordinates(coords) then return coords end
+        return nil
+    end
+    return self:GetLegacyLocationCoordinates(vendor, record)
+end
+
+function VendorData:GetPreferredLocation(vendor)
+    local rows = self:GetLocationRows(vendor)
+    if not rows then return vendor end
+    local mapID = C_Map.GetBestMapForUnit("player")
+    for _ = 1, 12 do
+        if not mapID then break end
+        local location = self:GetLocationForMap(vendor, mapID)
+        if location and HA.VendorFilter.CanAccessVendor(location) then return location, true end
+        mapID = HA.MapPinProvider and HA.MapPinProvider:GetParentMapID(mapID)
+    end
+    return rows[1]
 end
 
 -- A vendor by NPC ID in any season: a holiday vendor resolves while its holiday is off too, which GetVendor
@@ -940,7 +988,9 @@ function VendorData:GetVendorsInMap(mapID, anySeason)
             for _, vendor in ipairs(identityVendors) do
                 -- A vendor following a moving event is listed where it is now.
                 if not (trackedMapID and trackedMapID ~= mapID and vendor.npcID == tracker.NPC_ID) then
-                    result[#result + 1] = ProjectVendorWithItems(self, vendor)
+                    local row = ProjectVendorWithItems(self, vendor)
+                    if vendor.locations then row.isMapLocation = true end
+                    result[#result + 1] = row
                     if vendor.npcID then
                         addedNPCs[vendor.npcID] = true
                     end
@@ -1221,6 +1271,7 @@ function VendorData:GetClosestVendorForItem(itemID)
     end
     local ownOnly = first ~= nil
     first = first or vendorList[1]
+    if first.locations then first = ProjectVendorWithItems(self, self:GetPreferredLocation(first)) end
 
     -- Get player's current map and position
     local playerMapID, playerPos = PlayerMapPosition()
@@ -1233,10 +1284,21 @@ function VendorData:GetClosestVendorForItem(itemID)
     -- the position this character can use stands for it when the other is unusable; every vendor then competes on
     -- distance alone.
     local closestVendor, closestIsSecondPosition, closestDistance = nil, false, math.huge
+    local ancestorVendor
     local CanUsePosition = HA.VendorFilter.CanUseVendorPosition
 
     for _, vendor in ipairs(vendorList) do repeat
         if ownOnly and not CanUse(vendor) then break end
+        if vendor.locations then
+            local location, isLocal = self:GetPreferredLocation(vendor)
+            if isLocal and location.mapID ~= playerMapID then
+                ancestorVendor = ancestorVendor or ProjectVendorWithItems(self, location)
+                break
+            end
+            if location.mapID ~= vendor.mapID then
+                vendor = ProjectVendorWithItems(self, location)
+            end
+        end
         local otherMapID, otherX, otherY = self:GetOtherPosition(vendor)
         local skipFirst, skipSecond = false, false
         if otherMapID ~= nil and otherMapID == vendor.mapID then
@@ -1262,7 +1324,7 @@ function VendorData:GetClosestVendorForItem(itemID)
         return GetSecondPositionCopy(self, closestVendor) or closestVendor
     end
 
-    return closestVendor or first
+    return closestVendor or ancestorVendor or first
 end
 
 -- Search vendors by name or zone
@@ -1288,6 +1350,14 @@ function VendorData:SearchVendors(searchText)
                 matched = true
             elseif vendor.notes and vendor.notes:lower():find(lowerSearch, 1, true) then
                 matched = true
+            end
+            if not matched and vendor.locations then
+                for _, site in ipairs(vendor.locations) do
+                    if site.zone:lower():find(lowerSearch, 1, true) or site.subzone:lower():find(lowerSearch, 1, true) then
+                        matched = true
+                        break
+                    end
+                end
             end
             if matched then
                 if not IsHiddenVendor(vendor) then
@@ -1348,7 +1418,7 @@ function VendorData:SearchVendors(searchText)
 end
 
 -- Get all vendors (includes active event vendors; anySeason adds the holiday vendors whose holiday is off)
-function VendorData:GetAllVendors(anySeason)
+function VendorData:GetAllVendors(anySeason, includeLocations)
     local result = {}
     local addedNPCs = {}
 
@@ -1356,7 +1426,17 @@ function VendorData:GetAllVendors(anySeason)
     local staticVendors = HA.VendorIdentity and HA.VendorIdentity:GetAllVendors()
     if staticVendors then
         for _, vendor in ipairs(staticVendors) do
-            result[#result + 1] = ProjectVendorWithItems(self, vendor)
+            local row = ProjectVendorWithItems(self, vendor)
+            result[#result + 1] = row
+            if includeLocations and vendor.locations then
+                row.isMapLocation = true
+                local rows = self:GetLocationRows(vendor)
+                for index = 2, #rows do
+                    local extra = ProjectVendorWithItems(self, rows[index])
+                    extra.isMapLocation = true
+                    result[#result + 1] = extra
+                end
+            end
             if vendor.npcID then
                 addedNPCs[vendor.npcID] = true
             end
@@ -1577,14 +1657,15 @@ function VendorData:BuildScannedIndex()
             for _, item in ipairs(items) do
                 local itemID = self:GetItemID(item)
                 if itemID then
-                    if not self.ScannedByItemID[itemID] then
-                        self.ScannedByItemID[itemID] = {}
-                        itemCount = itemCount + 1
-                    end
-
                     if not byItem[itemID] then
                         byItem[itemID] = {}
-                        table.insert(self.ScannedByItemID[itemID], npcID)
+                        if not self:IsOfferAwaitingMerchantConfirmation(npcID, itemID) then
+                            if not self.ScannedByItemID[itemID] then
+                                self.ScannedByItemID[itemID] = {}
+                                itemCount = itemCount + 1
+                            end
+                            table.insert(self.ScannedByItemID[itemID], npcID)
+                        end
                     end
                     table.insert(byItem[itemID], item)
                 end
@@ -1728,6 +1809,21 @@ end
 -------------------------------------------------------------------------------
 -- Offer Data
 -------------------------------------------------------------------------------
+
+local LAMP_VENDOR_NPC = 105986
+local MAELSTROM_LAVA_LAMP = 257403
+
+-- Remove these display checks and their callers when the disputed offer is confirmed.
+function VendorData:IsOfferAwaitingMerchantConfirmation(npcID, itemID)
+    return itemID == MAELSTROM_LAVA_LAMP and npcID == LAMP_VENDOR_NPC and HA.VendorOffers
+        and HA.VendorOffers.Tombstones[npcID .. ":" .. itemID]
+end
+
+function VendorData:IsVendorSourceAwaitingMerchantConfirmation(itemID, vendorName)
+    if not self:IsOfferAwaitingMerchantConfirmation(LAMP_VENDOR_NPC, itemID) then return false end
+    local vendor = HA.VendorIdentity and HA.VendorIdentity.Vendors[LAMP_VENDOR_NPC]
+    return vendor and vendor.name == vendorName
+end
 
 -- Get the merged offer table for an NPC from VendorOffers.
 -- Returns {[itemID] = offerRecord, ...} with ManualOverrides winning over GeneratedBase,
@@ -2046,10 +2142,8 @@ end
 -- ManualOverrides > GeneratedBase > StagedAdditions precedence merge (which
 -- source's offer record wins is irrelevant to itemID membership). The old
 -- version ran that full merge per npcID, then discarded everything but the
--- itemID keys. It also built a "npcID:itemID" string per item to check
--- against Tombstones, which currently holds exactly 2 pair-specific entries,
--- so building ~2,000 strings to check a 2-entry table was
--- pure waste. This still reads the raw tables directly and still applies
+-- itemID keys. It also built a "npcID:itemID" string per item for every
+-- vendor. This reads the raw tables directly and still applies
 -- both tombstone forms (bare itemID and "npcID:itemID"), so tombstoned
 -- pairs are excluded exactly as before; only npcIDs that actually carry a
 -- pair-specific tombstone pay for the string build.
@@ -2068,7 +2162,6 @@ function VendorData:BuildOfferIndexes()
             pairTombstoneNPCs[tonumber(npcIDText)] = true
         end
     end
-
     local seenNPCs = {}
     local function addNPC(npcID)
         if seenNPCs[npcID] then return end

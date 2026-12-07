@@ -291,7 +291,7 @@ EndeavorsData.Vendors = {
         x = 0.544, y = 0.562,
         zone = "Razorwind Shores",
         altMapID = 2352,
-        altX = 0.5300, altY = 0.3990,
+        altX = 0.5300, altY = 0.3820,
         altZone = "Founder's Point",
         faction = "Neutral",
         currency = "Community Coupons",

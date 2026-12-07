@@ -1240,6 +1240,14 @@ local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter
     end
 end
 
+local function NewLocationContribution(seen, vendor, mapID)
+    if not vendor.locations then return true end
+    local key = vendor.npcID .. ":" .. mapID
+    if seen[key] then return false end
+    seen[key] = true
+    return true
+end
+
 function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
     sourceFilter = NormalizeSourceFilter(sourceFilter)
     local cacheKey = tostring(continentMapID) .. "|" .. sourceFilter .. "|" .. GetAvailabilityDateStamp()
@@ -1248,7 +1256,8 @@ function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
     local zoneCounts = {}
     if not HA.VendorData then return zoneCounts end
 
-    local allVendors = HA.VendorData:GetAllVendors()
+    local allVendors = HA.VendorData:GetAllVendors(nil, true)
+    local seen = {}
     local showOpposite = VF.ShouldShowOppositeFaction()
 
     for _, vendor in ipairs(allVendors) do
@@ -1268,7 +1277,7 @@ function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
                     local isOpposite = VF.IsOppositeFaction(spot)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
-                    if canAccess or (isOpposite and showOpposite) then
+                    if (canAccess or (isOpposite and showOpposite)) and NewLocationContribution(seen, vendor, zoneMapID) then
                         AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter,
                             isOpposite and VF.GetEffectiveFaction(spot) or nil)
                     end
@@ -1328,7 +1337,8 @@ function BadgeCalculation:GetChildMapVendorCounts(viewMapID, sourceFilter)
 
     local showOpposite = VF.ShouldShowOppositeFaction()
 
-    for _, vendor in ipairs(HA.VendorData:GetAllVendors()) do
+    local seen = {}
+    for _, vendor in ipairs(HA.VendorData:GetAllVendors(nil, true)) do
         if ShouldIncludeVendorInBadgeCounts(vendor)
                 and not VF.ShouldHideVendor(vendor) then
             local coords, mapID = VF.GetBestVendorCoordinates(vendor)
@@ -1340,7 +1350,7 @@ function BadgeCalculation:GetChildMapVendorCounts(viewMapID, sourceFilter)
                     local spot = HA.VendorData:GetUsableSpot(vendor)
                     local canAccess = VF.CanAccessVendor(spot)
                     local isOpposite = VF.IsOppositeFaction(spot)
-                    if canAccess or (isOpposite and showOpposite) then
+                    if (canAccess or (isOpposite and showOpposite)) and NewLocationContribution(seen, vendor, childMapID) then
                         AddVendorToZoneCounts(childCounts, childMapID, vendor, sourceFilter,
                             isOpposite and VF.GetEffectiveFaction(spot) or nil)
                     end
@@ -1390,7 +1400,8 @@ function BadgeCalculation:GetContinentVendorCounts(sourceFilter)
     local continentCounts = {}
     if not HA.VendorData then return continentCounts end
 
-    local allVendors = HA.VendorData:GetAllVendors()
+    local allVendors = HA.VendorData:GetAllVendors(nil, true)
+    local seen = {}
     local showOpposite = VF.ShouldShowOppositeFaction()
 
     for _, vendor in ipairs(allVendors) do
@@ -1409,7 +1420,9 @@ function BadgeCalculation:GetContinentVendorCounts(sourceFilter)
                     local isOpposite = VF.IsOppositeFaction(spot)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
-                    if canAccess or (isOpposite and showOpposite) then
+                    local rollup = BadgeCalculation.continentMergesInto[continentMapID]
+                        or BadgeCalculation.continentZoneBadgesOnParent[continentMapID] or continentMapID
+                    if (canAccess or (isOpposite and showOpposite)) and NewLocationContribution(seen, vendor, rollup) then
                         if not continentCounts[continentMapID] then
                             local mapInfo = C_Map.GetMapInfo(continentMapID)
                             continentCounts[continentMapID] = {

@@ -2079,12 +2079,12 @@ local function BuildZoneExpansionRows(zoneMapID, rows)
     if not VendorData or not BC then return end
 
     local VF = HA.VendorFilter
-    local allVendors = VendorData:GetAllVendors(true)
+    local allVendors = VendorData:GetAllVendors(true, true)
     local showOpposite = VF.ShouldShowOppositeFaction()
 
     -- Gather vendors in this zone under the badge count's own key: sibling
     -- merge and sub-zone roll-up both happen inside GetVendorBadgeZone.
-    local zoneVendors = {}
+    local zoneVendors, seenLocations = {}, {}
     for _, vendor in ipairs(allVendors) do
         if not VF.ShouldHideFromPanel(vendor) then
             local coords, badgeZoneMapID = BC.GetVendorBadgeZone(vendor)
@@ -2092,8 +2092,9 @@ local function BuildZoneExpansionRows(zoneMapID, rows)
                 local spot = HA.VendorData:GetUsableSpot(vendor)
                 local canAccess = VF.CanAccessVendor(spot)
                 local isOpposite = VF.IsOppositeFaction(spot)
-                if canAccess or (isOpposite and showOpposite) then
+                if (canAccess or (isOpposite and showOpposite)) and not seenLocations[vendor.npcID] then
                     zoneVendors[#zoneVendors + 1] = spot
+                    if vendor.locations then seenLocations[vendor.npcID] = true end
                 end
             end
         end

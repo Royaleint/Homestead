@@ -268,6 +268,12 @@ VendorIdentity.Vendors = {
         zone = "Darnassus",
         faction = "Alliance",
         expansion = "Classic",
+        notes = "May be absent from the Stormwind Embassy depending on your story progress.",
+        altMapID = 84,
+        altX = 0.562,
+        altY = 0.134,
+        altZone = "Stormwind City",
+        altSubzone = "Stormwind Embassy",
     },
     [50309] = {
         name = "Captain Stonehelm",
@@ -465,6 +471,7 @@ VendorIdentity.Vendors = {
         areaID = 7490,
         faction = "Horde",
         expansion = "Warlords of Draenor",
+        notes = "The Orcish Warlord's Planning Table requires a level 3 garrison.",
     },
     [79812] = {
         name = "Moz'def",
@@ -537,6 +544,16 @@ VendorIdentity.Vendors = {
         faction = "Horde",
         expansion = "Warlords of Draenor",
     },
+    [86683] = {
+        name = "Tai'tasi",
+        mapID = 525,
+        x = 0.52,
+        y = 0.586,
+        zone = "Frostwall",
+        faction = "Horde",
+        expansion = "Warlords of Draenor",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
+    },
     [86776] = {
         name = "Ribchewer",
         mapID = 525,
@@ -545,7 +562,7 @@ VendorIdentity.Vendors = {
         zone = "Frostwall",
         faction = "Horde",
         expansion = "Warlords of Draenor",
-        notes = "Requires Level 2+ Garrison Trading Post. Not always present.",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
     },
     [86777] = {
         name = "Elder Surehide",
@@ -557,7 +574,17 @@ VendorIdentity.Vendors = {
         areaID = 7490,
         faction = "Horde",
         expansion = "Warlords of Draenor",
-        notes = "Garrison vendor. Ribchewer sells the same items.",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
+    },
+    [86778] = {
+        name = "Pyxni Pennypocket",
+        mapID = 525,
+        x = 0.52,
+        y = 0.586,
+        zone = "Frostwall",
+        faction = "Horde",
+        expansion = "Warlords of Draenor",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
     },
     [86779] = {
         name = "Krixel Pinchwhistle",
@@ -567,7 +594,7 @@ VendorIdentity.Vendors = {
         zone = "Frostwall",
         faction = "Horde",
         expansion = "Warlords of Draenor",
-        notes = "Requires Level 3 Garrison Trading Post. Not always present.",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
     },
     [87015] = {
         name = "Kil'rip",
@@ -579,6 +606,7 @@ VendorIdentity.Vendors = {
         areaID = 7490,
         faction = "Horde",
         expansion = "Warlords of Draenor",
+        notes = "Requires Trading Post level 2 and Friendly with the Laughing Skull Orcs.",
     },
     [87200] = {
         name = "Krixel Pinchwhistle",
@@ -588,7 +616,7 @@ VendorIdentity.Vendors = {
         zone = "Lunarfall",
         faction = "Alliance",
         expansion = "Warlords of Draenor",
-        notes = "Requires Level 3 Garrison Trading Post. Not always present.",
+        removed = true,
     },
     [87312] = {
         name = "Vora Strongarm",
@@ -1584,7 +1612,7 @@ VendorIdentity.Vendors = {
         areaID = 15921,
         faction = "Neutral",
         expansion = "Midnight",
-        scanConfirmed = "2026-05-05",
+        scanConfirmed = "2026-12-04",
     },
     [240465] = {
         name = "Lonomia",
@@ -1668,7 +1696,7 @@ VendorIdentity.Vendors = {
         areaID = 16079,
         faction = "Neutral",
         expansion = "Midnight",
-        scanConfirmed = "2026-10-12",
+        scanConfirmed = "2026-12-04",
     },
     [242723] = {
         name = "Apprentice Diell",
@@ -1908,7 +1936,11 @@ VendorIdentity.Vendors = {
         areaID = 15043,
         faction = "Neutral",
         expansion = "The War Within",
-        scanConfirmed = "2026-02-25",
+        scanConfirmed = "2026-12-04",
+        locations = {
+            { mapID = 84, x = 0.5621, y = 0.7691, zone = "Stormwind City", subzone = "The Canals" },
+            { mapID = 85, x = 0.528, y = 0.8895, zone = "Orgrimmar", subzone = "Gates of Orgrimmar" },
+        },
     },
     [252313] = {
         name = "Caspian",
@@ -2180,7 +2212,7 @@ VendorIdentity.Vendors = {
         areaID = 16183,
         faction = "Neutral",
         expansion = "Midnight",
-        scanConfirmed = "2026-11-02",
+        scanConfirmed = "2026-12-04",
     },
     [255101] = {
         name = "Mynde",
@@ -2740,6 +2772,11 @@ VendorIdentity.Vendors = {
         faction = "Neutral",
         expansion = "Midnight",
         scanConfirmed = "2026-06-25",
+        altMapID = 2600,
+        altX = 0.4807,
+        altY = 0.8312,
+        altZone = "Naigtal",
+        altSubzone = "Umbral Base Camp",
     },
     [266188] = {
         name = "Estelia Archtender",
@@ -2975,6 +3012,11 @@ function VendorIdentity:BuildIndexes()
     self.ByExpansion = {}
     self.AltByMapID = {}
     self.AltCopies = {}
+    self.LocationRows = {}
+    local function indexPosition(copy)
+        self.AltByMapID[copy.mapID] = self.AltByMapID[copy.mapID] or {}
+        table.insert(self.AltByMapID[copy.mapID], copy)
+    end
     local function indexVendor(npcID, vendor)
         vendor.npcID = npcID
         if vendor.mapID then
@@ -2998,8 +3040,21 @@ function VendorIdentity:BuildIndexes()
             copy.isAltPosition = true
             if vendor.altFaction then copy.faction, copy.altFaction = vendor.altFaction, vendor.faction end
             self.AltCopies[npcID] = copy
-            self.AltByMapID[copy.mapID] = self.AltByMapID[copy.mapID] or {}
-            table.insert(self.AltByMapID[copy.mapID], copy)
+            indexPosition(copy)
+        end
+        if vendor.locations then
+            local locations = { vendor }
+            self.LocationRows[npcID] = locations
+            for _, site in ipairs(vendor.locations) do
+                local copy = {}
+                for key, value in pairs(vendor) do copy[key] = value end
+                copy.mapID, copy.x, copy.y = site.mapID, site.x, site.y
+                copy.zone, copy.subzone = site.zone, site.subzone
+                copy.areaID, copy.portal, copy.badgeMapID = nil, nil, nil
+                copy.isLocationCopy = true
+                locations[#locations + 1] = copy
+                indexPosition(copy)
+            end
         end
     end
     for npcID, vendor in pairs(self.Vendors) do
@@ -3064,6 +3119,10 @@ end
 function VendorIdentity:GetAltCopy(npcID)
     if not self.AltCopies then self:BuildIndexes() end
     return self.AltCopies[npcID]
+end
+
+function VendorIdentity:GetLocationRows(npcID)
+    return self.LocationRows[npcID]
 end
 
 function VendorIdentity:GetVendorsByExpansion(expansion)

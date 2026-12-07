@@ -1116,10 +1116,10 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
                 scannedFallbackCount = scannedFallbackCount + 1
                 -- Try to get full vendor info from static data, fall back to scanned data
                 local vendor = HA.VendorData:GetVendor(npcID)
-                if vendor then
+                if vendor and not vendor.locations then
                     scannedFallbackProcessedCount = scannedFallbackProcessedCount + 1
                     ProcessVendor(vendor)
-                else
+                elseif not vendor then
                     -- Vendor not in static database - create a temporary vendor object from scanned data
                     local tempVendor = {
                         npcID = npcID,

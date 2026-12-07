@@ -44,7 +44,7 @@
                 displayOrder     = <n>,  -- legacy item order; 999999 for scan-only extras
                 costBuild        = "<build>",  -- earliest live client build this cost is attributed to; informational, not read at runtime; remove or update it whenever you change this row's cost
             },
-            -- isUsable is merchant metadata; isPurchasable is the lock signal when present.
+            -- isUsable is merchant metadata. isPurchasable records whether the scanning character could buy this offer.
             ...
         }
 ]]
@@ -6791,7 +6791,6 @@ local GeneratedBase = {
       price = 0,
       currencies = {{id = 3316, amount = 250}},
       isUsable = true,
-      isPurchasable = false,
       merchantSlot = 9,
       hasExtendedCost = true,
       displayOrder = 3,
@@ -17077,6 +17076,23 @@ local ManualOverrides = {
     [236861] = {
         [246857] = { price = 99999999999 },
     },
+    [240407] = { -- Naynar
+        [263039] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 10 },
+        [263195] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 11 },
+        [263194] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 12 },
+    },
+    [86683] = { -- Tai'tasi
+        [244321] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 1 },
+        [244322] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 2 },
+        [245444] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 3 },
+        [245445] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 4 },
+    },
+    [86778] = { -- Pyxni Pennypocket
+        [244321] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 1 },
+        [244322] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 2 },
+        [245444] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 3 },
+        [245445] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 4 },
+    },
     -- Valdrakken Sconce was tombstoned off Provisioner Aristta,
     -- whose listing was wrong, but nothing was added to its real home -- which left Ironus
     -- Coldsteel with items = {} while keeping his VendorIdentity row, so he pinned on the
@@ -17226,6 +17242,9 @@ local ManualOverrides = {
         [264008] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = false, merchantSlot = 8, hasExtendedCost = true, displayOrder = 5 }, -- (was c3316:250)
         [264170] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = true, displayOrder = 6 }, -- (was c3316:250)
         [264175] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = true, merchantSlot = 6, hasExtendedCost = true, displayOrder = 7 }, -- (was c3316:250)
+        [244349] = { price = 0, currencies = {{id = 3316, amount = 150}}, isUsable = true, displayOrder = 12 },
+        [264486] = { price = 0, currencies = {{id = 3316, amount = 300}}, isUsable = true, displayOrder = 13 },
+        [284357] = { price = 0, currencies = {{id = 3316, amount = 600}}, isUsable = true, displayOrder = 14 },
     },
     -- 2026-08-15: 12.1 rebalanced TWW-era CURRENCY prices downward. These 40
     -- rows are corrected from two live 12.1.0.69299 scans, 12 vendors in total
@@ -18450,6 +18469,14 @@ local ManualOverrides = {
 
 -- TOMBSTONES: bare itemID or "npcID:itemID" string key to suppress from all offer output.
 local Tombstones = {
+    -- Kelsey's lamp listing is disputed. On merchant confirmation, remove this entry and
+    -- the IsOfferAwaitingMerchantConfirmation display checks in VendorData and its callers.
+    ["105986:257403"] = true,
+    -- Krixel's decor stock belongs to Frostwall (86779).
+    ["87200:244321"] = true,
+    ["87200:244322"] = true,
+    ["87200:245444"] = true,
+    ["87200:245445"] = true,
     -- Draenor Cookpot was the one row kept from Brakoss while nine
     -- siblings were removed, and the same evidence refutes it. The 2026-08-23 scan
     -- (client 12.1.0.69404) shows Shadow-Sage Brakoss selling exactly three items and this
