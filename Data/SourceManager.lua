@@ -1853,23 +1853,18 @@ function SourceManager:GetItemPresentation(itemID, options)
 
     local allSources = self:GetAllSources(itemID) or EMPTY_SOURCES
     local bestSource, offeredSource, requirementHeld = nil, nil, nil
-    -- Scoped to exactly the contexts
-    -- verified to never read bestSource/displaySource/sourceType off the
-    -- returned presentation — badge recounts (UI/BadgeCalculation.lua, only
-    -- reads isOwned/availabilityState/blockerLabels) and vendor map-pin
-    -- tooltips (UI/VendorPinTooltips.lua AddPinTooltipItemLine, only reads
-    -- availabilityState). The side-panel
-    -- "sidePanel" context is explicitly EXCLUDED: PopulateItemResultRow (UI/MapSidePanel.lua) reads
-    -- presentation.displaySource/sourceBadgeAtlas, and that path is reachable
-    -- with npcID set (a vendor-scoped search result whose preferred source
-    -- doesn't match and whose primary source is unavailable falls through to
-    -- bestSource) — skipping the probe there would silently wrong the badge.
-    -- Standalone callers (tooltips, catalog) were never in scope for the skip.
+    -- Aggregate-only contexts verified never to read bestSource, displaySource,
+    -- primarySource, sourceType, or sourceBadgeAtlas off the returned presentation:
+    -- badge recounts (BadgeCalculation), vendor/drop map-pin tooltips
+    -- (VendorPinTooltips), inventory status, and housingDashboard.
+    -- "sidePanel", "catalog", "merchant", and "standard" are explicitly excluded
+    -- because they read displaySource/sourceBadgeAtlas.
+    local isAggregateOnlyContext = context == "badge" or context == "vendorMapPin"
+        or context == "dropMapPin" or context == "inventory"
+        or context == "housingDashboard"
     local skipBestSourceProbe = (npcID ~= nil
         and (context == "badge" or context == "vendorMapPin"))
-        or (isOwned and (context == "badge" or context == "vendorMapPin"
-            or context == "dropMapPin" or context == "inventory"
-            or context == "housingDashboard"))
+        or (isOwned and isAggregateOnlyContext)
     if not skipBestSourceProbe then
         bestSource, offeredSource, requirementHeld = ScanSources(self, itemID, allSources)
     end
@@ -1920,9 +1915,7 @@ function SourceManager:GetItemPresentation(itemID, options)
 
     local needsDisplaySource = options.preferredSourceType ~= nil
         or options.preferredSourceData ~= nil
-        or not (context == "badge" or context == "vendorMapPin"
-            or context == "dropMapPin" or context == "inventory"
-            or context == "housingDashboard")
+        or not isAggregateOnlyContext
 
     local primarySource, displaySource, sourceType = nil, nil, nil
     local sourceBadgeAtlas, primarySourceBadgeAtlas = nil, nil
