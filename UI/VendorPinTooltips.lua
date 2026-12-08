@@ -300,7 +300,7 @@ local function BuildItemSourceIconText(itemID, sources)
     return "  " .. table.concat(parts, " ")
 end
 
-local function AddPinTooltipItemLine(tooltip, item, options, suffix)
+local function FormatPinTooltipItemLine(item, options, suffix)
     local itemID = item and item.itemID
     local resolvedName = (item and item.name) or (itemID and C_Item.GetItemInfo(itemID))
     -- name genuinely unresolved (not just "item has no .name override") —
@@ -350,16 +350,42 @@ local function AddPinTooltipItemLine(tooltip, item, options, suffix)
         local costTexts = HA.VendorData
             and HA.VendorData:FormatCostOptions(item and item.cost, item and item.costStatus)
         local costText = costTexts and costTexts[1]
-        if costText then
-            tooltip:AddDoubleLine(lineText .. sourceIcons, costText, lr, lg, lb, 1, 0.82, 0)
-        else
-            tooltip:AddLine(lineText .. sourceIcons, lr, lg, lb)
-        end
-    else
-        tooltip:AddLine(lineText, lr, lg, lb)
+        return {
+            text = lineText .. sourceIcons,
+            costText = costText,
+            lr = lr,
+            lg = lg,
+            lb = lb,
+            availabilityState = availabilityState,
+        }
     end
 
-    return availabilityState
+    return {
+        text = lineText,
+        costText = nil,
+        lr = lr,
+        lg = lg,
+        lb = lb,
+        availabilityState = availabilityState,
+    }
+end
+
+local function AddPinTooltipItemLine(tooltip, item, options, suffix, rowCache)
+    local row = rowCache and item and rowCache[item]
+    if not row then
+        row = FormatPinTooltipItemLine(item, options, suffix)
+        if rowCache and item then
+            rowCache[item] = row
+        end
+    end
+
+    if row.costText then
+        tooltip:AddDoubleLine(row.text, row.costText, row.lr, row.lg, row.lb, 1, 0.82, 0)
+    else
+        tooltip:AddLine(row.text, row.lr, row.lg, row.lb)
+    end
+
+    return row.availabilityState
 end
 
 -- "Show Pin Decor Details" toggle (default ON) gates the whole
@@ -403,18 +429,20 @@ local function AddVendorHeaderLines(tooltip, vendor, isOpposite)
     end
 end
 
-local function AddVendorWareLines(tooltip, vendor, wares, first, last, itemDetailsEnabled)
+local function AddVendorWareLines(tooltip, vendor, wares, first, last, itemDetailsEnabled, rowCache)
     tooltip:AddLine(" ")
     tooltip:AddLine("Decor Sold:", 1, 1, 0)
 
+    local sourceFilter = HA.VendorMapPins:GetActiveSourceFilter()
+    local lineOptions = {
+        context = "vendorMapPin",
+        npcID = vendor.npcID,
+        sourceFilter = sourceFilter,
+        isVendorContext = true,
+        showDetails = itemDetailsEnabled,
+    }
     for index = first, last do
-        AddPinTooltipItemLine(tooltip, wares[index], {
-            context = "vendorMapPin",
-            npcID = vendor.npcID,
-            sourceFilter = HA.VendorMapPins:GetActiveSourceFilter(),
-            isVendorContext = true,
-            showDetails = itemDetailsEnabled,
-        })
+        AddPinTooltipItemLine(tooltip, wares[index], lineOptions, nil, rowCache)
     end
 end
 
@@ -477,8 +505,9 @@ end
 -- The caller clears the frame and sizes it first, so wrapped lines fold to that size.
 local function AddInteractiveLines(hover, list, first, last, measuring)
     local frame = interactiveTooltip
+    hover.rowCache = hover.rowCache or {}
     AddVendorHeaderLines(frame, hover.vendor, hover.isOpposite)
-    AddVendorWareLines(frame, hover.vendor, list, first, last, hover.itemDetailsEnabled)
+    AddVendorWareLines(frame, hover.vendor, list, first, last, hover.itemDetailsEnabled, hover.rowCache)
     if measuring then return end
     if #list == 0 then
         frame:AddLine(HA.L["No items found"], 0.7, 0.7, 0.7, true)
@@ -727,6 +756,7 @@ local function ShowInteractiveVendorTooltip(pin, vendor, allItems, itemDetailsEn
     if isRebuild and current and current.pin == pin and current.vendor == vendor and frame:IsShown() then
         current.active = activeTooltipData
         current.wares = allItems
+        current.rowCache = {}
         current.itemDetailsEnabled = itemDetailsEnabled
         current.isOpposite = isOpposite
         BuildWareSearchText(current)

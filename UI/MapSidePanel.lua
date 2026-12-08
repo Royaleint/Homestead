@@ -4757,12 +4757,12 @@ function MapSidePanel:SetSourceFilter(sourceFilter)
 
     UpdateSourceFilterDropdownText()
 
-    -- Continent/world badges now honor the filter, so invalidate caches
-    -- unconditionally on filter change (the prior zone-only gate at this site
-    -- was a workaround for the unfiltered higher-level paths). Also kick a
-    -- world-map repaint when the map is currently open so pins/badges update
-    -- in place rather than waiting for the next map re-open.
-    if HA.VendorMapPins and HA.VendorMapPins.InvalidateAllCaches then
+    -- Every filter-sensitive cache in BadgeCalculation is already keyed by
+    -- sourceFilter; mark only the world-map render state dirty so warm caches
+    -- survive filter switches without flashing "...".
+    if HA.VendorMapPins and HA.VendorMapPins.MarkWorldMapDirty then
+        HA.VendorMapPins:MarkWorldMapDirty()
+    elseif HA.VendorMapPins and HA.VendorMapPins.InvalidateAllCaches then
         HA.VendorMapPins:InvalidateAllCaches()
     elseif BC and BC.InvalidateAllCaches then
         BC:InvalidateAllCaches()

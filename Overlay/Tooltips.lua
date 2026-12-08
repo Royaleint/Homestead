@@ -233,12 +233,15 @@ end
 -- Uses C_TooltipInfo.GetItemByID() to read structured tooltip lines without
 -- needing to scan a rendered tooltip frame (works for any tooltip type).
 -- Returns a table of parsed requirement objects suitable for GetRequirementProgress().
-local function GetItemReputationRequirements(itemID)
+local function GetItemReputationRequirements(itemID, existingTooltipData)
     local reqs = {}
     if not itemID then return reqs end
-    if not C_TooltipInfo or not C_TooltipInfo.GetItemByID then return reqs end
 
-    local tooltipData = C_TooltipInfo.GetItemByID(itemID)
+    local tooltipData = existingTooltipData
+    if not (tooltipData and tooltipData.lines) then
+        if not C_TooltipInfo or not C_TooltipInfo.GetItemByID then return reqs end
+        tooltipData = C_TooltipInfo.GetItemByID(itemID)
+    end
     if not tooltipData or not tooltipData.lines then return reqs end
 
     for _, lineData in ipairs(tooltipData.lines) do
@@ -1137,7 +1140,7 @@ end
 
 -- gate: optional header gate from the caller, shared with the reagent line
 -- so both render under one [Homestead] header.
-local function AddDecorInfoToTooltip(tooltip, itemLink, gate)
+local function AddDecorInfoToTooltip(tooltip, itemLink, gate, tooltipData)
     if not itemLink then return end
 
     -- Check if tooltip additions are enabled
@@ -1238,9 +1241,13 @@ local function AddDecorInfoToTooltip(tooltip, itemLink, gate)
     end
 
 
-    -- Query item's reputation/renown requirements from Blizzard's tooltip data.
-    -- Blizzard renders these natively above our section; we add progress lines below.
-    local itemReqs = GetItemReputationRequirements(itemID)
+    -- Query item's reputation/renown requirements from Blizzard's tooltip data
+    -- only when requirement display is enabled; reuse caller-provided tooltipData
+    -- to avoid redundant C_TooltipInfo.GetItemByID() calls.
+    local itemReqs = nil
+    if not db or db.showRequirements ~= false then
+        itemReqs = GetItemReputationRequirements(itemID, tooltipData)
+    end
 
     -- Add source info (if enabled - default true)
     -- renderedFactions tracks which factions already have progress lines from
@@ -1410,7 +1417,11 @@ local function OnHousingCatalogTooltipCreated(ownerID, entryFrame, tooltip)
     local gatedTooltip = CreateHeaderGate(tooltip)
 
     -- Query item's reputation/renown requirements from Blizzard's tooltip data
-    local itemReqs = GetItemReputationRequirements(itemID)
+    -- only when requirement display is enabled.
+    local itemReqs = nil
+    if not db or db.showRequirements ~= false then
+        itemReqs = GetItemReputationRequirements(itemID)
+    end
 
     -- Add source info (ownership is already shown by the catalog UI)
     -- Only show if enabled (default true)
@@ -1507,7 +1518,7 @@ function HA.SetManagedItemTooltip(tooltip, itemID)
     end
 
     local _, link = C_Item.GetItemInfo(itemID)
-    AddDecorInfoToTooltip(tooltip, link or ("item:" .. itemID))
+    AddDecorInfoToTooltip(tooltip, link or ("item:" .. itemID), nil, data)
 
     -- Cold cache: the manual path has no client-side refresh when item data
     -- streams in, so re-run the owner's OnEnter once it loads (re-entry finds
@@ -1577,7 +1588,7 @@ local function OnTooltipSetItem(tooltip, data)
         -- its own.
         local reagentCount = GetReagentUsageCount(itemLink)
         local gate = (reagentCount > 0) and CreateHeaderGate(tooltip) or nil
-        AddDecorInfoToTooltip(tooltip, itemLink, gate)
+        AddDecorInfoToTooltip(tooltip, itemLink, gate, data)
         if reagentCount > 0 then
             AddReagentUsageLine(gate, reagentCount)
         end

@@ -21,6 +21,8 @@ local frame
 local list        -- Foundry.List controller for the options scroll area
 local navButtons = {}
 local activeSection = "general"
+local lastRenderedSection = nil
+local lastRenderedRows = nil
 local rowControlCache = {}
 local sectionHeaderRows = {}
 local sectionDescriptionRows = {}
@@ -516,6 +518,25 @@ function OptionsFrame:IsShown()
     return frame and frame:IsShown() and true or false
 end
 
+local function SameRowList(a, b)
+    if not a or not b or #a ~= #b then
+        return false
+    end
+    for i = 1, #a do
+        if a[i] ~= b[i] then
+            return false
+        end
+    end
+    return true
+end
+
+local function RefreshVisibleRow(rowFrame)
+    local child = rowFrame and rowFrame.homesteadOptionsChild
+    if child and child.homesteadRefresh then
+        child:homesteadRefresh()
+    end
+end
+
 function OptionsFrame:ShowSection(sectionKey)
     if HA.__collisionStandDown then return end
     self:Initialize()
@@ -553,6 +574,13 @@ function OptionsFrame:ShowSection(sectionKey)
         end
     end
 
+    if lastRenderedSection == activeSection and SameRowList(rows, lastRenderedRows) and list.ForEachFrame then
+        list:ForEachFrame(RefreshVisibleRow)
+        return
+    end
+
+    lastRenderedSection = activeSection
+    lastRenderedRows = rows
     list:SetData(rows)
 end
 

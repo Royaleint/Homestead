@@ -101,12 +101,23 @@ end
 -- anything requested mid-dispatch lands in pendingUpdates for the NEXT pass
 -- (RequestUpdate's own "schedule if not already scheduled" logic, unchanged,
 -- already guarantees a pass will run to pick it up).
+local pendingSnapshot = {}
+local processingPending = false
+
 function Events:ProcessPendingUpdates()
     updateScheduled = false
 
     local currentTime = GetTime()
 
-    local snapshot = {}
+    local snapshot
+    local ownedSnapshot = not processingPending
+    if ownedSnapshot then
+        processingPending = true
+        snapshot = pendingSnapshot
+    else
+        snapshot = {}
+    end
+
     local snapshotCount = 0
     for updateType, isPending in pairs(pendingUpdates) do
         if isPending then
@@ -142,6 +153,13 @@ function Events:ProcessPendingUpdates()
             end
         end
     end
+
+    if ownedSnapshot then
+        for i = snapshotCount, 1, -1 do
+            snapshot[i] = nil
+        end
+        processingPending = false
+    end
 end
 
 -- Execute callbacks for an update type
@@ -150,7 +168,7 @@ function Events:ExecuteUpdate(updateType)
     if callbacks then
         for _, callback in pairs(callbacks) do
             local success, err = pcall(callback)
-            if not success then
+            if not success and HA.Addon then
                 HA.Addon:Debug("Error in update callback for", updateType, ":", err)
             end
         end
@@ -212,11 +230,8 @@ function Events:Fire(eventName, ...)
     end
     local callbacks = eventCallbacks[eventName]
     if callbacks then
-        local args = {...}
         for _, callback in pairs(callbacks) do
-            local success, err = pcall(function()
-                callback(unpack(args))
-            end)
+            local success, err = pcall(callback, ...)
             if not success and HA.Addon then
                 HA.Addon:Debug("Error in event callback for", eventName, ":", err)
             end

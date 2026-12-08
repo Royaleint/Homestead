@@ -304,8 +304,8 @@ end
 function VendorTracer:Initialize()
     if isInitialized then return end
 
-    -- Initialize VendorData if available
-    if VendorData and VendorData.Initialize then
+    -- Initialize VendorData if not already initialized by core OnEnable
+    if VendorData and not VendorData.isInitialized and VendorData.Initialize then
         VendorData:Initialize()
     end
 
