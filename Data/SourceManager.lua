@@ -115,9 +115,10 @@ local professionDataLoaded = false
 -- call sites repo-wide (SourceManager.lua:422/1423/2501, MapSidePanel.lua,
 -- Tooltips.lua x2) were verified read-only over the returned array -- caching
 -- and sharing the same table object across every caller is safe. Wiped in
--- InvalidateAllSourceCaches (rep/quest/achievement/holiday triggers), the
--- narrower InvalidateSourcesMemo (decor-bearing vendor scans and
--- the /hs clear* paths), and RefreshMapPins.
+-- InvalidateAllSourceCaches (rep/quest/achievement/holiday triggers, and the
+-- developer-tool data clears through ScanPersistence's RefreshMapPins) and in
+-- the narrower InvalidateSourcesMemo (vendor scans that change decor or cost
+-- evidence, the entry cap and the end of a badge prewarm pass).
 --
 -- useParsedSources's parsed
 -- sources are read inside GetAllSources below but written by a SEPARATE path
