@@ -15,8 +15,8 @@
       SetSources()       — _save() + CATALOG_ITEM_UPDATED
       SetRequirements()  — _save() + CATALOG_ITEM_UPDATED
       Save()             — _save() + CATALOG_ITEM_UPDATED
-      OWNERSHIP_UPDATED carries and consumes the items changed so far when the change names them,
-      else nothing; TakeOwnershipChanges() drains any remaining unconsumed set (nil after dispatch).
+      OWNERSHIP_UPDATED carries the items changed in that dispatch when the change names them, else nothing;
+      TakeOwnershipChanges() hands a listener the items changed since the last drain and starts the next set.
 
     Batch mode (BeginBatch/EndBatch):
       All per-item events suppressed. EndBatch fires one of each if needed.
@@ -97,40 +97,46 @@ local housingSubclassCache = {}
 local unreported = {}
 local clearFirePending = false
 
--- Session-only: the items whose ownership changed since TakeOwnershipChanges was last called, so a listener that
--- keeps per-item answers can redo only those. A change that names no item (the unreported set, ClearAll) or
--- more items than the cap is a change of everything and keeps none.
-local changedSet, changedCount, changedAll = {}, 0, false
+-- Session-only ownership delta tracking, split between two bounded accumulators:
+--   1. Per-event payload (eventSet/eventCount/eventAll): items changed in the upcoming OWNERSHIP_UPDATED
+--      dispatch, consumed on every dispatch so zero-drainer sessions always receive precise event payloads
+--      and never latch eventAll across dispatches.
+--   2. Drain accumulator (drainSet/drainCount/drainAll): items changed since TakeOwnershipChanges() was last
+--      called, capped at CHANGED_CAP and preserving unknown/all invalidations (unreported set, ClearAll, cap)
+--      until drained.
 local CHANGED_CAP = 256
+local eventSet, eventCount, eventAll = {}, 0, false
+local drainSet, drainCount, drainAll = {}, 0, false
+
+local function NoteInto(itemID, set, count, all)
+    if all then return set, count, true end
+    if itemID then
+        if set[itemID] then return set, count, false end
+        set[itemID], count = true, count + 1
+        if count <= CHANGED_CAP then return set, count, false end
+    end
+    return {}, 0, true
+end
 
 local function NoteChanged(itemID)
-    if changedAll then return end
-    if itemID then
-        if changedSet[itemID] then return end
-        changedSet[itemID], changedCount = true, changedCount + 1
-        if changedCount <= CHANGED_CAP then return end
-    end
-    changedSet, changedCount, changedAll = {}, 0, true
+    eventSet, eventCount, eventAll = NoteInto(itemID, eventSet, eventCount, eventAll)
+    drainSet, drainCount, drainAll = NoteInto(itemID, drainSet, drainCount, drainAll)
 end
 
--- What OWNERSHIP_UPDATED carries: the changed items so far, nil when they are not known item by item.
+-- What OWNERSHIP_UPDATED carries: the changed items for this dispatch, nil when not known item by item.
+-- Resets the per-event accumulator for the next dispatch.
 local function ChangedItems()
-    return not changedAll and changedCount > 0 and changedSet or nil
-end
-
--- Snapshots and resets the pending ownership delta for an OWNERSHIP_UPDATED
--- dispatch so sessions with no TakeOwnershipChanges() drainer never latch
--- changedAll = true permanently after CHANGED_CAP changes.
-local function ConsumeChangedItems()
-    local items = ChangedItems()
-    changedSet, changedCount, changedAll = {}, 0, false
+    local items = not eventAll and eventCount > 0 and eventSet or nil
+    eventSet, eventCount, eventAll = {}, 0, false
     return items
 end
 
--- Drains any unconsumed ownership delta since the last dispatch or call, or nil when already
--- consumed by OWNERSHIP_UPDATED or not known item by item (unreported set, ClearAll, or cap).
+-- The items whose ownership changed since the last call, or nil when that is not known item by item (a change of
+-- the unreported set, ClearAll, a long run of changes, or an update that named none). Starts the next set.
 function CatalogStore:TakeOwnershipChanges()
-    return ConsumeChangedItems()
+    local items = not drainAll and drainCount > 0 and drainSet or nil
+    drainSet, drainCount, drainAll = {}, 0, false
+    return items
 end
 
 -------------------------------------------------------------------------------
@@ -197,7 +203,9 @@ function CatalogStore:SetOwned(itemID, name, decorID)
         if batchDepth > 0 then
             batchOwnershipChanged = true
         elseif HA.Events then
-            HA.Events:Fire("OWNERSHIP_UPDATED", ConsumeChangedItems())
+            HA.Events:Fire("OWNERSHIP_UPDATED", ChangedItems())
+        else
+            ChangedItems()
         end
     end
 end
@@ -291,13 +299,14 @@ function CatalogStore:EndBatch()
         return
     end
 
-    if HA.Events then
-        if batchOwnershipChanged then
-            HA.Events:Fire("OWNERSHIP_UPDATED", ConsumeChangedItems())
+    if batchOwnershipChanged then
+        local items = ChangedItems()
+        if HA.Events then
+            HA.Events:Fire("OWNERSHIP_UPDATED", items)
         end
-        if batchDataChanged then
-            HA.Events:Fire("CATALOG_ITEM_UPDATED")
-        end
+    end
+    if batchDataChanged and HA.Events then
+        HA.Events:Fire("CATALOG_ITEM_UPDATED")
     end
 
     batchOwnershipChanged = false
@@ -306,8 +315,9 @@ end
 
 local function FireClearedUnreported()
     clearFirePending = false
+    local items = ChangedItems()
     if HA.Events then
-        HA.Events:Fire("OWNERSHIP_UPDATED", ConsumeChangedItems())
+        HA.Events:Fire("OWNERSHIP_UPDATED", items)
     end
 end
 
@@ -653,8 +663,11 @@ function CatalogStore:SetUnreported(itemIDs)
     NoteChanged()
     if batchDepth > 0 then
         batchOwnershipChanged = true
-    elseif HA.Events then
-        HA.Events:Fire("OWNERSHIP_UPDATED", ConsumeChangedItems())
+    else
+        local items = ChangedItems()
+        if HA.Events then
+            HA.Events:Fire("OWNERSHIP_UPDATED", items)
+        end
     end
 end
 
@@ -882,8 +895,9 @@ function CatalogStore:ClearAll()
     negativeGeneration = negativeGeneration + 1
     NoteChanged()
 
+    local items = ChangedItems()
     if HA.Events then
-        HA.Events:Fire("OWNERSHIP_UPDATED", ConsumeChangedItems())
+        HA.Events:Fire("OWNERSHIP_UPDATED", items)
     end
 end
 

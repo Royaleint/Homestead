@@ -1005,7 +1005,7 @@ function VendorScanner:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
                     end
 
                     result.coordsUpdated = true
-                elseif not currentCoords then
+                else
                     result.needsPositionRetry = true
                 end
             end

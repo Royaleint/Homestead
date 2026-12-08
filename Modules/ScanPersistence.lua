@@ -301,8 +301,8 @@ function ScanPersistence:MergeCostEvidence(scanData, terminationReason)
 end
 
 -- Evidence-only save (aborted or superseded attempt): merges, and on change
--- invalidates the vendor indexes and source memo. It is not a scan save, so
--- the VENDOR_SCANNED callback is left to SaveVendorData.
+-- invalidates the vendor indexes, source memo, and badge caches. It is not a
+-- scan save, so the VENDOR_SCANNED callback is left to SaveVendorData.
 function ScanPersistence:SaveCostEvidence(scanData, terminationReason)
     local changed = self:MergeCostEvidence(scanData, terminationReason)
     if changed then
@@ -313,6 +313,16 @@ function ScanPersistence:SaveCostEvidence(scanData, terminationReason)
         end
         if HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
             HA.SourceManager:InvalidateSourcesMemo()
+        end
+        if HA.BadgeCalculation then
+            if scanData and scanData.npcID and HA.BadgeCalculation.InvalidateVendorCache then
+                HA.BadgeCalculation:InvalidateVendorCache(scanData.npcID)
+            elseif HA.BadgeCalculation.InvalidateAllCaches then
+                HA.BadgeCalculation:InvalidateAllCaches()
+            end
+        end
+        if HA.VendorMapPins and HA.VendorMapPins.InvalidateBadgeCache then
+            HA.VendorMapPins:InvalidateBadgeCache()
         end
     end
     return changed

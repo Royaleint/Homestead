@@ -489,7 +489,20 @@ local function GetScannedItemAndCost(record, itemID)
     if not record or not itemID then return nil, nil end
 
     -- Fast path: O(1) indexed rows from ScannedItemsByNPC when available.
-    local rows = record.npcID and VendorData:GetScannedVendorItems(record.npcID, itemID)
+    -- When the live saved record is already indexed in ScannedItemsByNPC,
+    -- an index miss means the item is absent — skip the linear record.items walk.
+    local npcID = record.npcID
+    local byItem = npcID and VendorData.ScannedItemsByNPC and VendorData.ScannedItemsByNPC[npcID]
+    local saved = npcID and HA.Addon and HA.Addon.db and HA.Addon.db.global
+        and HA.Addon.db.global.scannedVendors
+        and HA.Addon.db.global.scannedVendors[npcID]
+    local rows
+    if byItem and saved == record then
+        rows = byItem[itemID]
+        if not rows then return nil, nil end
+    else
+        rows = npcID and VendorData:GetScannedVendorItems(npcID, itemID)
+    end
     if rows then
         if #rows == 1 then
             local row = rows[1]
