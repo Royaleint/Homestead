@@ -126,16 +126,10 @@ local function UpdateMilestoneDisplayImpl()
         for _, item in ipairs(vendorItems) do
             local itemID = HA.VendorData:GetItemID(item)
             local isOwned, ownershipExcluded = false, false
-            if itemID and HA.SourceManager and HA.SourceManager.GetItemPresentation then
-                local presentation = HA.SourceManager:GetItemPresentation(itemID, {
-                    context = "housingDashboard",
-                    readOnlyOwnership = true,
-                })
-                isOwned = presentation and presentation.isOwned == true
-                ownershipExcluded = presentation and presentation.isOwnershipExcluded == true
-            elseif itemID and CS then
-                isOwned = CS:IsOwnedFresh(itemID, true) == true
-                ownershipExcluded = CS:IsOwnershipUnreported(itemID, isOwned)
+            if itemID and CS then
+                isOwned = CS.IsOwnedFresh and CS:IsOwnedFresh(itemID, true) == true or false
+                ownershipExcluded = CS.IsOwnershipUnreported
+                    and CS:IsOwnershipUnreported(itemID, isOwned) == true or false
             end
             if not ownershipExcluded then
                 total = total + 1

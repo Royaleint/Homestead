@@ -87,16 +87,17 @@ local function GetHomestoneColor(state)
     return nil
 end
 
+local homestoneBaseColor = { r = 1, g = 1, b = 1, a = 1 }
+
 local function GetHomestoneBaseColor(state)
     local color = GetHomestoneColor(state)
     if not color then return nil end
 
-    return {
-        r = 0.55 + (color.r * 0.45),
-        g = 0.55 + (color.g * 0.45),
-        b = 0.55 + (color.b * 0.45),
-        a = color.a or 1,
-    }
+    homestoneBaseColor.r = 0.55 + (color.r * 0.45)
+    homestoneBaseColor.g = 0.55 + (color.g * 0.45)
+    homestoneBaseColor.b = 0.55 + (color.b * 0.45)
+    homestoneBaseColor.a = color.a or 1
+    return homestoneBaseColor
 end
 
 local function PositionHomestoneTexture(parent, texture, size, anchor, offsetX, offsetY)
@@ -134,17 +135,6 @@ function Overlay:CreateOverlay(parentFrame, updateFunc)
     -- Use unnamed frames/textures to avoid polluting the global namespace.
     local overlay = CreateFrame("Frame", nil, parentFrame)
     overlay:SetFrameStrata(OVERLAY_CONFIG.STRATA)
-
-    local icon = overlay:CreateTexture(nil, "OVERLAY")
-    icon:SetSize(OVERLAY_CONFIG.ICON_SIZE, OVERLAY_CONFIG.ICON_SIZE)
-    icon:SetPoint(
-        OVERLAY_CONFIG.DEFAULT_ANCHOR,
-        overlay,
-        OVERLAY_CONFIG.DEFAULT_ANCHOR,
-        OVERLAY_CONFIG.OFFSET_X,
-        OVERLAY_CONFIG.OFFSET_Y
-    )
-    overlay.icon = icon
 
     -- Configure overlay for this parent
     overlay:SetParent(parentFrame)
@@ -245,6 +235,12 @@ end
 function Overlay:ClearHomestoneTextures(parent)
     if not parent then return end
 
+    if parent.HomestoneState == nil
+            and not (parent.HomestoneBase and parent.HomestoneBase:IsShown())
+            and not (parent.HomestoneGlow and parent.HomestoneGlow:IsShown()) then
+        return
+    end
+
     if parent.HomestoneBase then
         parent.HomestoneBase:Hide()
         parent.HomestoneBase:SetTexture(nil)
@@ -255,15 +251,10 @@ function Overlay:ClearHomestoneTextures(parent)
     end
 
     parent.HomestoneState = nil
-    parent.HomestoneOptions = nil
 end
 
 -- Clear the icon on an overlay
 function Overlay:ClearIcon(overlay)
-    if overlay and overlay.icon then
-        overlay.icon:Hide()
-        overlay.icon:SetTexture(nil)
-    end
     self:ClearHomestoneTextures(overlay)
 end
 

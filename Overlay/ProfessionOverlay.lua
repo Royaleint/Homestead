@@ -219,14 +219,18 @@ end
 -- Recycle-safe: called every Init, no per-row persistent state beyond the
 -- weak-cached texture; the show/hide decision is recomputed from scratch.
 local function EvaluateRow(rowButton, recipeInfo)
-    if not recipeInfo then
-        -- Not a recipe row (or recipeInfo unavailable): ensure any stale badge
-        -- from a prior occupant of this recycled frame is hidden.
+    if not recipeInfo or not M:ShouldBadgeRecipe(recipeInfo) then
+        -- Not a recipe row, or not badgeable: hide any existing badge without
+        -- allocating a Texture for rows that never need one.
         local existing = badgeTextures[rowButton]
         if existing then existing:Hide() end
         return
     end
-    GetBadge(rowButton):SetShown(M:ShouldBadgeRecipe(recipeInfo))
+    GetBadge(rowButton):Show()
+end
+
+local function EvaluateRowFromNode(rowButton, node)
+    EvaluateRow(rowButton, ResolveNodeRecipeInfo(node))
 end
 
 -- Post-hook handler installed on ProfessionsRecipeListRecipeMixin.Init.
@@ -234,9 +238,7 @@ end
 -- Wrapped in pcall so one malformed row can't error the entire list redraw.
 local function OnRecipeRowInit(self, node)
     if not self then return end
-    local ok, err = pcall(function()
-        EvaluateRow(self, ResolveNodeRecipeInfo(node))
-    end)
+    local ok, err = pcall(EvaluateRowFromNode, self, node)
     if not ok and HA.Addon and HA.Addon.Debug then
         HA.Addon:Debug("ProfessionOverlay: row Init handler error:", tostring(err))
     end
@@ -322,6 +324,25 @@ end
 -- scroll) that the Init hook alone misses; the every-Init recompute remains the
 -- backstop for scrolled rows. Optionally runs a bounded IsOwnedFresh reconcile
 -- (used once on window open to catch décor already owned at open time).
+local function RepaintRowsBody(frames, reconcileFresh, store)
+    for _, frame in ipairs(frames) do
+        local recipeInfo = ResolveFrameRecipeInfo(frame)
+        if recipeInfo then
+            -- Bounded fresh reconcile: only on window open, only for rows that
+            -- resolve to décor, and only the live probe (no per-scroll storm).
+            if reconcileFresh then
+                local itemID = M:ResolveDecorForRecipe(recipeInfo.recipeID)
+                if itemID and store and store.IsOwnedFresh then
+                    store:IsOwnedFresh(itemID)  -- writes ownership through on success
+                end
+            end
+            EvaluateRow(frame, recipeInfo)
+        else
+            EvaluateRow(frame, nil)  -- hide any stale badge on a non-recipe row
+        end
+    end
+end
+
 RepaintVisibleRows = function(reconcileFresh)
     local scrollBox = GetRecipeScrollBox()
     if not scrollBox then return end
@@ -344,24 +365,7 @@ RepaintVisibleRows = function(reconcileFresh)
     -- The reconcile body runs protected so an error in any row can never skip
     -- EndBatch below — a leaked BeginBatch depth would suppress ownership
     -- events for the rest of the session.
-    local ok, bodyErr = pcall(function()
-        for _, frame in ipairs(frames) do
-            local recipeInfo = ResolveFrameRecipeInfo(frame)
-            if recipeInfo then
-                -- Bounded fresh reconcile: only on window open, only for rows that
-                -- resolve to décor, and only the live probe (no per-scroll storm).
-                if reconcileFresh then
-                    local itemID = M:ResolveDecorForRecipe(recipeInfo.recipeID)
-                    if itemID and store and store.IsOwnedFresh then
-                        store:IsOwnedFresh(itemID)  -- writes ownership through on success
-                    end
-                end
-                EvaluateRow(frame, recipeInfo)
-            else
-                EvaluateRow(frame, nil)  -- hide any stale badge on a non-recipe row
-            end
-        end
-    end)
+    local ok, bodyErr = pcall(RepaintRowsBody, frames, reconcileFresh, store)
 
     if batched then
         pcall(store.EndBatch, store)  -- fires at most one trailing OWNERSHIP_UPDATED
