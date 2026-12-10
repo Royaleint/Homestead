@@ -548,6 +548,12 @@ local function ReleaseAllNativePins()
     end
 end
 
+-- Moves one placed wrapper to new normalized coords, keeping its content
+-- frame. For a caller whose pin position changes without a rebuild.
+function MapPinProvider.MoveNativePin(wrapper, x, y)
+    return PositionWrapper(wrapper, x, y)
+end
+
 -- Reposition all active wrappers from stored normalized coords.
 -- Called when canvas size changes (maximize/minimize) without rebuilding data.
 function MapPinProvider.RepositionWorldMapPins()

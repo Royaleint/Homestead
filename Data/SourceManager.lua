@@ -56,6 +56,31 @@ local completionInvalidationFrame = nil
 -- Wiped in InvalidateAllSourceCaches alongside completionCache.
 local requirementMetCache = {}
 
+-- Stands in the cache for a verdict of nil ("cannot determine"), which a Lua
+-- table cannot hold. Without it every such requirement re-ran its live API
+-- probes on each lookup. It is cleared with the rest of the cache, and the
+-- verify-then-skip gates compare against requirementEvalBaseline, which
+-- records a nil verdict as nil, so a verdict that becomes readable still
+-- counts as a change and wipes this entry.
+local UNKNOWN_VERDICT = {}
+
+-- GetRequirements memo: requirementsCache[itemID][npcID or NO_VENDOR] is the
+-- merged list, or NO_REQUIREMENTS when the item has none. The list is shared
+-- by every caller and must be treated as read-only. Its inputs are the scanned
+-- vendor rows, the catalog record's requirements and parsed sources, and the
+-- static prerequisite table, so it is wiped when a vendor scan is saved, when
+-- a catalog record's sources or requirements are written (CatalogStore does
+-- that at the write), and with every broad source-cache invalidation.
+local requirementsCache = {}
+local requirementsCacheCount = 0
+local REQUIREMENTS_CACHE_MAX_ENTRIES = 4096
+local NO_REQUIREMENTS = {}
+local NO_VENDOR = 0
+
+-- Argument to InvalidateAllSourceCaches: wipe the verdict caches, keep the
+-- GetAllSources memo.
+local VERDICTS_ONLY = true
+
 -- True if any listed quest reads true, false if none does but one can be read, otherwise nil.
 -- questIDs may be a list or a faction map and takes precedence over questID.
 local function AnyQuest(questID, questIDs, read)
@@ -115,21 +140,16 @@ local professionDataLoaded = false
 -- call sites repo-wide (SourceManager.lua:422/1423/2501, MapSidePanel.lua,
 -- Tooltips.lua x2) were verified read-only over the returned array -- caching
 -- and sharing the same table object across every caller is safe. Wiped in
--- InvalidateAllSourceCaches (rep/quest/achievement/holiday triggers, and the
+-- InvalidateAllSourceCaches when called without VERDICTS_ONLY (login, a
+-- faction choice, a holiday starting or ending, and the
 -- developer-tool data clears through ScanPersistence's RefreshMapPins) and in
 -- the narrower InvalidateSourcesMemo (vendor scans that change decor or cost
 -- evidence, the entry cap and the end of a badge prewarm pass).
 --
--- useParsedSources's parsed
--- sources are read inside GetAllSources below but written by a SEPARATE path
--- -- CatalogStore:SetSources (SourceTextScanner's parse pipeline), which
--- fires CATALOG_ITEM_UPDATED, not any of the invalidation call sites above.
--- A fresh parse for an already-cached itemID can therefore lag behind this
--- memo until the next unrelated invalidation. Deferred: useParsedSources
--- defaults false (Core/constants.lua:449), SetSources fires rarely (dev/
--- source-text discovery, not routine play), and wiring CATALOG_ITEM_UPDATED
--- into this memo is a small, independently reviewable follow-up, not a
--- change to the current design.
+-- A catalog record's parsed sources are read inside GetAllSources below (the
+-- parsed rows when useParsedSources is on, and a vendor row's parsed price
+-- either way) and written by a separate path, CatalogStore's source writes.
+-- Those drop the written item's entry at the write (InvalidateSourcesFor).
 local allSourcesCache = {}
 
 -- eviction cap for allSourcesCache. Left unbounded, a long play
@@ -144,6 +164,16 @@ local allSourcesCache = {}
 -- vendor never thrashes it.
 local SOURCES_MEMO_MAX_ENTRIES = 512
 local sourcesMemoCount = 0
+
+-- A memoized vendor row carries a resolved cost, and one input of that cost
+-- is the clock: a scanned gold price loses to a cheaper newer source-text
+-- price once the scan is old enough. sourcesMemoStaleAt is the earliest such
+-- moment among the rows in the memo (nil when none can change by age); past
+-- it the memo is rebuilt on the next read. costStaleAtByRow holds each built
+-- vendor row's own moment, so a list's limit is read from its rows and no
+-- lookup made from inside another can drop or take over it.
+local sourcesMemoStaleAt = nil
+local costStaleAtByRow = setmetatable({}, { __mode = "k" })
 
 -------------------------------------------------------------------------------
 -- Provider Registry
@@ -631,7 +661,10 @@ function SourceManager:GetAllSources(itemID)
     if not itemID then return {} end
     local cached = allSourcesCache[itemID]
     if cached then
-        return cached
+        if not sourcesMemoStaleAt or time() <= sourcesMemoStaleAt then
+            return cached
+        end
+        self:InvalidateSourcesMemo()
     end
     EnsureProvidersRegistered()
 
@@ -696,6 +729,12 @@ function SourceManager:GetAllSources(itemID)
     end
     allSourcesCache[itemID] = sources
     sourcesMemoCount = sourcesMemoCount + 1
+    for i = 1, #sources do
+        local staleAt = costStaleAtByRow[sources[i].data]
+        if staleAt and (not sourcesMemoStaleAt or staleAt < sourcesMemoStaleAt) then
+            sourcesMemoStaleAt = staleAt
+        end
+    end
     return sources
 end
 
@@ -715,12 +754,28 @@ function SourceManager:GetPlacedCountForItem(itemID)
     return GetPlacedCount(itemID)
 end
 
+-- Passed as parsedSource by GetVendorSources: the parsed source of one item,
+-- fetched the first time a vendor's cost needs it and at most once for the
+-- item, whether or not there is one. Most costs are decided without it.
+local lazyParsedSource = { itemID = nil, fetched = false, value = nil }
+
 -- parsedSource, when given, is a pre-fetched HA.SourceTextScanner:GetParsedSource(itemID)
 -- result (the same table for every vendor of one item, so a caller
--- looping vendors can fetch it once instead of once per vendor).
+-- looping vendors can fetch it once instead of once per vendor), or
+-- lazyParsedSource.
 local function GetParsedVendorCost(itemID, vendor, parsedSource)
     if not itemID or not vendor or not HA.SourceTextScanner then return nil end
-    local parsed = parsedSource or HA.SourceTextScanner:GetParsedSource(itemID)
+    local parsed
+    if parsedSource == lazyParsedSource and lazyParsedSource.itemID == itemID then
+        if not lazyParsedSource.fetched then
+            lazyParsedSource.fetched = true
+            lazyParsedSource.value = HA.SourceTextScanner:GetParsedSource(itemID)
+        end
+        parsed = lazyParsedSource.value
+    else
+        if parsedSource == lazyParsedSource then parsedSource = nil end
+        parsed = parsedSource or HA.SourceTextScanner:GetParsedSource(itemID)
+    end
     if not parsed or not parsed.sources or not parsed.lastParsed then return nil end
 
     for _, source in ipairs(parsed.sources) do
@@ -767,6 +822,13 @@ function SourceManager:GetVendorItemCost(
         staticCostKnown = true
     end
 
+    -- Until when this answer holds if nothing but the clock changes (nil: age
+    -- cannot change it). Read before the cost is resolved: if the scan goes
+    -- stale between the two, the caller gets a moment already past and asks
+    -- again, rather than keeping the older price with no limit.
+    local staleAt = HA.VendorData.GetScannedCostStaleTime
+        and HA.VendorData:GetScannedCostStaleTime(scannedCost, scannedAt) or nil
+
     -- the source-text lookup only ever changes the outcome when a
     -- stale, gold-only scanned cost might lose to a cheaper newer source-text
     -- price (ResolveVendorItemCost's sourceText-discount branch) or when there
@@ -776,9 +838,10 @@ function SourceManager:GetVendorItemCost(
         sourceText = GetParsedVendorCost(itemID, vendor, parsedSource)
     end
 
-    return HA.VendorData:ResolveVendorItemCost(
+    local cost, provenance, status = HA.VendorData:ResolveVendorItemCost(
         vendor, itemID, sourceText, scannedCost,
         scannedCostKnown, staticCost, staticCostKnown, scannedAt)
+    return cost, provenance, status, staleAt
 end
 
 -- parsedSource: optional pre-fetched parsed-source table, threaded through to
@@ -786,10 +849,10 @@ end
 local function BuildVendorSourceData(itemID, vendor, parsedSource)
     if not vendor then return nil end
 
-    local cost, costStatus = nil, nil
+    local cost, costStatus, staleAt = nil, nil, nil
     if itemID and HA.SourceManager.GetVendorItemCost then
         local _
-        cost, _, costStatus = HA.SourceManager:GetVendorItemCost(
+        cost, _, costStatus, staleAt = HA.SourceManager:GetVendorItemCost(
             itemID, vendor, nil, nil, nil, nil, nil, parsedSource)
     end
 
@@ -799,7 +862,7 @@ local function BuildVendorSourceData(itemID, vendor, parsedSource)
         altMapID, altZone, altSubzone = otherMapID, otherZone, otherSubzone
     end
 
-    return {
+    local row = {
         vendor = vendor,
         npcID = vendor.npcID,
         name = vendor.name,
@@ -816,6 +879,10 @@ local function BuildVendorSourceData(itemID, vendor, parsedSource)
         cost = cost,
         costStatus = costStatus,
     }
+    if staleAt then
+        costStaleAtByRow[row] = staleAt
+    end
+    return row
 end
 
 -- The vendor source record for a vendor; itemID is optional and only prices the item.
@@ -849,8 +916,12 @@ function SourceManager:GetVendorSources(itemID)
         return EMPTY_SOURCES
     end
 
-    -- fetch once for the item instead of once per vendor in the loops below.
-    local parsedSource = HA.SourceTextScanner and HA.SourceTextScanner:GetParsedSource(itemID)
+    -- The parsed source is the same for every vendor of the item, and most
+    -- costs never read it: fetch it on first need, once for the item.
+    local parsedSource = lazyParsedSource
+    parsedSource.itemID = itemID
+    parsedSource.fetched = false
+    parsedSource.value = nil
 
     local sources, listed = {}, {}
     local function Add(vendor)
@@ -876,6 +947,9 @@ function SourceManager:GetVendorSources(itemID)
             Add(VD:GetVendorAnySeason(npcID))
         end
     end
+
+    parsedSource.itemID = nil
+    parsedSource.value = nil
 
     return sources
 end
@@ -1004,9 +1078,18 @@ end
 -- GetAllSources(), not as "Requires:" lines.
 -- Deduplicates by type + identifying key (faction, achievement ID, quest ID).
 -- NOT gated by useParsedSources — requirements are always surfaced.
--- Returns: array of requirement tables, or nil if none found
+-- Returns: array of requirement tables, or nil if none found. The array is
+-- memoized and shared between callers: read it, never change it.
 function SourceManager:GetRequirements(itemID, npcID)
     if not itemID then return nil end
+
+    local vendorKey = npcID or NO_VENDOR
+    local byVendor = requirementsCache[itemID]
+    local cached = byVendor and byVendor[vendorKey]
+    if cached then
+        if cached == NO_REQUIREMENTS then return nil end
+        return cached
+    end
 
     local merged = {}
     local seen = {}
@@ -1085,7 +1168,24 @@ function SourceManager:GetRequirements(itemID, npcID)
     -- GetAllSources(), not as "Requires:" lines. Vendor prerequisites are covered
     -- by PrerequisiteSources (tier 4) which is generated from the Blizzard web API.
 
-    return #merged > 0 and merged or nil
+    local result = #merged > 0 and merged or nil
+    if requirementsCacheCount >= REQUIREMENTS_CACHE_MAX_ENTRIES then
+        self:InvalidateRequirementsCache()
+        byVendor = nil
+    end
+    if not byVendor then
+        byVendor = {}
+        requirementsCache[itemID] = byVendor
+    end
+    byVendor[vendorKey] = result or NO_REQUIREMENTS
+    requirementsCacheCount = requirementsCacheCount + 1
+    return result
+end
+
+-- Wipe the GetRequirements memo (see requirementsCache above).
+function SourceManager:InvalidateRequirementsCache()
+    requirementsCache = {}
+    requirementsCacheCount = 0
 end
 
 -- Midnight friendship sub-faction rank order (Silvermoon Court sub-factions).
@@ -1387,9 +1487,9 @@ end
 
 -- verdict baseline for the verify-then-skip invalidation gate.
 -- Maps cacheKey → {req, met}, recording the requirement table and the verdict
--- from the LAST live evaluation — including met == nil, which never enters
--- requirementMetCache (a nil→determinate transition must still read as a
--- change). Deliberately NEVER wiped by invalidation: it records what
+-- from the LAST live evaluation — including met == nil, which is recorded
+-- here as nil even though requirementMetCache holds it as UNKNOWN_VERDICT (a
+-- nil→determinate transition must still read as a change). Deliberately NEVER wiped by invalidation: it records what
 -- consumers last actually saw, which is exactly the baseline a trigger event
 -- must be compared against. Bounded by the number of distinct requirements
 -- ever evaluated (same population requirementMetCache reaches when warm).
@@ -1400,9 +1500,8 @@ local requirementEvalBaseline = {}
 
 -- Check if a specific requirement is met by the player.
 -- cache-first wrapper around EvaluateRequirementMetLive. A nil
--- ("cannot determine") result is never cached — a missing cache entry and a
--- cached-nil are indistinguishable in Lua, so unresolved requirements simply
--- re-evaluate next call, which is safe (just not optimized).
+-- ("cannot determine") result is cached as UNKNOWN_VERDICT, so an unresolved
+-- requirement is probed once per cache generation, like any other.
 -- Returns: true (met), false (unmet), nil (cannot determine)
 function SourceManager:IsRequirementMet(req)
     if not req or not req.type then return nil end
@@ -1411,6 +1510,7 @@ function SourceManager:IsRequirementMet(req)
     if cacheKey then
         local cached = requirementMetCache[cacheKey]
         if cached ~= nil then
+            if cached == UNKNOWN_VERDICT then return nil end
             return cached
         end
     end
@@ -1418,7 +1518,11 @@ function SourceManager:IsRequirementMet(req)
     local met = self:EvaluateRequirementMetLive(req)
 
     if cacheKey then
-        requirementMetCache[cacheKey] = met
+        if met == nil then
+            requirementMetCache[cacheKey] = UNKNOWN_VERDICT
+        else
+            requirementMetCache[cacheKey] = met
+        end
         -- refresh the verify baseline on every live evaluation.
         local baseline = requirementEvalBaseline[cacheKey]
         if baseline then
@@ -2559,6 +2663,16 @@ end
 function SourceManager:InvalidateSourcesMemo()
     allSourcesCache = {}
     sourcesMemoCount = 0
+    sourcesMemoStaleAt = nil
+end
+
+-- Drop one item's memoized source list: its catalog record's parsed sources
+-- were written. The other items' lists do not read that record.
+function SourceManager:InvalidateSourcesFor(itemID)
+    if allSourcesCache[itemID] then
+        allSourcesCache[itemID] = nil
+        sourcesMemoCount = sourcesMemoCount - 1
+    end
 end
 
 -- dev-only diagnostic accessor for allSourcesCache's live population,
@@ -2587,13 +2701,26 @@ end
 -- Future source/filter caches should be added here so callers have one API.
 -- Fires SOURCE_CACHES_INVALIDATED so UI modules can repaint without
 -- duplicating WoW event registrations.
-function SourceManager:InvalidateAllSourceCaches()
+--
+-- keepSourcesMemo (VERDICTS_ONLY): keep the GetAllSources memo. For a change
+-- in what the character has done (a reputation, quest, achievement or
+-- profession verdict): that changes whether a requirement is met, never which
+-- sources an item has. The memo's own inputs are the character's faction, the
+-- holiday state, scanned vendor data, the quest source rows, where a moving
+-- vendor stands and the age of a scanned price; each of those wipes it
+-- through a call without the flag, through InvalidateSourcesMemo (the moving
+-- vendor's tracker calls it when the vendor moves) or through
+-- sourcesMemoStaleAt.
+function SourceManager:InvalidateAllSourceCaches(keepSourcesMemo)
     self:InvalidateCompletionCache()
     self:InvalidateRequirementMetCache()
-    -- Compose the narrow accessor rather than inlining its wipe: one cache,
-    -- one wipe site — if the memo accessor ever grows a
-    -- generation counter or debug hook, the broad path must not skip it.
-    self:InvalidateSourcesMemo()
+    self:InvalidateRequirementsCache()
+    if not keepSourcesMemo then
+        -- Compose the narrow accessor rather than inlining its wipe: one cache,
+        -- one wipe site — if the memo accessor ever grows a
+        -- generation counter or debug hook, the broad path must not skip it.
+        self:InvalidateSourcesMemo()
+    end
     factionNameToID = nil
 
     -- invalidate the search index directly, before firing the broadcast
@@ -2798,7 +2925,7 @@ local function RunFactionVerifyThenInvalidate(eventName)
         HA.Addon:Debug(("SourceManager: %s invalidating (%d/%d requirement verdicts changed)")
             :format(eventName, changed, checked))
     end
-    SourceManager:InvalidateAllSourceCaches()
+    SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
 end
 
 -- combined verify-then-skip gate for TRAIT_CONFIG_UPDATED,
@@ -2838,7 +2965,7 @@ local function RunProfessionVerifyThenInvalidate()
         HA.Addon:Debug(("SourceManager: profession invalidation (%d/%d requirement, %d/%d availability verdicts changed; profession data loaded=%s, trade skill window open=%s)")
             :format(reqChanged, reqChecked, availChanged, availChecked, tostring(professionDataLoaded), tostring(windowOpen)))
     end
-    SourceManager:InvalidateAllSourceCaches()
+    SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
 end
 
 local function HookCompletionCacheInvalidation()
@@ -2894,7 +3021,7 @@ local function HookCompletionCacheInvalidation()
         -- full wipe, run exactly once per session at the load transition,
         -- is what corrects it and repaints anything that cached the wrong
         -- answer.
-        SourceManager:InvalidateAllSourceCaches()
+        SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
         if HA.Addon then
             HA.Addon:Debug("SourceManager: profession data loaded this session, invalidating stale profession-derived caches")
         end
@@ -2994,7 +3121,7 @@ local function HookCompletionCacheInvalidation()
                 -- verify-then-skip below (which would find nothing baselined
                 -- and silently suppress forever, quietly reversing the
                 -- documented fail-open contract this event has always had).
-                SourceManager:InvalidateAllSourceCaches()
+                SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
                 return
             end
 
@@ -3107,7 +3234,7 @@ local function HookCompletionCacheInvalidation()
                     HA.Addon:Debug("SourceManager: ACHIEVEMENT_EARNED invalidating (fail-open, non-number payload "
                         .. tostring(achievementID) .. ")")
                 end
-                SourceManager:InvalidateAllSourceCaches()
+                SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
                 return
             end
 
@@ -3118,7 +3245,7 @@ local function HookCompletionCacheInvalidation()
                     HA.Addon:Debug("SourceManager: ACHIEVEMENT_EARNED invalidating (achievement "
                         .. achievementID .. " completion cache was stale)")
                 end
-                SourceManager:InvalidateAllSourceCaches()
+                SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
                 return
             end
 
@@ -3144,7 +3271,7 @@ local function HookCompletionCacheInvalidation()
                     HA.Addon:Debug("SourceManager: ACHIEVEMENT_EARNED invalidating (achievement "
                         .. achievementID .. " requirement verdict changed)")
                 end
-                SourceManager:InvalidateAllSourceCaches()
+                SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
                 return
             end
 
@@ -3180,7 +3307,7 @@ local function HookCompletionCacheInvalidation()
                 end
             end
             if anyFlipped then
-                SourceManager:InvalidateAllSourceCaches()
+                SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
             end
             return
         elseif event == "MAJOR_FACTION_RENOWN_LEVEL_CHANGED" then
@@ -3226,12 +3353,27 @@ local function HookCompletionCacheInvalidation()
             end
         end
 
-        SourceManager:InvalidateAllSourceCaches()
+        -- Login and a faction choice change which vendors the character can
+        -- use and which quest row applies, so the source lists go too. A quest
+        -- event changes verdicts only.
+        if event == "PLAYER_LOGIN" or event == "NEUTRAL_FACTION_SELECT_RESULT" then
+            SourceManager:InvalidateAllSourceCaches()
+        else
+            SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
+        end
     end)
 
     if HA.Events and not activeHolidayInvalidationRegistered then
+        -- A holiday starting or ending changes which vendors are listed.
         HA.Events:RegisterCallback("ACTIVE_HOLIDAYS_CHANGED", function()
             SourceManager:InvalidateAllSourceCaches()
+        end)
+        -- A scan changes what GetRequirements merges. The scan save also
+        -- wipes the memo itself before it announces the scan, so a listener
+        -- that runs ahead of this one never reads a stale list. (A catalog
+        -- record write wipes it in CatalogStore, at the write.)
+        HA.Events:RegisterCallback("VENDOR_SCANNED", function()
+            SourceManager:InvalidateRequirementsCache()
         end)
         activeHolidayInvalidationRegistered = true
     end

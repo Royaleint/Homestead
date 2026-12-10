@@ -288,6 +288,11 @@ local function Resolve(now)
     if HA.Addon then
         HA.Addon:Debug("DreamsurgeTracker: Celestine at", tostring(mapID), tostring(x), tostring(y))
     end
+    -- Memoized source rows carry the vendor's map and position: drop them
+    -- before the move is announced, so no listener reads the old place.
+    if HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
+        HA.SourceManager:InvalidateSourcesMemo()
+    end
     if HA.Events then
         HA.Events:Fire("DREAMSURGE_LOCATION_CHANGED")
     end

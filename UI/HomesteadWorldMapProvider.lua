@@ -25,7 +25,6 @@ local format = string.format
 local Lerp = Lerp
 local Saturate = Saturate
 
-local BoolToKey = FPU.BoolToKey
 local AcquirePooledFrame = FPU.AcquirePooledFrame
 
 local renderState = nil
@@ -451,7 +450,12 @@ local function GetPoiPositionsForMap(mapID)
     return cachedPoiPositions
 end
 
-local function ApplyAreaPoiDodge(entry, x, y)
+-- Squared collision distance: a pin closer than 18 px to a POI dodges.
+local POI_COLLISION_DIST_SQ = 18 * 18
+
+-- width/height are the canvas container's size, read once per render pass by
+-- the caller (GetDodgeContainerSize) instead of once per pin.
+local function ApplyAreaPoiDodge(entry, x, y, width, height)
     if not renderState or renderState.mapType == Enum.UIMapType.World or renderState.mapType == Enum.UIMapType.Continent then
         return x, y
     end
@@ -480,30 +484,22 @@ local function ApplyAreaPoiDodge(entry, x, y)
         return x, y
     end
 
-    local container = WorldMapFrame and WorldMapFrame.GetCanvasContainer and WorldMapFrame:GetCanvasContainer() or nil
-    if not container then
-        return x, y
-    end
-
-    local width = container:GetWidth()
-    local height = container:GetHeight()
     if not width or not height or width <= 0 or height <= 0 then
         return x, y
     end
 
-    -- Find closest POI to this pin
-    local closestDist = nil
+    -- Find closest POI to this pin (squared distance: no sqrt per POI)
+    local closestDistSq = nil
     for _, poi in ipairs(poiPositions) do
         local dx = (x - poi.x) * width
         local dy = (y - poi.y) * height
-        local dist = math.sqrt(dx * dx + dy * dy)
-        if not closestDist or dist < closestDist then
-            closestDist = dist
+        local distSq = dx * dx + dy * dy
+        if not closestDistSq or distSq < closestDistSq then
+            closestDistSq = distSq
         end
     end
 
-    local collisionThreshold = 18
-    if not closestDist or closestDist > collisionThreshold then
+    if not closestDistSq or closestDistSq > POI_COLLISION_DIST_SQ then
         return x, y
     end
 
@@ -522,6 +518,16 @@ local function ApplyAreaPoiDodge(entry, x, y)
     local direction = DODGE_DIRECTIONS[(GetEntryDodgeSeed(entry) % #DODGE_DIRECTIONS) + 1]
     return Clamp01(x + (direction[1] * nudgePixels) / width),
            Clamp01(y + (direction[2] * nudgePixels) / height)
+end
+
+-- The canvas container size the POI dodge measures against, or nil when the
+-- container is not available (the dodge then leaves every pin where it is).
+local function GetDodgeContainerSize()
+    local container = WorldMapFrame and WorldMapFrame.GetCanvasContainer and WorldMapFrame:GetCanvasContainer() or nil
+    if not container then
+        return nil, nil
+    end
+    return container:GetWidth(), container:GetHeight()
 end
 
 local function GetEjDropPinIconOffset(entry)
@@ -610,6 +616,13 @@ local function RequestDeferredRefresh(reason)
     refreshPending = true
     C_Timer.After(0, function()
         refreshPending = false
+        -- This rebuild reads the current map and zoom, so a settle rebuild
+        -- queued before it (the map-changed and zoom callbacks that arrive
+        -- with a map open) would only repeat it a quarter second later.
+        if settleTimer then
+            settleTimer:Cancel()
+            settleTimer = nil
+        end
         -- Drive the full refresh chain: build render state + render.
         -- VendorMapPins:RefreshPins builds the render state and calls
         -- Provider:SetRenderState + Provider:Refresh internally.
@@ -715,9 +728,9 @@ function mapDataProviderMethods:OnShow()
     -- stale positions on re-show. Bust it on every map re-show.
     cachedPoiMapID = nil
     cachedPoiPositions = nil
-    C_Timer.After(0, function()
-        RequestDeferredRefresh("watcher_opened")
-    end)
+    -- Called directly so it shares the one next-frame rebuild with the
+    -- provider_refresh_all request Blizzard sends on the same open.
+    RequestDeferredRefresh("watcher_opened")
     DispatchMapWatch()
 end
 
@@ -731,6 +744,12 @@ function mapDataProviderMethods:OnHide()
     if settleTimer then
         settleTimer:Cancel()
         settleTimer = nil
+    end
+    -- A closed map has no hovered row: forget the highlight rather than
+    -- bring it back when the map opens again.
+    local VMP = HA.VendorMapPins
+    if VMP and VMP.ClearHighlight then
+        VMP:ClearHighlight()
     end
     Provider:RemoveAllData()
     DispatchMapWatch()
@@ -766,6 +785,13 @@ function mapDataProviderMethods:OnCanvasScaleChanged()
     -- renderState can be nil between map close and the next open -- nothing
     -- to rescale yet, so skip rather than walk a stale activeEntries.
     if renderState then
+        -- The highlighted pin's scale is its zoomed scale times the highlight:
+        -- lift the highlight while the zoomed scales are set, then put it
+        -- back, so it is measured from the new scale and not the last one.
+        local VMP = HA.VendorMapPins
+        if VMP and VMP.SuspendHighlight then
+            VMP:SuspendHighlight()
+        end
         MPP.RepositionWorldMapPins()
         -- Perf: query WorldMapFrame's zoom state once per tick instead of
         -- once per pin -- GetEntryZoomedScale would otherwise re-derive the
@@ -774,11 +800,18 @@ function mapDataProviderMethods:OnCanvasScaleChanged()
         for _, active in ipairs(activeEntries) do
             active.frame:SetScale(GetEntryZoomedScale(active.kind, renderState.mapType, zoomScaleMultiplier))
         end
+        if VMP and VMP.ResumeHighlight then
+            VMP:ResumeHighlight()
+        end
     end
 
     -- Full refresh on zoom change so POI dodge recalculates
-    -- with the new zoom factor (pins drift back at high zoom).
-    RequestSettledRefresh("watcher_zoom")
+    -- with the new zoom factor (pins drift back at high zoom). Skipped when
+    -- nothing is rendered yet, and when a next-frame rebuild is already
+    -- queued: that rebuild reads the zoom itself.
+    if renderState and not refreshPending then
+        RequestSettledRefresh("watcher_zoom")
+    end
     DispatchMapWatch()
 end
 
@@ -806,80 +839,62 @@ end
 -- HomesteadMinimapOverlay.lua's cvarFrame -- these are WoW engine events,
 -- not provider dispatch, so they go through CreateFrame+RegisterEvent, not
 -- MapCanvasDataProviderMixin:RegisterEvent.
+local SCALE_RESTYLE_DELAY = 0.25
+local scaleRestylePending = false
+
+local function OnScaleRestyleTimerFire()
+    scaleRestylePending = false
+    if isRegistered and WorldMapFrame and WorldMapFrame:IsShown() then
+        Provider:RestyleActivePins(true)
+    end
+end
+
 local scaleEventFrame = CreateFrame("Frame")
 scaleEventFrame:RegisterEvent("UI_SCALE_CHANGED")
 scaleEventFrame:RegisterEvent("DISPLAY_SIZE_CHANGED")
 scaleEventFrame:SetScript("OnEvent", function()
+    -- Pin positions, zoom and dodge do not depend on the UI scale, so the
+    -- pins on screen are resized where they stand rather than rebuilt. The
+    -- short wait lets a burst of these events (a scale slider drag) settle.
+    if scaleRestylePending then
+        return
+    end
     if isRegistered and WorldMapFrame and WorldMapFrame:IsShown() then
-        RequestSettledRefresh("ui_scale_changed")
+        scaleRestylePending = true
+        C_Timer.After(SCALE_RESTYLE_DELAY, OnScaleRestyleTimerFire)
     end
 end)
 
-local function BuildWorldPinStyleKey()
-    local size = PinFrameFactory:GetPinIconSize()
-    local isCustom = PinFrameFactory:IsCustomPinColor()
-    local r, g, b = PinFrameFactory:GetPinColor()
-    return format("ws%d|c%s|%.3f|%.3f|%.3f", size, BoolToKey(isCustom), r, g, b)
+-- Pool keys name only what a frame is built from. Size, colour, faction,
+-- vendor type and class are style: PinFrameFactory:ApplyWorldPinStyle sets
+-- them every time a frame is handed out, so a style change reuses every
+-- pooled frame instead of stranding it under a key nothing asks for again.
+local VENDOR_POOL_KEY = "vendor"
+local BADGE_POOL_KEY = "badge"
+
+local function GetVendorFramePoolKey()
+    return VENDOR_POOL_KEY
 end
 
-local function GetVendorFramePoolKey(entry)
-    local factionKey = "neutral"
-    if entry.isOppositeFaction and entry.vendor then
-        local effectiveFaction = HA.VendorFilter and HA.VendorFilter.GetEffectiveFaction
-            and HA.VendorFilter.GetEffectiveFaction(entry.vendor)
-            or entry.vendor.faction
-        if effectiveFaction then
-            factionKey = effectiveFaction
-        end
-    end
-
-    -- vendorType affects the icon set at frame-create time
-    -- (PinFrameFactory:CreateVendorPinFrame), so it must join the pool key —
-    -- same class of fix as GetPortalFramePoolKey's `class` component below.
-    -- Without this, a pooled default-art frame could serve a professionShop
-    -- vendor non-deterministically.
-    local vendorTypeKey = (entry.vendor and entry.vendor.vendorType) or "none"
-
-    return format("%s|o%s|f%s|vt%s",
-        BuildWorldPinStyleKey(),
-        BoolToKey(entry.isOppositeFaction),
-        factionKey,
-        vendorTypeKey)
+local function GetBadgeFramePoolKey()
+    return BADGE_POOL_KEY
 end
 
-local function GetBadgeDisplayFactionKey(badgeData)
-    return PinFrameFactory:GetBadgeCrestFaction(badgeData) or "none"
-end
-
--- The pool key used to bake vendorCount/uncollectedCount/
--- oppositeFactionCount straight into the string. Those are live ownership
--- counts, not stable pin identity — every distinct combination minted its own
--- permanent bucket in badgeFramePool that never got reused again (the churn
--- compounds with other addons' shared-canvas refreshes). Style and faction
--- classification ARE stable per bucket (GetBadgeDisplayFactionKey resolves to
--- one of a small fixed set of values, and a reused frame's dominantFaction/
--- emblem needs are invariant for everything sharing this key) — only the raw
--- counts are dropped. See PinFrameFactory:RefreshBadgePinVisuals for the
--- count-driven visuals this key no longer disambiguates by pin identity.
-local function GetBadgeFramePoolKey(badgeData)
-    return format("%s|f%s",
-        BuildWorldPinStyleKey(),
-        GetBadgeDisplayFactionKey(badgeData))
-end
-
+-- A portal pin is built one of two ways (class art, or a tinted ring with
+-- the vendor icon); which class it shows is style.
 local function GetPortalFramePoolKey(portalData)
-    local vendor = portalData and portalData.vendor
-    local classKey = vendor and vendor.class or "NONE"
-    return format("ps%d|class%s", PinFrameFactory:GetPinIconSize(), classKey)
+    return PinFrameFactory:GetPortalPinShape(portalData)
 end
 
 local function AcquireVendorFrame(entry)
-    local poolKey = GetVendorFramePoolKey(entry)
+    local poolKey = GetVendorFramePoolKey()
     local frame = AcquirePooledFrame(vendorFramePool, poolKey, function()
         return PinFrameFactory:CreateVendorPinFrame(entry.vendor, entry.isOppositeFaction)
     end)
     frame.vendor = entry.vendor
     frame.isOppositeFaction = entry.isOppositeFaction
+    -- Style first: the count text is sized from the frame.
+    PinFrameFactory:ApplyWorldPinStyle(frame)
     if PinFrameFactory.RefreshVendorPinCount then
         PinFrameFactory:RefreshVendorPinCount(frame, entry.vendor)
     end
@@ -887,11 +902,12 @@ local function AcquireVendorFrame(entry)
 end
 
 local function AcquireBadgeFrame(entry)
-    local poolKey = GetBadgeFramePoolKey(entry.badgeData)
+    local poolKey = GetBadgeFramePoolKey()
     local frame = AcquirePooledFrame(badgeFramePool, poolKey, function()
         return PinFrameFactory:CreateBadgePinFrame(entry.badgeData)
     end)
     frame.badgeData = entry.badgeData
+    PinFrameFactory:ApplyWorldPinStyle(frame)
     if PinFrameFactory.RefreshBadgePinVisuals then
         PinFrameFactory:RefreshBadgePinVisuals(frame, entry.badgeData)
     end
@@ -904,6 +920,7 @@ local function AcquirePortalFrame(entry)
         return PinFrameFactory:CreatePortalBadgePinFrame(entry.portalData)
     end)
     frame.portalData = entry.portalData
+    PinFrameFactory:ApplyWorldPinStyle(frame)
     if frame.glowFrame then
         frame.glowFrame:Show()
     end
@@ -914,12 +931,12 @@ local function AcquirePortalFrame(entry)
 end
 
 -- Source pins (drop today; profession/quest/achievement/shop later).
--- Pool key is keyed on size + sourceType so each source type has its own bucket
+-- Pool key is the sourceType so each source type has its own bucket
 -- inside the source pool — required because CreateSourcePinFrame dispatches by
--- sourceType.
+-- sourceType. Size is style (see the pool-key note above).
 local function GetSourceFramePoolKey(entry)
     local sourceType = entry and entry.sourceType or "unknown"
-    return format("ss%d|t%s", PinFrameFactory:GetPinIconSize(), sourceType)
+    return "t" .. sourceType
 end
 
 local function AcquireSourceFrame(entry)
@@ -935,6 +952,7 @@ local function AcquireSourceFrame(entry)
             return PinFrameFactory:CreateSourcePinFrame(sourceType, entry)
         end)
         frame.record = entry
+        PinFrameFactory:ApplyWorldPinStyle(frame)
         -- A reused frame's badge still reflects whatever record it
         -- last showed — refresh it for the new one, same as
         -- AcquireVendorFrame does for vendor pins. Fresh creates are already
@@ -965,24 +983,6 @@ local function ReleaseEntryFrame(entry)
     elseif entry.kind == "source" then
         ReleasePooledFrame(sourceFramePool, entry.frame)
     end
-end
-
-local function FlushWorldMapFrame(frame)
-    frame:Hide()
-    frame:ClearAllPoints()
-    frame:SetParent(UIParent)
-    frame:SetFrameStrata("BACKGROUND")
-    frame:SetFrameLevel(1)
-    if frame.glowAnim and frame.glowAnim.Stop then
-        frame.glowAnim:Stop()
-    end
-    if frame.glowFrame then
-        frame.glowFrame:Hide()
-    end
-end
-
-local function FlushPoolBuckets(poolByKey)
-    FPU.FlushPoolBuckets(poolByKey, FlushWorldMapFrame)
 end
 
 function Provider:EnsureRegistered()
@@ -1070,6 +1070,10 @@ function Provider:RemoveAllData()
     if VMP and VMP.CloseInteractivePinTooltip then
         VMP:CloseInteractivePinTooltip()
     end
+    -- A pooled frame must not carry the hover highlight to its next vendor.
+    if VMP and VMP.SuspendHighlight then
+        VMP:SuspendHighlight()
+    end
 
     MPP.ClearWorldMapPins("HomesteadVendors")
 
@@ -1083,15 +1087,81 @@ function Provider:RemoveAllData()
     renderedMapID = nil
 end
 
-function Provider:FlushPools()
-    self:RemoveAllData()
-    FlushPoolBuckets(vendorFramePool)
-    FlushPoolBuckets(badgeFramePool)
-    FlushPoolBuckets(portalFramePool)
-    FlushPoolBuckets(sourceFramePool)
+-- Restyles the pins on screen in their own frames after a pin size, pin
+-- colour, UI scale or display size change: no pool flush and no render-state
+-- rebuild. Pooled frames need nothing here; they are styled when next handed
+-- out. geometryChanged is true for a UI scale or display size change: only
+-- those can move a pin, so a pin size or colour change skips the POI search.
+function Provider:RestyleActivePins(geometryChanged)
+    if #activeEntries == 0 then
+        return
+    end
+
+    -- The highlighted pin is enlarged and its ring is sized from it: take the
+    -- highlight off while the frames are measured, put it back at the end.
+    local VMP = HA.VendorMapPins
+    if VMP and VMP.SuspendHighlight then
+        VMP:SuspendHighlight()
+    end
+
+    -- Refreshes each wrapper's counter-scale, which moves with the UI scale.
+    MPP.RepositionWorldMapPins()
+
+    -- The POI dodge is measured in screen pixels, so a display size change
+    -- can move a pin into or out of it: work it out again from where the pin
+    -- really is. Not while a new render state waits for its rebuild, which
+    -- places every pin anyway and would be measured against the wrong map.
+    local redodge = renderedState == renderState
+    local dodgeWidth, dodgeHeight = GetDodgeContainerSize()
+
+    for _, active in ipairs(activeEntries) do
+        local frame = active.frame
+        local kind = active.kind
+        local entry = active.entry
+        local wrapper = frame:GetParent()
+        if wrapper and wrapper.icon ~= frame then
+            wrapper = nil
+        end
+        if wrapper and redodge and (geometryChanged or active.moveFailed) then
+            local x, y = ApplyAreaPoiDodge(entry, entry.x, entry.y, dodgeWidth, dodgeHeight)
+            -- Remembered only once the pin has moved. A canvas with no size
+            -- moves nothing and hides the pin, so that pin is moved again on
+            -- the next restyle of any kind, which also shows it.
+            if active.moveFailed or x ~= active.x or y ~= active.y then
+                if MPP.MoveNativePin(wrapper, x, y) then
+                    active.x, active.y = x, y
+                    active.moveFailed = nil
+                else
+                    active.moveFailed = true
+                end
+            end
+        end
+        PinFrameFactory:ApplyWorldPinStyle(frame)
+        if kind == "vendor" then
+            PinFrameFactory:RefreshVendorPinCount(frame, frame.vendor)
+        elseif kind == "badge" then
+            PinFrameFactory:RefreshBadgePinVisuals(frame, frame.badgeData)
+        elseif kind == "source" and frame.record and frame.record.sourceType == "drop" then
+            PinFrameFactory:RefreshDropPinCount(frame, frame.record)
+        end
+
+        -- Same sizing PlaceNativePin gives the wrapper at placement.
+        if wrapper then
+            local scale = frame:GetScale() or 1
+            wrapper:SetSize(
+                math.max(1, (frame:GetWidth() or 1) * scale),
+                math.max(1, (frame:GetHeight() or 1) * scale))
+        end
+    end
+
+    if VMP and VMP.ResumeHighlight then
+        VMP:ResumeHighlight()
+    end
 end
 
-function Provider:RenderEntries(entries, kind)
+-- zoomScaleMultiplier and the dodge container size are read once per render
+-- pass by RefreshAllData and shared by every pin of every kind.
+function Provider:RenderEntries(entries, kind, zoomScaleMultiplier, dodgeWidth, dodgeHeight)
     local viewMapType = renderState and renderState.mapType
 
     for index, entry in ipairs(entries) do
@@ -1114,11 +1184,11 @@ function Provider:RenderEntries(entries, kind)
             if frame.SetIgnoreParentScale then
                 frame:SetIgnoreParentScale(false)
             end
-            frame:SetScale(GetEntryZoomedScale(kind, viewMapType))
+            frame:SetScale(GetEntryZoomedScale(kind, viewMapType, zoomScaleMultiplier))
 
             entry.kind = kind
             local x, y = entry.x, entry.y
-            x, y = ApplyAreaPoiDodge(entry, x, y)
+            x, y = ApplyAreaPoiDodge(entry, x, y, dodgeWidth, dodgeHeight)
             local iconOffsetX, iconOffsetY = GetEjDropPinIconOffset(entry)
             if entry.nudgeX then
                 iconOffsetX = (iconOffsetX or 0) + entry.nudgeX
@@ -1131,6 +1201,9 @@ function Provider:RenderEntries(entries, kind)
             activeEntries[#activeEntries + 1] = {
                 kind = kind,
                 frame = frame,
+                entry = entry,
+                x = x,
+                y = y,
             }
         end
     end
@@ -1165,13 +1238,19 @@ function Provider:RefreshAllData()
     HA.PerformanceTrace:Measure("world_map_refresh", currentMapID, function()
         self:RemoveAllData()
 
-        self:RenderEntries(renderState.vendorPins or {}, "vendor")
-        self:RenderEntries(renderState.sourcePins or {}, "source")
-        self:RenderEntries(renderState.zoneBadges or {}, "badge")
-        self:RenderEntries(renderState.portalBadges or {}, "portal")
-        self:RenderEntries(renderState.continentBadges or {}, "badge")
+        local zoom = GetZoomScaleMultiplier()
+        local dodgeW, dodgeH = GetDodgeContainerSize()
+        self:RenderEntries(renderState.vendorPins or {}, "vendor", zoom, dodgeW, dodgeH)
+        self:RenderEntries(renderState.sourcePins or {}, "source", zoom, dodgeW, dodgeH)
+        self:RenderEntries(renderState.zoneBadges or {}, "badge", zoom, dodgeW, dodgeH)
+        self:RenderEntries(renderState.portalBadges or {}, "portal", zoom, dodgeW, dodgeH)
+        self:RenderEntries(renderState.continentBadges or {}, "badge", zoom, dodgeW, dodgeH)
         renderedState = renderState
         renderedMapID = currentMapID
+        local VMP = HA.VendorMapPins
+        if VMP and VMP.ResumeHighlight then
+            VMP:ResumeHighlight()
+        end
         debugStats.renderedPasses = debugStats.renderedPasses + 1
         debugStats.lastRenderedTotal = #activeEntries
         MaybeLogProviderPerf("render")
@@ -1185,23 +1264,16 @@ end
 -- distinct pool bucket the render touches (PinFrameFactory:Create*Frame),
 -- landing inside the world_map_refresh render pass diagnosed at 558-651ms
 -- (seen in profiling). Pre-building a floor of frames into each pool at
--- login moves that CreateFrame cost off the render path for the common
--- case: the default style/faction/source-type bucket every kind resolves
--- to before any player style customization.
+-- login moves that CreateFrame cost off the render path. Pool keys carry
+-- no style, so the floor serves every pin size, colour and faction: a
+-- pre-built frame is styled when it is handed out.
 --
 -- Floor sizes are density-derived: 16 vendor (Razorwind
 -- Shores, the densest zone), 10 badge (continent zone-badge view), 6 source
--- (drop pins -- the only populated non-vendor source type today). Only the
--- DEFAULT bucket is pre-built -- a mid-session pin-style change before first
--- open still pays its own CreateFrame cost for that combination (accepted
--- scope boundary, noted in planning: the floor is a floor, not a guarantee
--- for every style combination).
+-- (drop pins -- the only populated non-vendor source type today).
 --
--- No portal floor (removed entirely, not sized to 0 as a
--- count — GetPortalFramePoolKey's synthetic empty portalData never matches
--- a REAL portal acquire's key (class-keyed off vendor.class), and portal
--- pins don't appear on the freeze-class dense maps this item targets — a
--- floor that can never be drawn from is dead weight, not a floor).
+-- No portal floor: portal pins don't appear on the freeze-class dense maps
+-- this item targets.
 --
 -- Frames are pushed straight into the pool via ReleasePooledFrame (never
 -- rendered) -- this reuses the SAME pool-key functions and CreateFrame
@@ -1235,22 +1307,18 @@ local function BuildPoolFloorQueue()
     return queue
 end
 
--- Default-bucket synthetic job for one kind: pool key derived from the
--- player's CURRENT live pin-style settings (Get*FramePoolKey functions read
--- PinFrameFactory's style getters directly), with neutral/empty source data
--- so every Get*FramePoolKey resolves to its default/neutral/"none" bucket --
--- the same bucket a fresh pin resolves to before any per-vendor/per-badge
--- customization.
+-- Synthetic job for one kind: the kind's pool key, with neutral/empty source
+-- data for the frame factory.
 local function BuildPoolFloorJob(kind)
     if kind == "vendor" then
         local vendor, isOppositeFaction = {}, false
-        local poolKey = GetVendorFramePoolKey({ vendor = vendor, isOppositeFaction = isOppositeFaction })
+        local poolKey = GetVendorFramePoolKey()
         return poolKey, vendorFramePool, function()
             return PinFrameFactory:CreateVendorPinFrame(vendor, isOppositeFaction)
         end
     elseif kind == "badge" then
         local badgeData = {}
-        local poolKey = GetBadgeFramePoolKey(badgeData)
+        local poolKey = GetBadgeFramePoolKey()
         return poolKey, badgeFramePool, function()
             return PinFrameFactory:CreateBadgePinFrame(badgeData)
         end

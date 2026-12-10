@@ -95,9 +95,9 @@ end
 
 -- Real merchant index for the slot at position `slot` on the current page.
 -- Fails closed: Buyback reuses these buttons, so anything but the Merchant tab
--- (or a missing frame) gives nil and the caller clears the marker.
+-- (or a missing or closed frame) gives nil and the caller clears the marker.
 local function GetMerchantIndexForSlot(slot, itemsPerPage)
-    if not MerchantFrame or MerchantFrame.selectedTab ~= 1 then return nil end
+    if not MerchantFrame or not MerchantFrame:IsShown() or MerchantFrame.selectedTab ~= 1 then return nil end
     local page = MerchantFrame.page
     if page then
         return slot + ((page - 1) * itemsPerPage)
@@ -127,10 +127,14 @@ local function HookMerchantFrame()
         if button and not button.HousingAddonHooked then
             merchantButtons[i] = button
 
-            -- Create overlay with update function
-            Overlay:AddToFrame(button, function()
-                UpdateMerchantButton(button, GetMerchantIndexForSlot(i, itemsPerPage))
-            end)
+            -- No update function on the overlay: this module repaints its own
+            -- buttons (merchant events, page and tab hooks, and the gated
+            -- OWNERSHIP_UPDATED subscription below), so the shared ownership
+            -- repaint has nothing to add here. The full repaint a settings
+            -- change asks for reaches them through the refresher registered
+            -- in Initialize.
+            Overlay:AddToFrame(button)
+            UpdateMerchantButton(button, GetMerchantIndexForSlot(i, itemsPerPage))
 
             button.HousingAddonHooked = true -- luacheck: ignore 122
         end
@@ -231,12 +235,17 @@ end
 local function Initialize()
     if HA.__collisionStandDown then return end
     -- Register callbacks
-    Events:RegisterCallback("merchant", UpdateAllMerchantOverlays)
     Events:RegisterCallback("OWNERSHIP_UPDATED", function()
         if MerchantFrame and MerchantFrame:IsShown() then
             ScheduleOverlayUpdate()
         end
     end)
+
+    -- A full repaint (an overlay setting switched on or off) repaints the
+    -- merchant buttons at once. Scoped "full": the ownership pass is covered
+    -- by the subscription above, and an icon size or anchor change restyles
+    -- every overlay, these included, in Overlay:UpdateConfig itself.
+    Overlay:RegisterExternalRefresher("merchantButtons", UpdateAllMerchantOverlays, "full")
 
     -- Register for merchant events
     local frame = CreateFrame("Frame")

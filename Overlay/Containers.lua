@@ -205,7 +205,8 @@ local function CollectContainerButtons(containerFrame)
         end
     end
 
-    if containerFrame then
+    -- The child walk is only the fallback for frame variants with no Items list.
+    if containerFrame and not collectedButtons[1] then
         ProcessContainerChildren(1, containerFrame:GetChildren())
     end
 
@@ -217,7 +218,10 @@ local function UpdateContainerButton(button)
 
     local overlay = button.HousingAddonOverlay
     if not overlay then
-        overlay = Overlay:AddToFrame(button, function()
+        -- CreateOverlay, not AddToFrame: AddToFrame would run the update
+        -- function at once, painting this button a second time from inside
+        -- its own paint.
+        overlay = Overlay:CreateOverlay(button, function()
             UpdateContainerButton(button)
         end)
     end
@@ -226,7 +230,7 @@ local function UpdateContainerButton(button)
 
     -- The single choke point every update path funnels through
     -- (HookContainerFrame's already-hooked branch, the hook-time immediate
-    -- paint above via Overlay:AddToFrame, and UpdateAllContainerOverlays) --
+    -- paint via Overlay:AddToFrame, and UpdateAllContainerOverlays) --
     -- skip the context/item-link/catalog-probe work for a currently-invisible
     -- button. The overlay is still created/attached above regardless of
     -- visibility, so this button's own OnShow hook (below, in
@@ -279,20 +283,39 @@ local function HookContainerFrame(containerFrame)
     return hookedCount
 end
 
+local ScheduleHookAllContainers  -- forward declaration (defined below HookAllContainers)
+
+-- A closed container frame is left alone: its buttons cannot be seen, and
+-- walking them on every bag change is wasted work. The first time one is
+-- skipped it gets a show hook, so it is picked up as soon as it opens by any
+-- route.
+local function HookVisibleContainerFrame(containerFrame)
+    if containerFrame:IsShown() then
+        return HookContainerFrame(containerFrame) or 0
+    end
+    if not containerFrame.HousingAddonShowHooked then
+        containerFrame.HousingAddonShowHooked = true
+        containerFrame:HookScript("OnShow", function()
+            ScheduleHookAllContainers()
+        end)
+    end
+    return 0
+end
+
 local function HookAllContainers()
     local hookedCount = 0
 
     -- Hook combined bags frame
     local combinedBags = ContainerFrameCombinedBags
     if combinedBags then
-        hookedCount = hookedCount + (HookContainerFrame(combinedBags) or 0)
+        hookedCount = hookedCount + HookVisibleContainerFrame(combinedBags)
     end
 
     -- Hook individual bag frames
     local frameContainer = ContainerFrameContainer
     if frameContainer and frameContainer.ContainerFrames then
         for _, bagFrame in ipairs(frameContainer.ContainerFrames) do
-            hookedCount = hookedCount + (HookContainerFrame(bagFrame) or 0)
+            hookedCount = hookedCount + HookVisibleContainerFrame(bagFrame)
         end
     end
 
@@ -309,7 +332,7 @@ end
 -- the next burst schedules its own pass.
 local hookAllPending = false
 
-local function ScheduleHookAllContainers()
+ScheduleHookAllContainers = function()
     if hookAllPending then
         return
     end
@@ -380,6 +403,8 @@ end
 
 local function OnBankOpened()
     UpdateAllContainerOverlays()
+    -- Bank bag frames are hooked only once shown, so look again now.
+    ScheduleHookAllContainers()
 end
 
 -------------------------------------------------------------------------------
