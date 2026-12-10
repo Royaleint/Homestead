@@ -1540,6 +1540,20 @@ function HA.SetManagedItemTooltip(tooltip, itemID)
     return true
 end
 
+-- Applies a Homestead-owned tooltip's settings once, at creation, and returns
+-- it. opts: strata, clamped, managed (item tooltips get the [Homestead]
+-- block), panel (the side panel's own item context). Each owner creates its
+-- frame by literal name and passes it here.
+function HA.SetupPrivateTooltip(tooltip, opts)
+    if opts then
+        if opts.strata then tooltip:SetFrameStrata(opts.strata) end
+        if opts.clamped then tooltip:SetClampedToScreen(true) end
+        if opts.managed then tooltip.isHomesteadManagedTooltip = true end
+        if opts.panel then tooltip.isHomesteadPanelTooltip = true end
+    end
+    return tooltip
+end
+
 -------------------------------------------------------------------------------
 -- Reagent line: learned, unowned decor recipes that use this item
 -------------------------------------------------------------------------------
@@ -1770,14 +1784,5 @@ local function Initialize()
 end
 
 -- Initialize when addon loads
-if HA.Addon then
-    C_Timer.After(0, Initialize)
-else
-    local initFrame = CreateFrame("Frame")
-    initFrame:RegisterEvent("PLAYER_LOGIN")
-    initFrame:SetScript("OnEvent", function()
-        Initialize()
-        initFrame:UnregisterAllEvents()
-    end)
-end
+C_Timer.After(0, Initialize)
 

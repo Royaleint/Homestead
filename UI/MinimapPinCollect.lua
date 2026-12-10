@@ -202,7 +202,7 @@ function MinimapPinCollect:RefreshMinimapPins()
                         -- on one map must not hide the other), for a scan in the other
                         -- neighborhood hub (it belongs to that hub's NPC ID), and for a
                         -- vendor following a moving event (its scan is a past spot).
-                        -- GetBestVendorCoordinates handles the fallback.
+                        -- GetBestVendorXY handles the fallback.
                         local tracker = HA.DreamsurgeTracker
                         if not shouldSkipVendor and not (vendor.endeavor or vendor.altMapID)
                                 and not vendor.locations
@@ -220,14 +220,14 @@ function MinimapPinCollect:RefreshMinimapPins()
                             addedVendors[spotKey] = true
                         else
                             -- Get best coordinates (scanned preferred over static)
-                            local coords, vendorMapID = VF.GetBestVendorCoordinates(vendor)
+                            local coordX, coordY, vendorMapID, coordSource = VF.GetBestVendorXY(vendor)
 
                             -- Only show pins for vendors with valid coordinates
                             -- Dornogal and the Ringing Deeps use separate minimap layers.
                             -- Check the resolved location: nearby-zone discovery can also supply it.
                             local onOtherLayer = (playerMapID == 2339 and vendorMapID == 2214)
                                 or (playerMapID == 2214 and vendorMapID == 2339)
-                            if coords and vendorMapID and not onOtherLayer then
+                            if coordSource and vendorMapID and not onOtherLayer then
                                 local canAccess = HA.VendorMapPins:CanAccessVendor(vendor)
                                 local isOpposite = HA.VendorMapPins:IsOppositeFaction(vendor)
                                 local isPortalOnlyMinimapVendor = vendor.portal and playerMapID ~= vendor.mapID
@@ -247,8 +247,8 @@ function MinimapPinCollect:RefreshMinimapPins()
 
                                     local worldX, worldY, instanceID = MPP.GetNativeWorldCoordinates(
                                         vendorMapID,
-                                        coords.x,
-                                        coords.y
+                                        coordX,
+                                        coordY
                                     )
 
                                     if worldX and worldY then
@@ -257,8 +257,8 @@ function MinimapPinCollect:RefreshMinimapPins()
                                         pendingPins[#pendingPins + 1] = {
                                             vendor = vendor,
                                             mapID = vendorMapID,
-                                            mapX = coords.x,
-                                            mapY = coords.y,
+                                            mapX = coordX,
+                                            mapY = coordY,
                                             instanceID = instanceID,
                                             worldX = worldX,
                                             worldY = worldY,

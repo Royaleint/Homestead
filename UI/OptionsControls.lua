@@ -24,11 +24,8 @@ local CONTROL_GAP = 14
 local CONTROL_RIGHT_PADDING = 36
 
 local function GetTooltip()
-    local tooltip = _G.HomesteadOptionsTooltip
-    if not tooltip then
-        tooltip = CreateFrame("GameTooltip", "HomesteadOptionsTooltip", UIParent, "GameTooltipTemplate")
-    end
-    return tooltip
+    return _G.HomesteadOptionsTooltip or HA.SetupPrivateTooltip(
+        CreateFrame("GameTooltip", "HomesteadOptionsTooltip", UIParent, "GameTooltipTemplate"))
 end
 
 local function SetRowHeight(frame, height)
@@ -225,25 +222,6 @@ function Controls.CreateCheckbox(parent, row, refresh)
 
     Controls.AttachTooltip(frame, row.label, row.tooltip)
     Controls.AttachTooltip(checkbox, row.label, row.tooltip)
-
-    return frame
-end
-
-function Controls.CreateButton(parent, row)
-    local frame = CreateFrame("Frame", nil, parent)
-    SetRowHeight(frame, ROW_HEIGHT)
-
-    local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    button:SetPoint("LEFT", frame, "LEFT", 0, 0)
-    button:SetSize(180, 24)
-    button:SetText(row.label or "")
-    button:SetScript("OnClick", function()
-        if row.run then
-            row.run()
-        end
-    end)
-
-    Controls.AttachTooltip(button, row.label, row.tooltip)
 
     return frame
 end

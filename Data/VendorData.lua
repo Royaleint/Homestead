@@ -836,6 +836,23 @@ local function ProjectVendorWithItems(self, vendor, npcID)
     return copy
 end
 
+-- Calls fn(npcID, vendor) for every shipped identity vendor, then for every
+-- staged addition not also shipped: the same rows VendorIdentity:GetVendor
+-- answers for (aliases aside).
+local function EachIdentityVendor(fn)
+    local identity = HA.VendorIdentity
+    local vendors = identity and identity.Vendors
+    if not vendors then return end
+    for npcID, vendor in pairs(vendors) do
+        fn(npcID, vendor)
+    end
+    for npcID, vendor in pairs(identity.StagedAdditions or {}) do
+        if not vendors[npcID] then
+            fn(npcID, vendor)
+        end
+    end
+end
+
 -- The row GetVendor answers with before it is copied: the row, whether GetVendor copies it, and the NPC ID
 -- it was found under.
 local function FindVendorRow(self, npcID)
@@ -1092,7 +1109,7 @@ function VendorData:GetVendorsInMap(mapID, anySeason)
             for _, vendor in ipairs(endeavorVendors) do
                 if vendor.npcID and not addedNPCs[vendor.npcID]
                         and (anySeason or ShouldIncludeEndeavorVendorForDisplay(vendor)) then
-                    result[#result + 1] = vendor
+                    result[#result + 1] = ProjectVendorWithItems(self, vendor)
                     addedNPCs[vendor.npcID] = true
                 end
             end
@@ -1111,7 +1128,7 @@ function VendorData:GetVendorsInMap(mapID, anySeason)
                 if vendor.npcID and not addedNPCs[vendor.npcID] then
                     -- Only while the holiday runs (unknown = off)
                     if anySeason or not self:IsHolidayVendorHidden(vendor.npcID) then
-                        result[#result + 1] = vendor
+                        result[#result + 1] = ProjectVendorWithItems(self, vendor)
                         addedNPCs[vendor.npcID] = true
                     end
                 end
@@ -1126,23 +1143,20 @@ end
 function VendorData:GetVendorsForFaction(faction)
     local result = {}
 
-    -- Static identity vendors
-    local staticVendors = HA.VendorIdentity and HA.VendorIdentity.Vendors
-    if staticVendors then
-        for npcID, vendor in pairs(staticVendors) do
-            local vendorFaction = vendor.faction or "Neutral"
-            if vendorFaction == faction or vendorFaction == "Neutral" then
-                table.insert(result, ProjectVendorWithItems(self, vendor, vendor.npcID or npcID))
-            end
+    -- Static identity vendors, staged additions included
+    EachIdentityVendor(function(npcID, vendor)
+        local vendorFaction = vendor.faction or "Neutral"
+        if vendorFaction == faction or vendorFaction == "Neutral" then
+            table.insert(result, ProjectVendorWithItems(self, vendor, vendor.npcID or npcID))
         end
-    end
+    end)
 
     -- EndeavorsData vendors
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         for _, vendor in pairs(HA.EndeavorsData.Vendors) do
             local vendorFaction = vendor.faction or "Neutral"
             if vendorFaction == faction or vendorFaction == "Neutral" then
-                table.insert(result, vendor)
+                table.insert(result, ProjectVendorWithItems(self, vendor))
             end
         end
     end
@@ -1416,36 +1430,33 @@ function VendorData:SearchVendors(searchText)
     local result = {}
     local addedNPCs = {}
 
-    -- Search static identity data
-    local staticVendors = HA.VendorIdentity and HA.VendorIdentity.Vendors
-    if staticVendors then
-        for npcID, vendor in pairs(staticVendors) do
-            local matched = false
-            if vendor.name and vendor.name:lower():find(lowerSearch, 1, true) then
-                matched = true
-            elseif vendor.zone and vendor.zone:lower():find(lowerSearch, 1, true) then
-                matched = true
-            elseif vendor.subzone and vendor.subzone:lower():find(lowerSearch, 1, true) then
-                matched = true
-            elseif vendor.notes and vendor.notes:lower():find(lowerSearch, 1, true) then
-                matched = true
-            end
-            if not matched and vendor.locations then
-                for _, site in ipairs(vendor.locations) do
-                    if site.zone:lower():find(lowerSearch, 1, true) or site.subzone:lower():find(lowerSearch, 1, true) then
-                        matched = true
-                        break
-                    end
+    -- Search static identity data, staged additions included
+    EachIdentityVendor(function(npcID, vendor)
+        local matched = false
+        if vendor.name and vendor.name:lower():find(lowerSearch, 1, true) then
+            matched = true
+        elseif vendor.zone and vendor.zone:lower():find(lowerSearch, 1, true) then
+            matched = true
+        elseif vendor.subzone and vendor.subzone:lower():find(lowerSearch, 1, true) then
+            matched = true
+        elseif vendor.notes and vendor.notes:lower():find(lowerSearch, 1, true) then
+            matched = true
+        end
+        if not matched and vendor.locations then
+            for _, site in ipairs(vendor.locations) do
+                if site.zone:lower():find(lowerSearch, 1, true) or site.subzone:lower():find(lowerSearch, 1, true) then
+                    matched = true
+                    break
                 end
-            end
-            if matched then
-                if not IsHiddenVendor(vendor) then
-                    result[#result + 1] = ProjectVendorWithItems(self, vendor, npcID)
-                end
-                addedNPCs[npcID] = true
             end
         end
-    end
+        if matched then
+            if not IsHiddenVendor(vendor) then
+                result[#result + 1] = ProjectVendorWithItems(self, vendor, npcID)
+            end
+            addedNPCs[npcID] = true
+        end
+    end)
 
     -- Search endeavor vendors
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
@@ -1463,7 +1474,7 @@ function VendorData:SearchVendors(searchText)
                 end
                 if matched and ShouldIncludeEndeavorVendorForDisplay(vendor) then
                     if not IsHiddenVendor(vendor) then
-                        result[#result + 1] = vendor
+                        result[#result + 1] = ProjectVendorWithItems(self, vendor, npcID)
                     end
                     addedNPCs[npcID] = true
                 end
@@ -1485,7 +1496,7 @@ function VendorData:SearchVendors(searchText)
                         matched = true
                     end
                     if matched and not IsHiddenVendor(vendor) then
-                        result[#result + 1] = vendor
+                        result[#result + 1] = ProjectVendorWithItems(self, vendor, npcID)
                         addedNPCs[npcID] = true
                     end
                 end
@@ -1526,7 +1537,7 @@ function VendorData:GetAllVendors(anySeason, includeLocations)
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         for _, vendor in pairs(HA.EndeavorsData.Vendors) do
             if vendor.npcID and not addedNPCs[vendor.npcID] then
-                result[#result + 1] = vendor
+                result[#result + 1] = ProjectVendorWithItems(self, vendor)
                 addedNPCs[vendor.npcID] = true
             end
         end
@@ -1573,7 +1584,7 @@ function VendorData:GetVendorsByExpansion(expansion)
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         for _, vendor in pairs(HA.EndeavorsData.Vendors) do
             if vendor.expansion == expansion then
-                result[#result + 1] = vendor
+                result[#result + 1] = ProjectVendorWithItems(self, vendor)
             end
         end
     end
@@ -1615,80 +1626,70 @@ function VendorData:GetVendorsByDecorSourceName(vendorName)
     return vendors
 end
 
--- Build the reverse lookup table (called during initialization)
+-- Build the name lookup tables (called during initialization). The result is a
+-- new table: the shipped VendorNameToNPC lists are copied before anything is
+-- appended, so the literal is never written.
 function VendorData:BuildNameIndex()
-    -- Build set of NPC IDs already covered by manual entries
+    local source = self.VendorNameToNPC
+    local index = {}
+    -- NPC IDs already covered by manual entries
     local coveredNPCs = {}
 
-    for _, npcIDs in pairs(self.VendorNameToNPC) do
+    for name, npcIDs in pairs(source) do
         if type(npcIDs) == "table" then
-            for _, id in ipairs(npcIDs) do
+            local list = {}
+            for i, id in ipairs(npcIDs) do
+                list[i] = id
                 coveredNPCs[id] = true
             end
+            index[name] = list
         else
+            index[name] = npcIDs
             coveredNPCs[npcIDs] = true
         end
     end
 
-    -- Auto-populate VendorNameToNPC from static identity data for any vendors
-    -- not already in the manual table (preserves manual multi-NPC entries)
-    local staticVendors = HA.VendorIdentity and HA.VendorIdentity.Vendors
-    if staticVendors then
-        -- Add any vendor from the static authority not already covered
-        for npcID, vendor in pairs(staticVendors) do
-            if vendor.name and not coveredNPCs[npcID] then
-                local existing = self.VendorNameToNPC[vendor.name]
-                if existing then
-                    -- Name already mapped — append this NPC ID if not present
-                    if type(existing) == "table" then
-                        local found = false
-                        for _, id in ipairs(existing) do
-                            if id == npcID then found = true; break end
-                        end
-                        if not found then
-                            table.insert(existing, npcID)
-                        end
-                    else
-                        if existing ~= npcID then
-                            self.VendorNameToNPC[vendor.name] = {existing, npcID}
-                        end
-                    end
-                else
-                    self.VendorNameToNPC[vendor.name] = {npcID}
+    -- Map a vendor name to one more NPC ID, keeping manual multi-NPC entries
+    local function AddName(name, npcID)
+        local existing = index[name]
+        if existing then
+            -- Name already mapped — append this NPC ID if not present
+            if type(existing) == "table" then
+                local found = false
+                for _, id in ipairs(existing) do
+                    if id == npcID then found = true; break end
                 end
+                if not found then
+                    table.insert(existing, npcID)
+                end
+            elseif existing ~= npcID then
+                index[name] = {existing, npcID}
             end
+        else
+            index[name] = {npcID}
         end
     end
 
-    -- Also populate from EndeavorsData vendors
+    -- Auto-populate from static identity data (staged additions included) and
+    -- from EndeavorsData for any vendor not already in the manual table
+    EachIdentityVendor(function(npcID, vendor)
+        if vendor.name and not coveredNPCs[npcID] then
+            AddName(vendor.name, npcID)
+        end
+    end)
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         for npcID, vendor in pairs(HA.EndeavorsData.Vendors) do
             if vendor.name and not coveredNPCs[npcID] then
-                local existing = self.VendorNameToNPC[vendor.name]
-                if existing then
-                    if type(existing) == "table" then
-                        local found = false
-                        for _, id in ipairs(existing) do
-                            if id == npcID then found = true; break end
-                        end
-                        if not found then
-                            table.insert(existing, npcID)
-                        end
-                    else
-                        if existing ~= npcID then
-                            self.VendorNameToNPC[vendor.name] = {existing, npcID}
-                        end
-                    end
-                else
-                    self.VendorNameToNPC[vendor.name] = {npcID}
-                end
+                AddName(vendor.name, npcID)
             end
         end
     end
 
+    self.VendorNameToNPC = index
+
     -- Build reverse lookup: NPC ID -> vendor name
     self.NPCToVendorName = {}
-    for name, npcIDs in pairs(self.VendorNameToNPC) do
+    for name, npcIDs in pairs(index) do
         if type(npcIDs) == "table" then
             for _, npcID in ipairs(npcIDs) do
                 self.NPCToVendorName[npcID] = name
@@ -1707,12 +1708,9 @@ end
 --   ScannedByItemID:   itemID -> {npcID, ...}
 --   ScannedItemsByNPC: npcID -> {itemID -> {item, ...}}  (ordered, original scan-array order)
 -- ScannedItemsByNPC's lists hold LIVE references into db.global.scannedVendors
--- item tables, not copies -- this is not a copy-on-read cache. In particular,
--- GetRequirements' requirement-normalizer (SourceManager.lua's
--- normalizeAndValidateRequirement) already rewrites unknown-type requirements'
--- .type/.faction/.standing fields in place through this same reference,
--- writing back into SavedVariables (pre-existing behavior, unchanged by this accessor) —
--- callers must not assume nothing writes back through it.
+-- item tables, not copies -- this is not a copy-on-read cache: a reader that
+-- wants a changed form of a saved row builds its own table (as GetRequirements'
+-- requirement normalizer does) and never writes back through it.
 function VendorData:BuildScannedIndex()
     self.ScannedByItemID = {}
     self.ScannedItemsByNPC = {}

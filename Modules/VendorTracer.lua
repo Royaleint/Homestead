@@ -108,7 +108,7 @@ function VendorTracer:SetWaypoint(mapID, x, y, title, vendorInfo)
         return false
     end
 
-    local success = HA.Waypoints:Set(mapID, x, y, {
+    local success, reason = HA.Waypoints:Set(mapID, x, y, {
         title = title or "Vendor",
         data = vendorInfo and { npcID = vendorInfo.npcID } or nil,
     })
@@ -117,7 +117,8 @@ function VendorTracer:SetWaypoint(mapID, x, y, title, vendorInfo)
         if vendorInfo then
             self:ShowVendorInfo(vendorInfo)
         end
-    else
+    elseif reason ~= "invalid_map" and reason ~= "invalid_point" then
+        -- Those two already show the red on-screen error.
         HA.Addon:Print("Failed to set waypoint")
     end
 
@@ -344,8 +345,7 @@ function VendorTracer:OnMerchantShow()
     -- title substring match.
     local waypoint = HA.Waypoints and HA.Waypoints:GetCurrent()
     if waypoint and vendor and waypoint.data and waypoint.data.npcID == vendor.npcID then
-        self:ClearWaypoint()
-        HA.Addon:Print("Arrived at", vendor.name)
+        HA.Waypoints:Arrive(vendor.name)
     end
 end
 

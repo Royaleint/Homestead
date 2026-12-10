@@ -62,7 +62,6 @@ Layout.ICONS_PER_ROW = IconsPerRowForWidth(Layout.PANEL_WIDTH)
 
 Layout.PROGRESS_BAR_HEIGHT = 14
 local SEARCH_OPTIONS = { includeItemResults = true }
-Layout.PANEL_TOOLTIP_NAME = "HomesteadMapSidePanelTooltip"
 
 -- Shared row colours. Read-only: a renderer applies one, never mutates it.
 Layout.COLOR_WHITE = { 1, 1, 1 }
@@ -172,11 +171,9 @@ local function GetPanelTooltip()
         return State.panelTooltip
     end
 
-    local tooltip = CreateFrame("GameTooltip", Layout.PANEL_TOOLTIP_NAME, UIParent, "GameTooltipTemplate")
-    tooltip:SetFrameStrata("TOOLTIP")
-    tooltip:SetClampedToScreen(true)
-    tooltip.isHomesteadManagedTooltip = true
-    tooltip.isHomesteadPanelTooltip = true
+    local tooltip = _G.HomesteadMapSidePanelTooltip or HA.SetupPrivateTooltip(
+        CreateFrame("GameTooltip", "HomesteadMapSidePanelTooltip", UIParent, "GameTooltipTemplate"),
+        { strata = "TOOLTIP", clamped = true, managed = true, panel = true })
     State.panelTooltip = tooltip
     return tooltip
 end
@@ -553,9 +550,7 @@ local function ResetIcon(icon)
 end
 
 local function AcquireIcon(parent)
-    local icon = FPU.AcquirePooledFrame(State.iconPool, "default", function()
-        return CreateItemIcon(parent)
-    end)
+    local icon = FPU.AcquirePooledFrame(State.iconPool, "default", CreateItemIcon, parent)
     icon:SetParent(parent)
     icon:Show()
     return icon

@@ -43,7 +43,9 @@ local pcall = pcall
 
 -- Internal state
 local ci = nil              -- shorthand for db.global.catalogItems (set on Initialize)
-local decorToItemID = {}    -- reverse index: decorID → itemID
+-- decorID → itemID pairs that differ from HA.DecorMapping (saved records only;
+-- the static map itself is read directly, see GetItemIDFromDecorID)
+local decorOverlay = {}
 local itemIDToDecor = {}    -- forward index: itemID → decorID (for byRecordID fallback probes)
 local roomToItemID = {}     -- reverse index: roomRecordID -> itemID (static RoomMapping only)
 local itemIDToRoom = {}     -- forward index: itemID -> roomRecordID
@@ -157,10 +159,17 @@ local function _save(itemID, fields)
         record[k] = v
     end
 
-    -- Update decor index (both directions) if decorID present
-    if fields.decorID and fields.decorID ~= 0 then
-        decorToItemID[fields.decorID] = itemID
-        itemIDToDecor[itemID] = fields.decorID
+    -- Update decor index (both directions) if decorID present. The forward
+    -- overlay keeps only pairs the static map does not already give; a
+    -- static-agreeing save clears a stale overlay entry.
+    local decorID = fields.decorID
+    if decorID and decorID ~= 0 then
+        itemIDToDecor[itemID] = decorID
+        if HA.DecorMapping and HA.DecorMapping[decorID] == itemID then
+            decorOverlay[decorID] = nil
+        else
+            decorOverlay[decorID] = itemID
+        end
     end
 end
 
@@ -381,7 +390,7 @@ end
 --      the item's housing subclass is Decor or unresolved. ci also holds
 --      room-plan records, which are never decor.
 --   2. itemIDToDecor[itemID] — the static DecorMapping index (seeded at
---      Initialize, ~1710 known decor itemIDs) is a second positive gate; it
+--      Initialize, ~2490 known decor itemIDs) is a second positive gate; it
 --      also covers the byItem-gap items that GetCatalogEntryInfoByItem
 --      can return nil for even when owned.
 --   3. identityPositiveCache[itemID] — session-only positive memo for decor
@@ -714,17 +723,21 @@ function CatalogStore:ReadOwnershipEntry(itemID)
     return "notOwned", info
 end
 
--- Get decorID for an item
+-- Get decorID for an item (same answer as GetDecorIDFromItemID: a saved
+-- record keeps no decorID the static map already gives)
 function CatalogStore:GetDecorID(itemID)
-    if not ci or not itemID or excludedDecorItems[itemID] then return nil end
-    local record = ci[itemID]
-    return record and record.decorID
+    if not ci then return nil end
+    return self:GetDecorIDFromItemID(itemID)
 end
 
--- Reverse lookup: decorID → itemID
+-- Reverse lookup: decorID → itemID (saved overlay first, then static map)
 function CatalogStore:GetItemIDFromDecorID(decorID)
     if not decorID then return nil end
-    return decorToItemID[decorID]
+    local itemID = decorOverlay[decorID]
+    if itemID then return itemID end
+    itemID = HA.DecorMapping and HA.DecorMapping[decorID]
+    if itemID and not excludedDecorItems[itemID] then return itemID end
+    return nil
 end
 
 -- Forward lookup: itemID → decorID (checks runtime record first, then static index)
@@ -899,15 +912,24 @@ end
 -------------------------------------------------------------------------------
 
 -- Clear all ownership data. The only path from collected back to not
--- collected, reached only from the player's /hs clearcache. Records, names and
--- decor IDs stay.
+-- collected, reached only from the player's /hs clearcache. Names, sources,
+-- requirements and decor IDs the static map lacks stay; a record left with
+-- nothing in it is removed. The decor indexes need no rebuild: the stripped
+-- decor IDs are exactly the static ones.
 function CatalogStore:ClearAll()
-    -- Clear catalogItems ownership flags
+    -- Clear catalogItems ownership flags (in place: ci is the saved table)
     if ci then
-        for _, record in pairs(ci) do
-            record.isOwned = false
+        local staticMapping = HA.DecorMapping
+        for itemID, record in pairs(ci) do
+            record.isOwned = nil
             record.firstSeen = nil
             record.lastSeen = nil
+            if record.decorID and staticMapping and staticMapping[record.decorID] == itemID then
+                record.decorID = nil
+            end
+            if next(record) == nil then
+                ci[itemID] = nil
+            end
         end
     end
 
@@ -956,10 +978,11 @@ function CatalogStore:LeftOutReason(itemID, npcID, owned)
     end
 end
 
--- Rebuild decorID ↔ itemID indexes (both directions)
--- Seeds from static DecorMapping first, then overlays runtime discoveries
+-- Rebuild the decor indexes. itemID → decorID is seeded from the static
+-- DecorMapping; the decorID → itemID direction reads the static map directly
+-- and keeps only the saved pairs that differ from it in decorOverlay.
 function CatalogStore:BuildDecorIndex()
-    decorToItemID = {}
+    decorOverlay = {}
     itemIDToDecor = {}
     decorItemIDs = nil
 
@@ -968,7 +991,6 @@ function CatalogStore:BuildDecorIndex()
     if staticMapping then
         for decorID, itemID in pairs(staticMapping) do
             if not excludedDecorItems[itemID] then
-                decorToItemID[decorID] = itemID
                 itemIDToDecor[itemID] = decorID
             end
         end
@@ -977,9 +999,12 @@ function CatalogStore:BuildDecorIndex()
     -- Overlay runtime discoveries from catalogItems (may contain newer data)
     if ci then
         for itemID, record in pairs(ci) do
-            if not excludedDecorItems[itemID] and record.decorID and record.decorID ~= 0 then
-                decorToItemID[record.decorID] = itemID
-                itemIDToDecor[itemID] = record.decorID
+            local decorID = record.decorID
+            if not excludedDecorItems[itemID] and decorID and decorID ~= 0 then
+                if not (staticMapping and staticMapping[decorID] == itemID) then
+                    decorOverlay[decorID] = itemID
+                end
+                itemIDToDecor[itemID] = decorID
             end
         end
     end
@@ -1009,12 +1034,11 @@ function CatalogStore:ProbeByDecorID(decorID)
 
     local ok, info = pcall(CHC.GetCatalogEntryInfoByRecordID, 1, decorID, true)
     if ok and info then
-        -- Cache the result in catalogItems if we can resolve the itemID
-        local itemID = decorToItemID[decorID]
+        -- Cache an owned result in catalogItems if we can resolve the itemID.
+        -- An unowned result writes nothing: the itemID came from this decorID.
+        local itemID = self:GetItemIDFromDecorID(decorID)
         if itemID and self:ComputeOwnedFromInfo(info) then
             self:SetOwned(itemID, info.name, decorID)
-        elseif itemID then
-            _save(itemID, { decorID = decorID })
         end
         return info
     end
@@ -1345,6 +1369,131 @@ local function Migration_7_to_8(db)
     end
 end
 
+-- A cost-evidence witness that settles older readings: a complete listing
+-- (every row complete with a quantity) that showed more than one bundle.
+local function IsCompleteMultiBundleWitness(w)
+    if type(w.coverage) ~= "table" or w.coverage.complete ~= true then return false end
+    if type(w.bundles) ~= "table" or #w.bundles <= 1 then return false end
+    if type(w.rows) ~= "table" then return false end
+    for _, row in ipairs(w.rows) do
+        if type(row) ~= "table" or row.complete ~= true or row.quantity == nil then return false end
+    end
+    return true
+end
+
+local function IsGroupedWitness(w)
+    return type(w) == "table" and type(w.group) == "table" and type(w.observedAt) == "number"
+end
+
+local function SameReader(a, b)
+    return a.origin == b.origin and a.context == b.context and a.environment == b.environment
+end
+
+-- Migration 8→9: trim saved data no player surface reads. Every level is
+-- type-checked: this runs first in OnEnable, outside any pcall.
+--   1. Unowned catalog records drop isOwned = false and a decorID the static
+--      map already gives; a record left empty is removed. Owned records stay.
+--   2. Player builds only: no-decor marks for vendors with no saved scan, and
+--      the coordinate and locale-name lookups, are emptied. Skipped when the
+--      build cannot be told.
+--   3. Unresolved cost witnesses older than a newer complete multi-bundle
+--      witness from the same install, character and environment are removed,
+--      as a new such listing does when it is saved.
+local function Migration_8_to_9(db)
+    local global = db.global
+
+    local items = global.catalogItems
+    if type(items) == "table" then
+        local staticMapping = HA.DecorMapping
+        for itemID, record in pairs(items) do
+            if type(record) == "table" and record.isOwned ~= true then
+                if record.isOwned == false then
+                    record.isOwned = nil
+                end
+                if record.decorID and staticMapping and staticMapping[record.decorID] == itemID then
+                    record.decorID = nil
+                end
+                if next(record) == nil then
+                    items[itemID] = nil
+                end
+            end
+        end
+    end
+
+    if HA.IsDevData and not HA.IsDevData() then
+        local scanned = global.scannedVendors
+        if type(scanned) ~= "table" then scanned = {} end
+        local noDecor = global.noDecorVendors
+        if type(noDecor) == "table" then
+            for npcID in pairs(noDecor) do
+                if scanned[npcID] == nil then
+                    noDecor[npcID] = nil
+                end
+            end
+        else
+            global.noDecorVendors = {}
+        end
+        for _, key in ipairs({ "coordsUpdates", "vendorNameByLocale" }) do
+            if type(global[key]) == "table" then
+                wipe(global[key])
+            else
+                global[key] = {}
+            end
+        end
+    end
+
+    local evidence = global.vendorCostEvidence
+    if type(evidence) == "table" then
+        local changedEntries = {}
+        for _, byItem in pairs(evidence) do
+            if type(byItem) == "table" then
+                for _, entry in pairs(byItem) do
+                    local unresolved = type(entry) == "table" and entry.unresolved
+                    if type(unresolved) == "table" then
+                        local anchors = {}
+                        for _, w in pairs(unresolved) do
+                            if IsGroupedWitness(w) and IsCompleteMultiBundleWitness(w) then
+                                anchors[#anchors + 1] = w
+                            end
+                        end
+                        local removed = false
+                        if #anchors > 0 then
+                            for claimKey, w in pairs(unresolved) do
+                                if IsGroupedWitness(w) then
+                                    for _, anchor in ipairs(anchors) do
+                                        if w.observedAt < anchor.observedAt
+                                                and SameReader(w.group, anchor.group) then
+                                            unresolved[claimKey] = nil
+                                            removed = true
+                                            break
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                        if removed then
+                            changedEntries[#changedEntries + 1] = entry
+                        end
+                    end
+                end
+            end
+        end
+        local counters = global.costEvidenceCounters
+        if #changedEntries > 0 and type(counters) == "table" and type(counters.mergeSerial) == "number" then
+            counters.mergeSerial = counters.mergeSerial + 1
+            for _, entry in ipairs(changedEntries) do
+                entry.changed = counters.mergeSerial
+            end
+        end
+    end
+
+    global.schemaVersion = 9
+
+    if HA.Addon then
+        HA.Addon:Debug("CatalogStore: Migration 8→9 complete")
+    end
+end
+
 function CatalogStore:RunMigrations()
     if not HA.Addon or not HA.Addon.db then return end
     local db = HA.Addon.db
@@ -1375,9 +1524,9 @@ function CatalogStore:RunMigrations()
     -- throws instead of returning (Foundry.lua:44-51), so this `return` is only
     -- reached on release builds; a dev build fails loud out of Initialize by
     -- design, same precedent as core.lua:264.
-    if version > 8 then
+    if version > 9 then
         F:RaiseDevError("CatalogStore: SavedVariables schemaVersion " .. version
-            .. " is newer than this build supports (8); migrations skipped.")
+            .. " is newer than this build supports (9); migrations skipped.")
         return
     end
     if version < 6 then
@@ -1410,6 +1559,10 @@ function CatalogStore:RunMigrations()
 
     if version < 8 then
         Migration_7_to_8(db)
+    end
+
+    if version < 9 then
+        Migration_8_to_9(db)
     end
 end
 
@@ -1448,13 +1601,13 @@ function CatalogStore:Initialize()
         end
 
         local indexSize = 0
-        for _ in pairs(decorToItemID) do indexSize = indexSize + 1 end
+        for _ in pairs(decorOverlay) do indexSize = indexSize + 1 end
 
         local roomIndexSize = 0
         for _ in pairs(itemIDToRoom) do roomIndexSize = roomIndexSize + 1 end
 
         HA.Addon:Debug("CatalogStore: Initialized with", totalItems, "items,",
-            ownedCount, "owned,", indexSize, "decorID mappings (" .. staticCount .. " static),",
+            ownedCount, "owned,", indexSize, "saved decorID overrides (" .. staticCount .. " static),",
             roomIndexSize, "room mappings,",
             "schema v" .. (HA.Addon.db.global.schemaVersion or 1))
     end
@@ -1464,8 +1617,8 @@ end
 -- cache holds an OWNERSHIP SIGNAL worth computing badge stats from. Record
 -- presence is not that signal: a cold full scan writes name-only records for
 -- every item ("Checked: 1624 Owned: 0"), and the /hs clearcache
--- command empties isOwned on every record while leaving the records in
--- place — under a mere next(ci) check both states let a prewarm confidently
+-- command clears isOwned on every record while leaving every record that
+-- still holds a name or sources in place — under a mere next(ci) check both states let a prewarm confidently
 -- cache "0 owned" everywhere for a player who owns plenty. ownedCount > 0 is
 -- the O(1) truth the counters already maintain. The escape hatch admits the
 -- one other state where a zero is CONFIRMED true rather than unknown:

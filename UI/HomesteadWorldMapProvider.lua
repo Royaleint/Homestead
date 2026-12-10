@@ -886,11 +886,27 @@ local function GetPortalFramePoolKey(portalData)
     return PinFrameFactory:GetPortalPinShape(portalData)
 end
 
+-- Pool-miss creators: each takes the render entry, so an acquire passes a
+-- shared function instead of building a closure per pin.
+local function CreateVendorFrame(entry)
+    return PinFrameFactory:CreateVendorPinFrame(entry.vendor, entry.isOppositeFaction)
+end
+
+local function CreateBadgeFrame(entry)
+    return PinFrameFactory:CreateBadgePinFrame(entry.badgeData)
+end
+
+local function CreatePortalFrame(entry)
+    return PinFrameFactory:CreatePortalBadgePinFrame(entry.portalData)
+end
+
+local function CreateSourceFrame(entry)
+    return PinFrameFactory:CreateSourcePinFrame(entry.sourceType, entry)
+end
+
 local function AcquireVendorFrame(entry)
     local poolKey = GetVendorFramePoolKey()
-    local frame = AcquirePooledFrame(vendorFramePool, poolKey, function()
-        return PinFrameFactory:CreateVendorPinFrame(entry.vendor, entry.isOppositeFaction)
-    end)
+    local frame = AcquirePooledFrame(vendorFramePool, poolKey, CreateVendorFrame, entry)
     frame.vendor = entry.vendor
     frame.isOppositeFaction = entry.isOppositeFaction
     -- Style first: the count text is sized from the frame.
@@ -903,9 +919,7 @@ end
 
 local function AcquireBadgeFrame(entry)
     local poolKey = GetBadgeFramePoolKey()
-    local frame = AcquirePooledFrame(badgeFramePool, poolKey, function()
-        return PinFrameFactory:CreateBadgePinFrame(entry.badgeData)
-    end)
+    local frame = AcquirePooledFrame(badgeFramePool, poolKey, CreateBadgeFrame, entry)
     frame.badgeData = entry.badgeData
     PinFrameFactory:ApplyWorldPinStyle(frame)
     if PinFrameFactory.RefreshBadgePinVisuals then
@@ -916,9 +930,7 @@ end
 
 local function AcquirePortalFrame(entry)
     local poolKey = GetPortalFramePoolKey(entry.portalData)
-    local frame = AcquirePooledFrame(portalFramePool, poolKey, function()
-        return PinFrameFactory:CreatePortalBadgePinFrame(entry.portalData)
-    end)
+    local frame = AcquirePooledFrame(portalFramePool, poolKey, CreatePortalFrame, entry)
     frame.portalData = entry.portalData
     PinFrameFactory:ApplyWorldPinStyle(frame)
     if frame.glowFrame then
@@ -948,9 +960,7 @@ local function AcquireSourceFrame(entry)
     -- and the factory returns nil, propagate nil — RenderEntries skips it.
     local bucket = sourceFramePool[poolKey]
     if bucket and #bucket > 0 then
-        local frame = AcquirePooledFrame(sourceFramePool, poolKey, function()
-            return PinFrameFactory:CreateSourcePinFrame(sourceType, entry)
-        end)
+        local frame = AcquirePooledFrame(sourceFramePool, poolKey, CreateSourceFrame, entry)
         frame.record = entry
         PinFrameFactory:ApplyWorldPinStyle(frame)
         -- A reused frame's badge still reflects whatever record it

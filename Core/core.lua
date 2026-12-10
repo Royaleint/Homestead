@@ -179,6 +179,51 @@ end
 -- Forgets the client's collation, read once on the first comparison; for tests that switch locale.
 function HA.ResetNameCollation() collated = nil end
 
+-- True on a dev build (the dev addon is loaded, or this is the DevBuild with the
+-- dev addon disabled). Saved data that only dev tooling reads is recorded, and
+-- kept, only there. Read at call time: the dev addon sets HA.DevAddon at its
+-- own ADDON_LOADED.
+function HA.IsDevData()
+    return (HA.DevAddon or HA.__isDevBuild) and true or false
+end
+
+-- A deterministic text form of a value: sorted keys, nested tables in full,
+-- scalars tagged with their type.
+local function StructuralKey(value)
+    local kind = type(value)
+    if kind == "table" then
+        local parts = {}
+        for k, v in pairs(value) do
+            parts[#parts + 1] = StructuralKey(k) .. "=" .. StructuralKey(v)
+        end
+        table.sort(parts)
+        return "{" .. table.concat(parts, ",") .. "}"
+    elseif kind == "string" then
+        return "s" .. string.format("%q", value)
+    elseif kind == "number" then
+        return "n" .. string.format("%.17g", value)
+    end
+    return kind .. tostring(value)
+end
+
+-- Points every number-keyed row of tbl that is structurally equal to an earlier
+-- one at that earlier table, so identical shipped rows share one table after
+-- load. Rows are read-only: a field written onto one shared row shows on all.
+function HA.InternRows(tbl)
+    local seen = {}
+    for k, row in pairs(tbl) do
+        if type(k) == "number" and type(row) == "table" then
+            local key = StructuralKey(row)
+            local first = seen[key]
+            if first then
+                tbl[k] = first
+            else
+                seen[key] = row
+            end
+        end
+    end
+end
+
 -------------------------------------------------------------------------------
 -- Addon Lifecycle
 -------------------------------------------------------------------------------
@@ -637,70 +682,9 @@ end
 -- never listed in Homestead.toc -- memory diagnostics are dev tooling, not a
 -- player-facing feature.
 
--- Show text in a copyable popup window
-function HousingAddon:ShowCopyableText(text)
-    -- Create frame if it doesn't exist
-    if not self.copyFrame then
-        local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-        frame:SetSize(500, 400)
-        frame:SetPoint("CENTER")
-        frame:SetBackdrop({
-            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-            tile = true, tileSize = 32, edgeSize = 32,
-            insets = { left = 8, right = 8, top = 8, bottom = 8 }
-        })
-        frame:SetMovable(true)
-        frame:EnableMouse(true)
-        frame:RegisterForDrag("LeftButton")
-        frame:SetScript("OnDragStart", frame.StartMoving)
-        frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-        frame:SetFrameStrata("DIALOG")
-
-        -- Title
-        local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOP", 0, -16)
-        title:SetText("Homestead - Output")
-
-        -- Close button
-        local closeBtn = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-        closeBtn:SetPoint("TOPRIGHT", -5, -5)
-
-        -- Scroll frame
-        local scrollFrame = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-        scrollFrame:SetPoint("TOPLEFT", 16, -40)
-        scrollFrame:SetPoint("BOTTOMRIGHT", -36, 50)
-
-        -- Edit box
-        local editBox = CreateFrame("EditBox", nil, scrollFrame)
-        editBox:SetMultiLine(true)
-        editBox:SetFontObject(GameFontHighlight)
-        editBox:SetWidth(440)
-        editBox:SetAutoFocus(false)
-        editBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end) -- luacheck: ignore 432
-        scrollFrame:SetScrollChild(editBox)
-
-        -- Select all button
-        local selectBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        selectBtn:SetSize(100, 22)
-        selectBtn:SetPoint("BOTTOMLEFT", 16, 16)
-        selectBtn:SetText("Select All")
-        selectBtn:SetScript("OnClick", function()
-            editBox:HighlightText()
-            editBox:SetFocus()
-        end)
-
-        -- Copy hint
-        local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        hint:SetPoint("BOTTOM", 0, 20)
-        hint:SetText("Press Ctrl+C to copy after selecting")
-
-        frame.editBox = editBox
-        self.copyFrame = frame
-    end
-
-    self.copyFrame.editBox:SetText(text)
-    self.copyFrame:Show()
+-- Show text in the copyable output window (dev diagnostics)
+function HousingAddon:ShowCopyableText(text, title)
+    HA.OutputWindow:Show(title or "Homestead - Output", text)
 end
 
 -------------------------------------------------------------------------------

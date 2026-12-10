@@ -132,16 +132,18 @@ local function ReleasePooledFrame(poolByKey, frame)
     FPU.ReleasePooledFrame(poolByKey, frame, CleanupMinimapFrame)
 end
 
+local function CreatePinFrame(pin)
+    return PinFrameFactory:CreateMinimapPinFrame(
+        pin.vendor,
+        pin.isOppositeFaction,
+        pin.elevation
+    )
+end
+
 local function AcquireFrame(pin)
     local minimap = _G.Minimap
     local poolKey = GetFramePoolKey(pin)
-    local frame = AcquirePooledFrame(framePool, poolKey, function()
-        return PinFrameFactory:CreateMinimapPinFrame(
-            pin.vendor,
-            pin.isOppositeFaction,
-            pin.elevation
-        )
-    end)
+    local frame = AcquirePooledFrame(framePool, poolKey, CreatePinFrame, pin)
     frame.vendor = pin.vendor
     frame.isOppositeFaction = pin.isOppositeFaction
     frame.elevation = pin.elevation

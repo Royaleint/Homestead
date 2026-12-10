@@ -284,6 +284,23 @@ function ScanPersistence:MergeCostEvidence(scanData, terminationReason)
                     tostring(#rows), coverage.complete and "complete" or "partial",
                     allComplete and "rows" or "incomplete", table.concat(incompleteShapes, ";")}, "#")
                 if not entry.unresolved[claimKey] then
+                    if coverage.complete and allComplete and #bundles > 1 then
+                        -- A complete listing showing several bundles supersedes
+                        -- this character's older readings of the item, as the
+                        -- single-bundle branch above does. Build is not part
+                        -- of the match, so the set does not regrow each patch.
+                        for olderKey, older in pairs(entry.unresolved) do
+                            local olderGroup = older.group
+                            if type(olderGroup) == "table"
+                                    and olderGroup.origin == group.origin
+                                    and olderGroup.context == group.context
+                                    and olderGroup.environment == group.environment
+                                    and type(older.observedAt) == "number"
+                                    and older.observedAt < group.epoch then
+                                entry.unresolved[olderKey] = nil
+                            end
+                        end
+                    end
                     entry.unresolved[claimKey] = witness
                     changedEntries[#changedEntries + 1] = entry
                 end
@@ -492,7 +509,6 @@ function ScanPersistence:SaveVendorData(scanData)
             isPurchasable = item.isPurchasable,
             isUsable = item.isUsable,
             spellID = item.spellID,
-            requirements = item.requirements,
             merchantSlot = item.merchantSlot,
             hasExtendedCost = item.hasExtendedCost,
             -- false when the scan could not read the whole cost; such a row
@@ -771,6 +787,11 @@ function ScanPersistence:SaveVendorData(scanData)
                     vendorRecord.name or "?", scanData.npcID
                 ))
             end
+        elseif not (HA.IsDevData and HA.IsDevData())
+                and HA.Addon.db.global.scannedVendors[scanData.npcID] == nil then
+            -- Player build, no saved record left after the branches above:
+            -- the mark would hide nothing a player can see, so keep none.
+            HA.Addon.db.global.noDecorVendors[scanData.npcID] = nil
         else
             -- Unknown vendor: flag normally
             local existing = HA.Addon.db.global.noDecorVendors[scanData.npcID]
@@ -801,17 +822,10 @@ function ScanPersistence:SaveVendorData(scanData)
         HA.Addon.db.global.noDecorVendors[scanData.npcID] = nil
     end
 
-    -- Persist item-level data to CatalogStore (requirements + decorID)
-    -- hadRequirementDiscovery is tracked as a local, NOT a vendorRecord field —
-    -- vendorRecord is the exact table written to SavedVariables above, and a
-    -- field on it would persist into the save file. It's passed as a second
-    -- argument on the VENDOR_SCANNED fire below instead.
-    local hadRequirementDiscovery = false
+    -- Persist item-level decorIDs to CatalogStore
     if HA.CatalogStore then
-        -- a vendor with several requirement-bearing decor items was
-        -- firing CATALOG_ITEM_UPDATED once per item on every ordinary vendor
-        -- scan instead of once per scan. BeginBatch/EndBatch suppresses the
-        -- per-item fires the same way CatalogScanner's own ProcessBatch does.
+        -- BeginBatch/EndBatch fires CATALOG_ITEM_UPDATED once per scan instead
+        -- of once per item, the same way CatalogScanner's own ProcessBatch does.
         HA.CatalogStore:BeginBatch()
         for _, item in ipairs(vendorRecord.items) do
             -- Containment: this path writes catalogItems records for
@@ -819,18 +833,11 @@ function ScanPersistence:SaveVendorData(scanData)
             -- catalog scanner, and IsDecorItem never treats a non-Decor
             -- housing record as decor, so bag/merchant/tooltip overlays stay
             -- off for them.
-            if item.itemID and item.subclassID == Enum.ItemHousingSubclass.Decor then
-                if item.requirements and #item.requirements > 0 then
-                    HA.CatalogStore:SetRequirements(item.itemID, item.requirements)
-                    -- Newly discovered requirements can affect availability/lock
-                    -- state for this item on OTHER vendors too, not just this one —
-                    -- VENDOR_SCANNED listeners need this so a per-vendor cache
-                    -- invalidation isn't treated as sufficient.
-                    hadRequirementDiscovery = true
-                end
-                if item.decorID then
-                    HA.CatalogStore:Save(item.itemID, { decorID = item.decorID })
-                end
+            -- A decorID the static map already gives is not saved again.
+            if item.itemID and item.subclassID == Enum.ItemHousingSubclass.Decor
+                    and item.decorID
+                    and HA.CatalogStore:GetDecorIDFromItemID(item.itemID) ~= item.decorID then
+                HA.CatalogStore:Save(item.itemID, { decorID = item.decorID })
             end
         end
         HA.CatalogStore:EndBatch()
@@ -886,11 +893,10 @@ function ScanPersistence:SaveVendorData(scanData)
         HA.SourceManager:InvalidateRequirementsCache()
     end
 
-    -- Fire callback for other modules. The second arg must never be nil —
-    -- Fire packs varargs and unpack truncates at nil holes; the local is
-    -- initialized false and only ever set true, which this contract relies on.
+    -- Fire callback for other modules. The second arg (requirement discovery)
+    -- must never be nil: Fire packs varargs and unpack truncates at nil holes.
     if HA.Events then
-        HA.Events:Fire("VENDOR_SCANNED", vendorRecord, hadRequirementDiscovery)
+        HA.Events:Fire("VENDOR_SCANNED", vendorRecord, false)
     end
 end
 
@@ -1003,6 +1009,7 @@ function ScanPersistence:ClearAllData()
 
     HA.Addon.db.global.scannedVendors = {}
     HA.Addon.db.global.noDecorVendors = {}
+    HA.Addon.db.global.vendorNameByLocale = {}
     HA.Addon.db.global.vendorCostEvidence = nil
     HA.Addon.db.global.lastExportTimestamp = nil
 
