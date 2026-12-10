@@ -475,10 +475,13 @@ function CatalogScanner:ScanFullCatalog(callback)
                             if HA.CatalogStore:GetDecorIDFromItemID(result.itemID) == decorID then
                                 decorID = nil
                             end
-                            HA.CatalogStore:Save(result.itemID, {
-                                decorID = decorID,
-                                name = result.name or itemData.name,
-                            })
+                            local name = result.name or itemData.name
+                            if decorID or name then
+                                HA.CatalogStore:Save(result.itemID, {
+                                    decorID = decorID,
+                                    name = name,
+                                })
+                            end
                         end
                     end
 
