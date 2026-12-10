@@ -483,23 +483,20 @@ function VendorMapPins:IsCustomPinColor()
 end
 
 function VendorMapPins:RefreshAllPinColors()
-    worldMapDirty = true
-    lastRenderedWorldMapID = nil
-
-    if WorldMapProvider and WorldMapProvider.FlushPools then
-        WorldMapProvider:FlushPools()
-    else
-        self:ClearAllPins()
+    -- World map pins are restyled where they stand. Which pins show and
+    -- where does not depend on pin size or colour, so nothing is rebuilt;
+    -- pooled frames are styled when next handed out.
+    if WorldMapProvider and WorldMapProvider.RestyleActivePins then
+        WorldMapProvider:RestyleActivePins()
     end
 
-    -- Minimap pins no longer need a pool flush here — the narrowed
+    -- Minimap pins need no pool flush here — the narrowed
     -- pool key is stable across style changes, and RefreshMinimapPins below
     -- drives a fresh AcquireFrame per pin (which restyles pool hits too).
     -- No longer calls ClearMinimapPins directly either -- that was
     -- an unguarded destructive clear reachable while pins were suppressed
     -- (e.g. changing pin color/size while indoors). RefreshMinimapPins is
     -- the guarded choke point: it hide-checks before clearing anything.
-    self:RefreshPins(true)
     self:RefreshMinimapPins()
 end
 
@@ -610,12 +607,33 @@ end
 
 -- Enlarges the vendor's pin. spotKey, a VendorFilter.SpotKey, asks for the pin at that position, and the first of
 -- the vendor's pins stands in when that one is not drawn.
-function VendorMapPins:HighlightVendor(npcID, spotKey)
-    self:ClearHighlight()
+-- The highlight belongs to a vendor, not to a frame: pin frames are pooled
+-- and handed to other vendors on every rebuild. highlightRequestNpcID and
+-- highlightRequestSpotKey remember which pin was asked for, so the provider
+-- can take the highlight off a frame before it goes back to its pool
+-- (SuspendHighlight) and put it on whichever frame shows that vendor after
+-- the rebuild or a resize (ResumeHighlight).
+local highlightRequestNpcID = nil
+local highlightRequestSpotKey = nil
 
-    local targetNPCID = tonumber(npcID)
-    if not targetNPCID then return end
+local function RemoveHighlightFromFrame()
+    if highlightOverlay then
+        highlightOverlay:Hide()
+    end
 
+    if highlightedPinFrame then
+        highlightedPinFrame:SetScale(highlightOriginalScale or 1)
+        if highlightOriginalFrameLevel then
+            highlightedPinFrame:SetFrameLevel(math.max(1, highlightOriginalFrameLevel))
+        end
+    end
+
+    highlightedPinFrame = nil
+    highlightOriginalScale = nil
+    highlightOriginalFrameLevel = nil
+end
+
+local function ApplyHighlightToVendor(targetNPCID, spotKey)
     local activeFrames = WorldMapProvider and WorldMapProvider.GetActiveVendorFrames
         and WorldMapProvider:GetActiveVendorFrames() or {}
 
@@ -653,21 +671,37 @@ function VendorMapPins:HighlightVendor(npcID, spotKey)
     highlightOverlay:Show()
 end
 
+function VendorMapPins:HighlightVendor(npcID, spotKey)
+    self:ClearHighlight()
+
+    local targetNPCID = tonumber(npcID)
+    if not targetNPCID then return end
+
+    highlightRequestNpcID = targetNPCID
+    highlightRequestSpotKey = spotKey
+    ApplyHighlightToVendor(targetNPCID, spotKey)
+end
+
 function VendorMapPins:ClearHighlight()
-    if highlightOverlay then
-        highlightOverlay:Hide()
-    end
+    highlightRequestNpcID = nil
+    highlightRequestSpotKey = nil
+    RemoveHighlightFromFrame()
+end
 
-    if highlightedPinFrame then
-        highlightedPinFrame:SetScale(highlightOriginalScale or 1)
-        if highlightOriginalFrameLevel then
-            highlightedPinFrame:SetFrameLevel(math.max(1, highlightOriginalFrameLevel))
-        end
-    end
+-- For the world map provider, before the pins on screen are released or
+-- resized: the frame gives up the ring, its enlarged scale and its raised
+-- level, and the request stays.
+function VendorMapPins:SuspendHighlight()
+    RemoveHighlightFromFrame()
+end
 
-    highlightedPinFrame = nil
-    highlightOriginalScale = nil
-    highlightOriginalFrameLevel = nil
+-- For the world map provider, after a rebuild or a resize: the vendor that
+-- was asked for is highlighted again on the frame that shows it now.
+function VendorMapPins:ResumeHighlight()
+    if highlightRequestNpcID then
+        RemoveHighlightFromFrame()
+        ApplyHighlightToVendor(highlightRequestNpcID, highlightRequestSpotKey)
+    end
 end
 
 function VendorMapPins:ClearAllPins()

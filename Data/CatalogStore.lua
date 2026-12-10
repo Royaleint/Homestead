@@ -218,6 +218,24 @@ end
 -- rawSourceText is optional and dev-only (used by a dev-addon source export
 -- diagnostic) — SourceTextScanner passes it only when HA.DevAddon is loaded,
 -- so it never affects a normal player's SavedVariables size.
+-- A record's parsed sources and requirements feed SourceManager's merged
+-- requirement lists. Its memo of those lists is wiped here, at the write, and
+-- not from CATALOG_ITEM_UPDATED: inside a batch that event waits for EndBatch
+-- and comes after OWNERSHIP_UPDATED, so a reader in between would get the
+-- list from before the write.
+-- sourcesItemID: the item whose parsed sources were written, if any. Its
+-- memoized source list reads them (a vendor row's parsed price), so it goes
+-- too.
+local function WipeRequirementLists(sourcesItemID)
+    local SourceManager = HA.SourceManager
+    if SourceManager and SourceManager.InvalidateRequirementsCache then
+        SourceManager:InvalidateRequirementsCache()
+    end
+    if sourcesItemID and SourceManager and SourceManager.InvalidateSourcesFor then
+        SourceManager:InvalidateSourcesFor(sourcesItemID)
+    end
+end
+
 function CatalogStore:SetSources(itemID, sources, rawSourceText)
     if not ci or not itemID or excludedDecorItems[itemID] then return end
 
@@ -225,6 +243,7 @@ function CatalogStore:SetSources(itemID, sources, rawSourceText)
         sources = sources,
         rawSourceText = rawSourceText,
     })
+    WipeRequirementLists(itemID)
 
     if batchDepth > 0 then
         batchDataChanged = true
@@ -240,6 +259,7 @@ function CatalogStore:SetRequirements(itemID, requirements)
     _save(itemID, {
         requirements = requirements,
     })
+    WipeRequirementLists()
 
     if batchDepth > 0 then
         batchDataChanged = true
@@ -253,6 +273,9 @@ function CatalogStore:Save(itemID, fields)
     if not ci or not itemID or not fields or excludedDecorItems[itemID] then return end
 
     _save(itemID, fields)
+    if fields.sources ~= nil or fields.requirements ~= nil then
+        WipeRequirementLists(fields.sources ~= nil and itemID or nil)
+    end
 
     if batchDepth > 0 then
         batchDataChanged = true

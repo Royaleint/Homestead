@@ -414,8 +414,10 @@ if not HA.__collisionStandDown then
         HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", Repaint)
     end
 
-    -- Let Overlay:RefreshAll() also drive profession-window badges.
+    -- Let a full Overlay:RefreshAll() also drive profession-window badges.
+    -- Scoped "full": the OWNERSHIP_UPDATED subscription above already covers
+    -- the ownership pass, and the badges do not depend on the bag icon style.
     if HA.Overlay then
-        HA.Overlay:RegisterExternalRefresher("professionBadges", Repaint)
+        HA.Overlay:RegisterExternalRefresher("professionBadges", Repaint, "full")
     end
 end
