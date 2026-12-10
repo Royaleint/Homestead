@@ -635,6 +635,18 @@ function VendorData:CanSkipSourceTextLookup(scannedCost, scannedAt, staticCost, 
     return (time() - scannedAt) <= VENDOR_COST_STALE_SECONDS
 end
 
+-- The moment a gold-only scanned cost stops being fresh: from the second
+-- after it, a cheaper newer source-text price can win instead (the
+-- sourceText-discount branch below). nil when the scan is already stale or
+-- its age can never change the outcome, so a caller that keeps a resolved
+-- cost knows how long it may keep it.
+function VendorData:GetScannedCostStaleTime(scannedCost, scannedAt)
+    if not scannedAt or not HasOnlyGoldCost(scannedCost) then return nil end
+    local staleAt = scannedAt + VENDOR_COST_STALE_SECONDS
+    if time() > staleAt then return nil end
+    return staleAt
+end
+
 -- Resolve a vendor item's display cost for every UI surface.
 -- Order: scanned, shipped (static), then catalog source text; a stale gold-only
 -- scan can lose to a cheaper newer source-text price (sourceText-discount).

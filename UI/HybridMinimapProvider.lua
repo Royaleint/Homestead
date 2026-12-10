@@ -31,9 +31,6 @@ local FPU = HA.FramePoolUtils
 
 local ipairs = ipairs
 local math_max = math.max
-local format = string.format
-
-local BoolToKey = FPU.BoolToKey
 
 local AcquirePooledFrame = FPU.AcquirePooledFrame
 local ReleasePooledFrame = FPU.ReleasePooledFrame
@@ -77,6 +74,27 @@ local function GetCanvasAndContainer()
     return canvas, container
 end
 
+-- The wrapper's counter-scale: its content keeps real screen pixels whatever
+-- the canvas scale. Moves with the UI scale.
+local function ApplyWrapperScale(wrapper, canvas)
+    local canvasEffectiveScale = canvas:GetEffectiveScale() or 1
+    local uiEffectiveScale = UIParent:GetEffectiveScale() or 1
+    if canvasEffectiveScale > 0 then
+        wrapper:SetScale(uiEffectiveScale / canvasEffectiveScale)
+    else
+        wrapper:SetScale(1)
+    end
+end
+
+-- The wrapper is as large as its content frame draws, so hover and click
+-- follow the icon.
+local function SizeWrapperToIcon(wrapper, frame)
+    local iconW = frame and frame.GetWidth and frame:GetWidth() or 1
+    local iconH = frame and frame.GetHeight and frame:GetHeight() or 1
+    local iconScale = frame and frame.GetScale and frame:GetScale() or 1
+    wrapper:SetSize(math_max(1, iconW * iconScale), math_max(1, iconH * iconScale))
+end
+
 local function AcquireNativePin()
     local canvas, container = GetCanvasAndContainer()
     if not canvas or not container then return nil end
@@ -89,13 +107,7 @@ local function AcquireNativePin()
     if wrapper.SetIgnoreParentScale then
         wrapper:SetIgnoreParentScale(false)
     end
-    local canvasEffectiveScale = canvas:GetEffectiveScale() or 1
-    local uiEffectiveScale = UIParent:GetEffectiveScale() or 1
-    if canvasEffectiveScale > 0 then
-        wrapper:SetScale(uiEffectiveScale / canvasEffectiveScale)
-    else
-        wrapper:SetScale(1)
-    end
+    ApplyWrapperScale(wrapper, canvas)
 
     -- Strata/level: inherit the canvas's own strata (no explicit
     -- SetFrameStrata call -- CreateFrame's default child behavior) and set
@@ -119,6 +131,10 @@ local function AcquireNativePin()
 end
 
 local function PositionWrapper(wrapper, normX, normY)
+    -- Kept even when the canvas has no size yet, so a later restyle can
+    -- place the pin.
+    wrapper.__hsNormX = normX
+    wrapper.__hsNormY = normY
     local canvas = wrapper:GetParent()
     if not canvas then
         wrapper:Hide()
@@ -149,6 +165,8 @@ local function ReleaseAllNativePins()
             wrapper.icon:ClearAllPoints()
             wrapper.icon = nil
         end
+        wrapper.__hsNormX = nil
+        wrapper.__hsNormY = nil
         wrapper:Hide()
         wrapper:ClearAllPoints()
         wrapper:SetParent(UIParent)
@@ -166,10 +184,7 @@ local function PlaceNativePin(frame, x, y, iconOffsetX, iconOffsetY)
     local wrapper = AcquireNativePin()
     if not wrapper then return nil end
 
-    local iconW = frame and frame.GetWidth and frame:GetWidth() or 1
-    local iconH = frame and frame.GetHeight and frame:GetHeight() or 1
-    local iconScale = frame and frame.GetScale and frame:GetScale() or 1
-    wrapper:SetSize(math_max(1, iconW * iconScale), math_max(1, iconH * iconScale))
+    SizeWrapperToIcon(wrapper, frame)
 
     wrapper.icon = frame
     frame:SetParent(wrapper)
@@ -187,49 +202,20 @@ end
 -- Vendor pin frame pool
 -------------------------------------------------------------------------------
 
--- Mirrors HomesteadWorldMapProvider.lua's GetVendorFramePoolKey exactly (same
--- shape, same fix history): PinFrameFactory:CreateVendorPinFrame bakes icon
--- size, color, and the professionShop gold tint into the frame permanently
--- at creation time, and this module does a full release-then-reacquire pass
--- every refresh (DoRefresh), never an in-place restyle -- so any of those
--- properties left out of the key means a style change (or a vendorType
--- mismatch on frame reuse) sticks on already-live frames until /reload,
--- with nothing to flush the stale ones. Faction/vendorType join the key for
--- the same reason PinFrameFactory bakes them in.
-local function BuildVendorPinStyleKey()
-    local size = PinFrameFactory:GetPinIconSize()
-    local isCustom = PinFrameFactory:IsCustomPinColor()
-    local r, g, b = PinFrameFactory:GetPinColor()
-    return format("ws%d|c%s|%.3f|%.3f|%.3f", size, BoolToKey(isCustom), r, g, b)
-end
-
-local function GetVendorFramePoolKey(entry)
-    local factionKey = "neutral"
-    if entry.isOppositeFaction and entry.vendor then
-        local effectiveFaction = HA.VendorFilter and HA.VendorFilter.GetEffectiveFaction
-            and HA.VendorFilter.GetEffectiveFaction(entry.vendor)
-            or entry.vendor.faction
-        if effectiveFaction then
-            factionKey = effectiveFaction
-        end
-    end
-
-    local vendorTypeKey = (entry.vendor and entry.vendor.vendorType) or "none"
-
-    return format("%s|o%s|f%s|vt%s",
-        BuildVendorPinStyleKey(),
-        BoolToKey(entry.isOppositeFaction),
-        factionKey,
-        vendorTypeKey)
-end
+-- One bucket: every vendor pin frame is built the same way. Size, colour,
+-- faction and vendor type are style, set by PinFrameFactory:ApplyWorldPinStyle
+-- each time a frame is handed out (the same rule the world map pools follow),
+-- so a style change reuses pooled frames instead of stranding them.
+local VENDOR_POOL_KEY = "vendor"
 
 local function AcquireVendorFrame(entry)
-    local poolKey = GetVendorFramePoolKey(entry)
-    local frame = AcquirePooledFrame(vendorFramePool, poolKey, function()
+    local frame = AcquirePooledFrame(vendorFramePool, VENDOR_POOL_KEY, function()
         return PinFrameFactory:CreateVendorPinFrame(entry.vendor, entry.isOppositeFaction, "all")
     end)
     frame.vendor = entry.vendor
     frame.isOppositeFaction = entry.isOppositeFaction
+    -- Style first: the count text is sized from the frame.
+    PinFrameFactory:ApplyWorldPinStyle(frame)
     if PinFrameFactory.RefreshVendorPinCount then
         PinFrameFactory:RefreshVendorPinCount(frame, entry.vendor, nil, "all")
     end
@@ -279,6 +265,29 @@ function Provider:RemoveAllData()
     for i = #activeVendorFrames, 1, -1 do
         ReleasePooledFrame(vendorFramePool, activeVendorFrames[i], FlushVendorFrame)
         activeVendorFrames[i] = nil
+    end
+end
+
+-- Restyles the pins on screen in their own frames after a UI scale or
+-- display size change: the same vendors stand in the same places, so nothing
+-- is looked up, released or re-rendered, and an open pin tooltip stays open.
+function Provider:RestyleActivePins()
+    local canvas = GetCanvasAndContainer()
+    if not canvas then return end
+    for _, wrapper in ipairs(nativePins) do
+        local frame = wrapper.icon
+        if frame then
+            -- Style first: the count text is sized from the frame.
+            PinFrameFactory:ApplyWorldPinStyle(frame)
+            if PinFrameFactory.RefreshVendorPinCount then
+                PinFrameFactory:RefreshVendorPinCount(frame, frame.vendor, nil, "all")
+            end
+            ApplyWrapperScale(wrapper, canvas)
+            SizeWrapperToIcon(wrapper, frame)
+            if wrapper.__hsNormX and wrapper.__hsNormY then
+                PositionWrapper(wrapper, wrapper.__hsNormX, wrapper.__hsNormY)
+            end
+        end
     end
 end
 
@@ -405,6 +414,28 @@ function providerMethods:RemoveAllData()
     -- unregister.
     Provider:RemoveAllData()
 end
+
+-- A UI scale or display size change resizes the pins (their icon and count
+-- text are sized against the UI scale) and no canvas callback fires for it.
+-- The pins on screen are restyled where they stand, one frame later so a
+-- burst of these events is handled once and the new scale has settled.
+local scaleRestylePending = false
+
+local function OnScaleRestyle()
+    scaleRestylePending = false
+    if isRegistered and #activeVendorFrames > 0 then
+        Provider:RestyleActivePins()
+    end
+end
+
+local scaleEventFrame = CreateFrame("Frame")
+scaleEventFrame:RegisterEvent("UI_SCALE_CHANGED")
+scaleEventFrame:RegisterEvent("DISPLAY_SIZE_CHANGED")
+scaleEventFrame:SetScript("OnEvent", function()
+    if not isRegistered or scaleRestylePending then return end
+    scaleRestylePending = true
+    C_Timer.After(0, OnScaleRestyle)
+end)
 
 -------------------------------------------------------------------------------
 -- Registration

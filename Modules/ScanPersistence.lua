@@ -621,6 +621,9 @@ function ScanPersistence:SaveVendorData(scanData)
     end
     vendorRecord.scanConfidence = scanConfidence
     local tookScanLocation = false
+    -- Set where the stored record's items, scan date or place change: they
+    -- feed the sellers, prices and places in SourceManager's kept source lists.
+    local storedRecordChanged = false
 
     if vendorRecord.hasHousing
             and existingData and scanConfidence ~= "confirmed"
@@ -663,6 +666,7 @@ function ScanPersistence:SaveVendorData(scanData)
         -- Good scan: save new data
         HA.Addon.db.global.scannedVendors[scanData.npcID] = vendorRecord
         tookScanLocation = true
+        storedRecordChanged = true
     elseif isKnownVendor then
         -- Known housing vendor scanned with 0 housing items. The stored
         -- items are kept either way. Only a confirmed scan (every slot read)
@@ -674,12 +678,20 @@ function ScanPersistence:SaveVendorData(scanData)
                 existingData.lastScanHadDecor = false
                 existingData.lastScanHadHousing = false
                 tookScanLocation = true
+                storedRecordChanged = true
             else
                 existingData.lastScanAttempt = vendorRecord.lastScanned
             end
             -- Coords and map move together, and only on this scan's own
             -- position; the other location fields take the values merged above.
             if not hasLocationList and scanHasPosition then
+                -- A source row carries the vendor's map and position (its
+                -- zone name is read from the map, not from the stored zone).
+                local oldCoords = existingData.coords
+                if existingData.mapID ~= scanData.mapID or not oldCoords
+                        or oldCoords.x ~= scanData.coords.x or oldCoords.y ~= scanData.coords.y then
+                    storedRecordChanged = true
+                end
                 existingData.coords = scanData.coords
                 existingData.mapID = scanData.mapID
                 existingData.realZone = vendorRecord.realZone
@@ -712,6 +724,7 @@ function ScanPersistence:SaveVendorData(scanData)
             existingData.lastScanned = vendorRecord.lastScanned
             existingData.lastScanHadDecor = false
             existingData.lastScanHadHousing = false
+            storedRecordChanged = true
         else
             existingData.lastScanAttempt = vendorRecord.lastScanned
         end
@@ -857,14 +870,20 @@ function ScanPersistence:SaveVendorData(scanData)
     -- InvalidateAllSourceCaches -- the full version's SearchProvider wipe +
     -- SOURCE_CACHES_INVALIDATED broadcast would restart the badge prewarm
     -- pass on every vendor scan, which is exactly the over-invalidation
-    -- fixed once already. Skipped entirely for a decor-less vendor
-    -- (vendorRecord.hasDecor, computed above from scanData.decorItems) --
-    -- nothing was discovered for the memo to be stale about.
-    if vendorRecord.hasDecor and HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
+    -- fixed once already. Skipped only when nothing a source list is built
+    -- from moved: no decor seen, no cost evidence changed, and the stored
+    -- record left as it was. A stored record changes without decor when a
+    -- scan replaces it with room plans only (a seller goes away), re-dates
+    -- it (an old price counts as fresh again) or moves it.
+    if (vendorRecord.hasDecor or evidenceChanged or storedRecordChanged)
+            and HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
         HA.SourceManager:InvalidateSourcesMemo()
-    elseif evidenceChanged and HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
-        -- Retained cost evidence changes a pair's resolved cost.
-        HA.SourceManager:InvalidateSourcesMemo()
+    end
+
+    -- The scanned rows feed the merged requirement lists, so those go before
+    -- any listener below can read one.
+    if HA.SourceManager and HA.SourceManager.InvalidateRequirementsCache then
+        HA.SourceManager:InvalidateRequirementsCache()
     end
 
     -- Fire callback for other modules. The second arg must never be nil —

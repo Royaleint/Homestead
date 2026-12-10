@@ -162,29 +162,35 @@ local function ClearWidget(cornerFrame)
 end
 
 local function UpdateWidget(cornerFrame, details)
-    -- Button widgets are recycled by bag addons; clear stale texture state first.
-    ClearWidget(cornerFrame)
-
+    -- Button widgets are recycled by bag addons, so every path that shows no
+    -- marker clears the stale texture state. The decor path does not clear
+    -- first: SetHomestoneState then sees what the widget already shows and
+    -- skips the work when nothing changed.
     if not HA.Addon or not HA.Addon.db or not HA.Addon.db.profile then
+        ClearWidget(cornerFrame)
         return false
     end
 
     local profile = HA.Addon.db.profile
     local settings = profile.overlay
     if not settings or not settings.enabled then
+        ClearWidget(cornerFrame)
         return false
     end
 
     if not IsContextEnabled(profile, details) then
+        ClearWidget(cornerFrame)
         return false
     end
 
     if not CatalogStore or not SourceManager then
+        ClearWidget(cornerFrame)
         return false
     end
 
     local itemLink = details and details.itemLink
     if not itemLink then
+        ClearWidget(cornerFrame)
         -- Keep cleared state now, but allow Baganator to retry once link data resolves.
         if details and details.itemID then
             return nil
@@ -194,11 +200,13 @@ local function UpdateWidget(cornerFrame, details)
 
     local itemID = (details and details.itemID) or C_Item.GetItemInfoInstant(itemLink)
     if not itemID or not CatalogStore:IsDecorItem(itemLink) then
+        ClearWidget(cornerFrame)
         return false
     end
 
     local status = SourceManager:GetInventoryItemStatus(itemID)
     if not status then
+        ClearWidget(cornerFrame)
         return false
     end
 
