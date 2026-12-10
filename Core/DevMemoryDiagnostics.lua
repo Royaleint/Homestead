@@ -349,18 +349,13 @@ function HousingAddon:DebugMemBudgetReport(full)
     -- tables onto HA.VendorOffers/HA.VendorIdentity at load time, so it's
     -- already included in those two walks, not a separate line.
     --
-    -- The ordering inversion that made
-    -- the original calibration problem -- AchievementSources is
-    -- really the bigger subsystem, but its walker estimate can print BELOW
-    -- DecorMapping's -- was still only explained in source comments, invisible
-    -- to whoever reads the live /hs debug membudget output. UPVALUE_GAP_LINES
+    -- UPVALUE_GAP_LINES
     -- below marks every subsystem KNOWN to have this gap (Core/MemoryEstimator
     -- .lua error source #6: data reachable only through a closure upvalue,
     -- never a table field, is invisible to this walker) with an "est*"
     -- technique suffix directly in the printed line, and the footer spells
     -- out what the asterisk means and names the affected lines.
     local UPVALUE_GAP_LINES = {
-        ["static:AchievementSources"] = true,
         ["static:EndeavorsData"] = true,
     }
 
@@ -446,10 +441,9 @@ function HousingAddon:DebugMemBudgetReport(full)
     table.insert(output, "(est*) = same as (est), but this subsystem ALSO holds data reachable only")
     table.insert(output, "through a closure upvalue -- never a table field -- which is structurally")
     table.insert(output, "invisible to the walker, so the true size is LARGER than shown (not just")
-    table.insert(output, "imprecise the way a plain (est) line is). Known affected lines:")
-    table.insert(output, "static:AchievementSources (~1/3 of its real footprint is the hidden")
-    table.insert(output, "achievementToItems index) and static:EndeavorsData (lowerVendorNameToNpcID,")
-    table.insert(output, "same pattern, smaller share). See Core/MemoryEstimator.lua error source #6.")
+    table.insert(output, "imprecise the way a plain (est) line is). Known affected line:")
+    table.insert(output, "static:EndeavorsData (lowerVendorNameToNpcID, a vendor-name lookup).")
+    table.insert(output, "See Core/MemoryEstimator.lua error source #6.")
     table.insert(output, "'not measurable' lines are excluded from the accounted sum.")
 
     self:ShowCopyableText(table.concat(output, "\n"))

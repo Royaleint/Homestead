@@ -14,6 +14,7 @@
 ]]
 
 local _, HA = ...
+local excludedDecorItems = HA.Constants and HA.Constants.ExcludedDecorItems or {}
 
 local ReagentIndex = {}
 HA.ReagentIndex = ReagentIndex
@@ -320,9 +321,11 @@ function ReagentIndex:Initialize()
     end
 end
 
--- Counts decor in `map` that are confirmed unowned and whose recipe the
--- spell book reports as known right now. Ownership is checked first: it is a
--- table read, and the spell book call is skipped for owned decor.
+-- Counts decor in `map` whose recipe the spell book reports as known right
+-- now. A decor item counts when it is not excluded, not owned, and the game
+-- reports its ownership; it needs no saved record. Ownership is checked
+-- first: it is a table read, and the spell book call is skipped for owned
+-- decor.
 local function CountMissing(map)
     local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown
     if not isKnown then
@@ -350,8 +353,8 @@ local function CountMissing(map)
         if confirmedZero then
             candidate = true
         else
-            local record = store:Get(decorItemID)
-            candidate = record ~= nil and not record.isOwned
+            candidate = not excludedDecorItems[decorItemID] and not store:IsOwned(decorItemID)
+                and not store:IsOwnershipUnreported(decorItemID)
         end
         if candidate and isKnown(spellID) == true then
             count = count + 1

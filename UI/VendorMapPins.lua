@@ -44,7 +44,7 @@ local highlightOriginalFrameLevel = nil
 -- Vendor filter/coord helpers resolved in Initialize() to avoid load-order fragility.
 local ShouldHideVendor
 local ShouldHideCompletedVendorPin
-local GetBestVendorCoordinates
+local GetBestVendorXY
 local ShouldShowOppositeFaction
 local CanAccessVendor
 local IsOppositeFaction
@@ -1067,13 +1067,13 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
         end
 
         -- Get best coordinates (scanned preferred over static)
-        local coords, vendorMapID = GetBestVendorCoordinates(vendor)
+        local coordX, coordY, vendorMapID, coordSource = GetBestVendorXY(vendor)
 
         -- Use the vendor's STATIC mapID for inclusion check — the scanned mapID
         -- reflects where the player was, not where the vendor belongs. Scanned
         -- coords are still used for position precision via vendorMapID.
         local staticMapID = vendor.mapID
-        if coords and vendorMapID and (validMapIDs[vendorMapID] or validMapIDs[staticMapID]) then
+        if coordSource and vendorMapID and (validMapIDs[vendorMapID] or validMapIDs[staticMapID]) then
             local canAccess = self:CanAccessVendor(vendor)
             local isOpposite = self:IsOppositeFaction(vendor)
 
@@ -1086,8 +1086,8 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
                 local ok, projectedX, projectedY, reason = MPP:ProjectVendorPinToZoneView(
                     mapID,
                     vendorMapID,
-                    coords.x,
-                    coords.y
+                    coordX,
+                    coordY
                 )
                 if not ok and staticMapID and staticMapID ~= vendorMapID then
                     local sx, sy = GetVendorXY(vendor)
@@ -1554,7 +1554,7 @@ function VendorMapPins:Initialize()
     local VendorFilter = HA.VendorFilter
     ShouldHideVendor = VendorFilter.ShouldHideVendor
     ShouldHideCompletedVendorPin = VendorFilter.ShouldHideCompletedVendorPin
-    GetBestVendorCoordinates = VendorFilter.GetBestVendorCoordinates
+    GetBestVendorXY = VendorFilter.GetBestVendorXY
     ShouldShowOppositeFaction = VendorFilter.ShouldShowOppositeFaction
     CanAccessVendor = VendorFilter.CanAccessVendor
     IsOppositeFaction = VendorFilter.IsOppositeFaction

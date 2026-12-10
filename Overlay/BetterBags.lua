@@ -217,11 +217,5 @@ local function Initialize()
     end)
 end
 
-if HA.Addon then
-    C_Timer.After(0, Initialize)
-else
-    local initFrame = CreateFrame("Frame")
-    initFrame:RegisterEvent("PLAYER_LOGIN")
-    initFrame:SetScript("OnEvent", Initialize)
-end
+C_Timer.After(0, Initialize)
 

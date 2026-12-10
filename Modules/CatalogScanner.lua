@@ -466,14 +466,22 @@ function CatalogScanner:ScanFullCatalog(callback)
                             -- Full path for owned items
                             HA.CatalogStore:SetOwned(result.itemID, result.name or itemData.name, result.recordID)
                         else
-                            -- Not owned by this read: save the name and decor ID
-                            -- only. A zero read never clears a saved collected
+                            -- Not owned by this read: save the name, and the decor
+                            -- ID only when the static map does not already give
+                            -- it. A zero read never clears a saved collected
                             -- item, warm or cold, because the game keeps no record
                             -- of past ownership; only /hs clearcache resets it.
-                            HA.CatalogStore:Save(result.itemID, {
-                                decorID = result.recordID,
-                                name = result.name or itemData.name,
-                            })
+                            local decorID = result.recordID
+                            if HA.CatalogStore:GetDecorIDFromItemID(result.itemID) == decorID then
+                                decorID = nil
+                            end
+                            local name = result.name or itemData.name
+                            if decorID or name then
+                                HA.CatalogStore:Save(result.itemID, {
+                                    decorID = decorID,
+                                    name = name,
+                                })
+                            end
                         end
                     end
 
