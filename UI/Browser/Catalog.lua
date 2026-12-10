@@ -118,7 +118,13 @@ end
 local function Tick(j)
     if fill ~= j then return end
     if B.Generation() ~= j.gen then fill = nil return end
-    if InCombatLockdown() then j.held = true return end
+    if InCombatLockdown() then
+        j.held = true
+        -- A Price draw waiting on these reads draws now, in the order the keys known give, rather than wait out the
+        -- fight.
+        if j.price then return Redo() end
+        return
+    end
     if not Trace("browser_catalog_fill", #j.list - j.i + 1, Step, j) then return C_Timer.After(0, function() Tick(j) end) end
     fill = nil
     Redo()
@@ -141,8 +147,9 @@ local function Fill(list, step)
 end
 
 -- Each item's price key, kept for the session (across closes, as a reopen would otherwise read them all again) until
--- the sources change: records built afresh take theirs from here.
-local golds, goldsGen = {}, nil
+-- the sources change: records built afresh take theirs from here. The keys read before the sources last changed stand
+-- in while combat holds the reads.
+local golds, goldsGen, oldGolds = {}, nil, {}
 
 local function GoldOf(r)
     if r.gold then return end
@@ -159,6 +166,13 @@ local function ByName(a, b)
     local c = a.hasName and HA.CompareNames(a.name, b.name) or 0
     if c ~= 0 then return c < 0 end
     return a.id < b.id
+end
+
+-- The Price order while combat holds the reads: by the keys known, the old ones standing in and none known last.
+local function KnownPrice(a, b)
+    if a.done ~= b.done then return b.done end
+    if a.pg ~= b.pg then return a.pg < b.pg end
+    return ByName(a, b)
 end
 
 local SORTERS = {
@@ -185,18 +199,36 @@ local function SetRanks(recs)
     for _, r in ipairs(recs) do r.rank = rank[r.id] or math.huge end
 end
 
--- nil while the price keys, or the Hide answers before them, are still being read.
+-- nil while the price keys, or the Hide answers before them, are still being read. In combat, which holds the reads
+-- until it ends, the Price order is drawn by the keys known (not kept), and the fill's end draws the true one.
 local function Order(sort)
     local o = set.orders[sort]
     if o then return o end
     if sort == "price" then
-        if goldsGen ~= CG.SourcesGen() then golds, goldsGen = {}, CG.SourcesGen() end
+        if goldsGen ~= CG.SourcesGen() then
+            if next(golds) then oldGolds = golds end
+            golds, goldsGen = {}, CG.SourcesGen()
+        end
         local need = {}
         for _, r in ipairs(set.recs) do
             r.gold = r.gold or golds[r.id]
             if not r.gold then need[#need + 1] = r end
         end
-        if need[1] and (fill or not Fill(need, GoldOf)) then return nil end
+        if need[1] and (fill or not Fill(need, GoldOf)) then
+            fill.price = true
+            if not fill.held then return nil end
+            -- Sorted once while the records are unchanged, however many draws the fight brings.
+            if set.interimKeys == set.keys then return set.interim end
+            o = {}
+            for i, r in ipairs(set.recs) do
+                r.pg = r.gold or oldGolds[r.id] or math.huge
+                o[i] = r
+            end
+            Trace("browser_catalog_sort", sort, table.sort, o, KnownPrice)
+            set.interim, set.interimKeys = o, set.keys
+            return o
+        end
+        set.interim, set.interimKeys, oldGolds = nil, nil, {}
     end
     o = {}
     for i, r in ipairs(set.recs) do o[i] = r end
@@ -360,12 +392,12 @@ local function Passes(r, c, anyOwn, subset)
     return true
 end
 
-local function Filter()
+local function Pick(order)
     local c, out, n, hc, hf, subset, seen = cat, {}, 0, 0, 0, false, {}
     for _, k in ipairs(KEYS) do
         if not c.types[k] then subset = true end
     end
-    for _, r in ipairs(Order(c.sort)) do
+    for _, r in ipairs(order) do
         if Passes(r, c, c.coll and c.notColl, subset) then
             if r.hid then
                 if r.hid == "collected" then hc = hc + 1
@@ -454,25 +486,27 @@ local function Empty(status, n, hidden, words)
 end
 
 -- arrived: the items a names redraw was told of. A draw that waits for the price keys leaves the page as it is and
--- returns false; a fill's end draws again, unforced, keeping the place if this draw drew. Returns whether it drew.
-function Apply(keep, force, arrived)
+-- returns false; a fill's end draws again, unforced, keeping the place if this draw drew. atOnce: the Hide switch's
+-- draw, which a check does not hold back. Returns whether it drew.
+function Apply(keep, force, arrived, atOnce)
     local words, status = Words(cat), D.ReadState()
     local out, n, hc, hf, seen, synced, drew = {}, 0, 0, 0, {}, false, false
     fill = nil
     -- Not while a check rebuilds the walk the drawn tiles came from: its publish draws (as Refresh keeps them).
     Redo = function()
-        if fromWalk and not walk and CG.Checking() then return end
-        Apply(keep or drew)
+        if fromWalk and not walk and CG.Checking() and not atOnce then return end
+        Apply(keep or drew, nil, nil, atOnce)
     end
     -- Counting with a filter on, or best first, draws its words over no tiles: the records wait for a draw that
     -- shows them.
     if status == "ready" or words == "" and not (status == "counting" and cat.sort == "best") then
         synced = Trace("browser_catalog_sync", nil, Sync, force, arrived) or resyncPending
-        if not Order(cat.sort) then
+        local order = Order(cat.sort)
+        if not order then
             resyncPending = synced
             return false
         end
-        out, n, hc, hf, seen = Filter()
+        out, n, hc, hf, seen = Pick(order)
     end
     local empty = Empty(status, n, hc + hf > 0, words)
     fromWalk = walk ~= nil and not empty
@@ -675,7 +709,8 @@ end
 
 -- The Browser closed: the records drawn without a walk, and the tiles' list when drawn from them, are built again when
 -- next needed. The walk's records and orders stay for the reopen, and so do the catalog info read for each item
--- (bareInfo) and the price keys (golds), which would take a frame, or a fill, to read again.
+-- (bareInfo) and the price keys (golds, and the old ones standing in while a fight holds the reads), which would take a
+-- frame, or a fill, to read again.
 function Page:Closed()
     -- Tiles drawn from the walk stay up: a check that starts on the way back keeps them until it publishes.
     if shownFrom == sets.bare then
@@ -708,7 +743,7 @@ function Page:Refresh(reason)
         -- counting records in their place, until its publish draws again. The Hide switch is drawn at once.
         if fromWalk and reason ~= "hide" and CG.Checking() then return end
         local arrived = reason == "names" and B.NamesArrived() or nil
-        Apply(true, reason == "data" or reason == "names" and not arrived, arrived)
+        Apply(true, reason == "data" or reason == "names" and not arrived, arrived, reason == "hide")
     end
 end
 
