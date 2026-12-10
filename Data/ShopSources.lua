@@ -185,3 +185,8 @@ HA.ShopSources = {
     [287428] = { method = "unlisted" },   -- Cozy Cabin Blue String Lights
 
 }
+
+-- Identical rows share one table after load. Rows are read-only.
+if HA.InternRows then
+    HA.InternRows(HA.ShopSources)
+end

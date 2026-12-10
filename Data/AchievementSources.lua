@@ -342,18 +342,24 @@ end
 HA.AchievementSources = sourceData
 
 -------------------------------------------------------------------------------
--- Reverse Index: achievementID -> list of itemIDs (built once at load time)
+-- Reverse Index: achievementID -> list of itemIDs (built on first use)
 -------------------------------------------------------------------------------
 
-local achievementToItems = {}
+local achievementToItems
 
-for itemID, data in pairs(sourceData) do
-    local achID = data.achievementID
-    if not achievementToItems[achID] then
-        achievementToItems[achID] = {}
+local function AchievementIndex()
+    if not achievementToItems then
+        achievementToItems = {}
+        for itemID, data in pairs(sourceData) do
+            local achID = data.achievementID
+            if not achievementToItems[achID] then
+                achievementToItems[achID] = {}
+            end
+            local list = achievementToItems[achID]
+            list[#list + 1] = itemID
+        end
     end
-    local list = achievementToItems[achID]
-    list[#list + 1] = itemID
+    return achievementToItems
 end
 
 -------------------------------------------------------------------------------
@@ -377,7 +383,7 @@ end
 
 --- Get all items from a specific achievement
 function AchievementSources:GetItemsForAchievement(achievementID)
-    return achievementToItems[achievementID] or {}
+    return AchievementIndex()[achievementID] or {}
 end
 
 --- Get all items from a specific expansion (derived from category)
@@ -430,7 +436,7 @@ end
 --- Get uncompleted achievements (sorted by expansion, then name)
 function AchievementSources:GetUncompletedAchievements()
     local uncompleted = {}
-    for achievementID, itemIDs in pairs(achievementToItems) do
+    for achievementID, itemIDs in pairs(AchievementIndex()) do
         if not self:IsAchievementCompleted(achievementID) then
             -- Look up metadata from the first item in this achievement
             local data = sourceData[itemIDs[1]]

@@ -221,12 +221,5 @@ end
 -- Module Registration
 -------------------------------------------------------------------------------
 
-function OutputWindow:Initialize()
-    -- Pre-create frame to avoid lag on first show
-    CreateOutputWindow()
-
-    HA.Addon:Debug("OutputWindow initialized")
-end
-
 -- Register module
 HA.Addon:RegisterModule("OutputWindow", OutputWindow)

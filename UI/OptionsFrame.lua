@@ -47,7 +47,6 @@ local DEFAULT_ROW_HEIGHTS = {
     header = 36,
     description = 24,
     checkbox = 32,
-    button = 32,
     slider = 46,
     dropdown = 40,
     color = 34,
@@ -608,8 +607,6 @@ function OptionsFrame:RenderRow(rowFrame, row)
             child = controls.CreateDescription(rowFrame, row)
         elseif row.type == "checkbox" then
             child = controls.CreateCheckbox(rowFrame, row, function() OptionsFrame:Refresh() end)
-        elseif row.type == "button" then
-            child = controls.CreateButton(rowFrame, row)
         elseif row.type == "slider" then
             child = controls.CreateSlider(rowFrame, row, function() OptionsFrame:Refresh() end)
         elseif row.type == "dropdown" then

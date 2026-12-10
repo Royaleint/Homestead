@@ -464,12 +464,5 @@ local function Initialize()
 end
 
 -- Initialize when addon loads
-if HA.Addon then
-    -- Delay initialization to ensure other modules are ready
-    C_Timer.After(0, Initialize)
-else
-    -- Fallback: Initialize on PLAYER_LOGIN
-    local initFrame = CreateFrame("Frame")
-    initFrame:RegisterEvent("PLAYER_LOGIN")
-    initFrame:SetScript("OnEvent", Initialize)
-end
+-- Delay initialization to ensure other modules are ready
+C_Timer.After(0, Initialize)

@@ -185,11 +185,16 @@ function VendorScanner:OnMerchantShow()
         end
     end
 
-    -- Store locale vendor name for cross-reference (runs every visit, not gated by session dedup)
-    if vendorName and HA.Addon and HA.Addon.db then
+    -- Store locale vendor name for cross-reference (dev data only; runs every
+    -- visit, not gated by session dedup)
+    if vendorName and HA.Addon and HA.Addon.db and HA.IsDevData and HA.IsDevData() then
         local locale = GetLocale()
         local normalized = vendorName:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
         local byLocale = HA.Addon.db.global.vendorNameByLocale
+        if not byLocale then
+            byLocale = {}
+            HA.Addon.db.global.vendorNameByLocale = byLocale
+        end
         if not byLocale[locale] then byLocale[locale] = {} end
         local entry = byLocale[locale][normalized]
         if entry and entry.npcID == npcID then
@@ -986,7 +991,10 @@ function VendorScanner:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
 
             if needsCoordsUpdate then
                 if currentCoords and not (currentCoords.x == 0.5 and currentCoords.y == 0.5) then
-                    -- Store coordinate update in SavedVariables
+                    -- Store coordinate update in SavedVariables (dev data only)
+                    if not (HA.IsDevData and HA.IsDevData()) then
+                        return result
+                    end
                     if not HA.Addon.db.global.coordsUpdates then
                         HA.Addon.db.global.coordsUpdates = {}
                     end

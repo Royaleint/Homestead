@@ -1019,30 +1019,34 @@ local function parseRawRequirementText(text)
 end
 
 -- Normalize a requirement and check whether it has enough data to be actionable.
--- Unknown-type requirements with parseable text are converted IN PLACE to
--- structured reputation requirements (mutates req.type, req.faction, req.standing,
--- clears req.text). This is a deliberate one-way upgrade of scanned data.
+-- Returns the requirement to use, or nil when it is not actionable. An
+-- unknown-type requirement with parseable text comes back as a structured
+-- reputation requirement in a new table (every input field copied, type,
+-- faction and standing set, text cleared); the input, which may be a shipped
+-- row or saved data, is never written.
 local function normalizeAndValidateRequirement(req)
-    if not req or not req.type then return false end
-    if req.type == "reputation" and req.faction then return true end
-    if req.type == "achievement" and (req.id or req.name) then return true end
-    if req.type == "quest" and (req.id or req.ids or req.name) then return true end
-    if req.type == "level" and req.level then return true end
-    if req.type == "promotion" and req.name then return true end
-    if req.type == "professionRank" and req.profession and req.rank then return true end
+    if not req or not req.type then return nil end
+    if req.type == "reputation" and req.faction then return req end
+    if req.type == "achievement" and (req.id or req.name) then return req end
+    if req.type == "quest" and (req.id or req.ids or req.name) then return req end
+    if req.type == "level" and req.level then return req end
+    if req.type == "promotion" and req.name then return req end
+    if req.type == "professionRank" and req.profession and req.rank then return req end
     if req.type == "unknown" and req.text then
         -- Try to parse raw text into structured reputation data
         local parsed = parseRawRequirementText(req.text)
         if parsed then
-            req.type = parsed.type
-            req.faction = parsed.faction
-            req.standing = parsed.standing
-            req.text = nil
-            return true
+            local upgraded = {}
+            for k, v in pairs(req) do upgraded[k] = v end
+            upgraded.type = parsed.type
+            upgraded.faction = parsed.faction
+            upgraded.standing = parsed.standing
+            upgraded.text = nil
+            return upgraded
         end
-        return true
+        return req
     end
-    return false
+    return nil
 end
 
 -- Deduplication key for a requirement. Higher-priority source's version wins
@@ -1095,7 +1099,8 @@ function SourceManager:GetRequirements(itemID, npcID)
     local seen = {}
 
     local function addReq(req)
-        if not normalizeAndValidateRequirement(req) then return end
+        req = normalizeAndValidateRequirement(req)
+        if not req then return end
         local key = getRequirementDedupeKey(req)
         if key then
             if seen[key] then return end

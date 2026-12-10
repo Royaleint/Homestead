@@ -130,13 +130,6 @@ Constants.Icons = {
     MINIMAP = Constants.TEXTURE_ROOT .. "HomesteadMinimap",
 }
 
--- Atlas-based icons (WoW 12.0+ housing atlases if available)
--- These will be checked and used if they exist
-Constants.Atlases = {
-    COLLECTED = "UI-HUD-MicroMenu-Questlog-Mouseover",  -- fallback atlas
-    NOT_COLLECTED = "UI-HUD-MicroMenu-Questlog-Disabled",
-}
-
 -- Source type badge atlases for catalog overlay (confirmed in 12.0.1 spike)
 Constants.SourceBadgeAtlas = {
     vendor      = "auctionhouse-icon-coin-gold",
@@ -177,55 +170,6 @@ Constants.Colors = {
     -- UI colors
     HIGHLIGHT = { r = 1.0, g = 1.0, b = 1.0, a = 0.3 },
     BACKGROUND = { r = 0.0, g = 0.0, b = 0.0, a = 0.8 },
-}
-
--------------------------------------------------------------------------------
--- Text Strings (used for tooltip and UI text)
--- These can be localized later via the Locale system
--------------------------------------------------------------------------------
-Constants.Text = {
-    -- Collection status
-    COLLECTED = "Collected",
-    COLLECTED_PLACED = "Collected (Placed)",
-    NOT_COLLECTED = "Not Collected",
-
-    -- Source descriptions
-    SOURCE_VENDOR = "Available from vendor",
-    SOURCE_CRAFT = "Can be crafted",
-    SOURCE_ACHIEVEMENT = "Achievement reward",
-    SOURCE_DROP = "World drop",
-    SOURCE_QUEST = "Quest reward",
-    SOURCE_REPUTATION = "Reputation reward",
-
-    -- Special status
-    HAS_DYE_SLOTS = "Can be dyed",
-    COLORABLE = "Colorable",
-    WARBOUND = "Warbound",
-
-    -- Tooltip headers
-    TOOLTIP_HEADER = "|cFF00FF00[Housing Addon]|r",
-
-    -- UI labels
-    UI_DECOR_BROWSER = "Decor Browser",
-    UI_VENDOR_TRACER = "Vendor Tracer",
-    UI_COLOR_TRACKER = "Color Tracker",
-    UI_EXPORT = "Export Data",
-    UI_OPTIONS = "Options",
-}
-
--------------------------------------------------------------------------------
--- Source Types
--------------------------------------------------------------------------------
-Constants.SourceTypes = {
-    VENDOR = "vendor",
-    CRAFT = "craft",
-    ACHIEVEMENT = "achievement",
-    DROP = "drop",
-    QUEST = "quest",
-    REPUTATION = "reputation",
-    EVENT = "event",
-    PROMOTION = "promotion",
-    UNKNOWN = "unknown",
 }
 
 -------------------------------------------------------------------------------
@@ -693,41 +637,6 @@ Constants.Defaults = {
         lastSeenVersion = "",        -- Last version player acknowledged in What's New
         suppressWhatsNewUntil = "",  -- Skip auto-popup for this specific version
     },
-}
-
--------------------------------------------------------------------------------
--- Events to Monitor
--------------------------------------------------------------------------------
-Constants.Events = {
-    -- Housing events
-    "HOUSING_STORAGE_UPDATED",
-    "HOUSING_DECOR_PLACE_SUCCESS",
-    "HOUSING_DECOR_REMOVED",
-
-    -- Endeavour events
-    "NEIGHBORHOOD_INITIATIVE_UPDATED",
-    "INITIATIVE_TASK_COMPLETED",
-    "INITIATIVE_COMPLETED",
-
-    -- UI events
-    "BAG_UPDATE",
-    "BAG_UPDATE_DELAYED",
-    "MERCHANT_SHOW",
-    "MERCHANT_CLOSED",
-    "AUCTION_HOUSE_SHOW",
-    "AUCTION_HOUSE_CLOSED",
-
-    -- Player events
-    "PLAYER_LOGIN",
-    "PLAYER_ENTERING_WORLD",
-}
-
--------------------------------------------------------------------------------
--- Slash Commands
--------------------------------------------------------------------------------
-Constants.SlashCommands = {
-    PRIMARY = "/hs",
-    SECONDARY = "/homestead",
 }
 
 -- Constants are attached to the addon namespace (HA)

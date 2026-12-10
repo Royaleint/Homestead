@@ -446,8 +446,6 @@ end
 -- the entire taint path.
 -------------------------------------------------------------------------------
 
-local nativePins = {}          -- active wrapper frames
-local nativePinPool = {}       -- recycled wrapper frames
 -- Blizzard's map pin frame levels (MEDIUM strata), verified against Blizzard
 -- source:
 --   Area POI:    2023
@@ -476,87 +474,35 @@ local function GetCanvasAndContainer()
     return canvas, container
 end
 
-local function AcquireNativePin()
-    local canvas, container = GetCanvasAndContainer()
-    if not canvas or not container then return nil end
-    local wrapper = table.remove(nativePinPool)
-    if not wrapper then
-        wrapper = CreateFrame("Frame", nil, canvas)
-    end
-    wrapper:SetParent(canvas)
-    if wrapper.SetIgnoreParentScale then
-        wrapper:SetIgnoreParentScale(false)
-    end
-    local canvasEffectiveScale = canvas:GetEffectiveScale() or 1
-    local uiEffectiveScale = UIParent:GetEffectiveScale() or 1
-    if canvasEffectiveScale > 0 then
-        wrapper:SetScale(uiEffectiveScale / canvasEffectiveScale)
-    else
-        wrapper:SetScale(1)
-    end
-    local strata = HOMESTEAD_WORLD_PIN_STRATA
-    local level = HOMESTEAD_WORLD_PIN_FRAME_LEVEL
-    wrapper:SetFrameStrata(strata)
-    wrapper:SetFrameLevel(level)
-    wrapper:Show()
-    nativePins[#nativePins + 1] = wrapper
-    return wrapper
+local function ApplyWorldPinLayer(wrapper)
+    wrapper:SetFrameStrata(HOMESTEAD_WORLD_PIN_STRATA)
+    wrapper:SetFrameLevel(HOMESTEAD_WORLD_PIN_FRAME_LEVEL)
 end
 
-local function PositionWrapper(wrapper, normX, normY)
-    -- Match Blizzard's map-pin placement model:
-    -- use full canvas coordinates, divided by the wrapper's counter-scale.
-    local canvas = wrapper:GetParent()
-    if not canvas then
-        wrapper:Hide()
-        return false
+-- Built on first placement. Norm coords are stored only once the canvas has a
+-- size, so RepositionWorldMapPins skips a wrapper placed on an unsized canvas.
+local wrapperPool
+local function WrapperPool()
+    if not wrapperPool then
+        wrapperPool = HA.FramePoolUtils.NewCanvasWrapperPool({
+            getCanvas = GetCanvasAndContainer,
+            applyLayer = ApplyWorldPinLayer,
+            storeNormBeforeSizeCheck = false,
+        })
     end
-    local width = canvas:GetWidth()
-    local height = canvas:GetHeight()
-    if not width or not height or width <= 0 or height <= 0 then
-        wrapper:Hide()
-        return false
-    end
-    wrapper.__hsNormX = normX
-    wrapper.__hsNormY = normY
-    local pinScale = wrapper:GetScale()
-    if not pinScale or pinScale <= 0 then pinScale = 1 end
-    wrapper:ClearAllPoints()
-    wrapper:SetPoint("CENTER", canvas, "TOPLEFT",
-        (width * normX) / pinScale,
-        -(height * normY) / pinScale)
-    wrapper:Show()
-    return true
-end
-
-local function ReleaseAllNativePins()
-    for i = #nativePins, 1, -1 do
-        local wrapper = nativePins[i]
-        if wrapper.icon then
-            wrapper.icon:Hide()
-            wrapper.icon:SetParent(UIParent)
-            wrapper.icon:ClearAllPoints()
-            wrapper.icon = nil
-        end
-        wrapper.__hsNormX = nil
-        wrapper.__hsNormY = nil
-        wrapper:Hide()
-        wrapper:ClearAllPoints()
-        wrapper:SetParent(UIParent)
-        nativePinPool[#nativePinPool + 1] = wrapper
-        nativePins[i] = nil
-    end
+    return wrapperPool
 end
 
 -- Moves one placed wrapper to new normalized coords, keeping its content
 -- frame. For a caller whose pin position changes without a rebuild.
 function MapPinProvider.MoveNativePin(wrapper, x, y)
-    return PositionWrapper(wrapper, x, y)
+    return WrapperPool().Position(wrapper, x, y)
 end
 
 -- Reposition all active wrappers from stored normalized coords.
 -- Called when canvas size changes (maximize/minimize) without rebuilding data.
 function MapPinProvider.RepositionWorldMapPins()
+    if not wrapperPool then return end
     local canvas = GetCanvasAndContainer()
     if not canvas then return end
     local width = canvas:GetWidth()
@@ -568,7 +514,7 @@ function MapPinProvider.RepositionWorldMapPins()
     if canvasEffectiveScale > 0 then
         newScale = uiEffectiveScale / canvasEffectiveScale
     end
-    for _, wrapper in ipairs(nativePins) do
+    for _, wrapper in ipairs(wrapperPool.active) do
         if wrapper.__hsNormX and wrapper.__hsNormY then
             -- This now runs on every canvas-scale tick during
             -- a zoom (previously only on rare resize/maximize), so the parent
@@ -886,9 +832,9 @@ end
 -- wrapper's CENTER without moving the wrapper itself. The wrapper is the
 -- thing anchored to the map's (x, y) — it stays at the
 -- EXACT anchor, always tracking the true world position correctly across
--- zoom (PositionWrapper already multiplies normalized coords by live canvas
+-- zoom (the pool's Position multiplies normalized coords by live canvas
 -- dimensions). The wrapper is also scale-normalized to real screen pixels
--- (AcquireNativePin's SetScale(uiEffectiveScale / canvasEffectiveScale)), so
+-- (FramePoolUtils.ApplyWrapperScale: uiEffectiveScale / canvasEffectiveScale), so
 -- a literal pixel offset applied HERE — to the content frame's point,
 -- post-wrapper-positioning — renders as the same constant screen distance
 -- at every zoom level. A normalized map-coordinate offset baked into (x, y)
@@ -896,31 +842,7 @@ end
 -- canvas width/height, which grows with zoom, so the on-screen gap grows
 -- with it — that was the boss/entrance-pin zoom-drift bug this fixes.
 function MapPinProvider.PlaceNativePin(frame, x, y, iconOffsetX, iconOffsetY)
-    local wrapper = AcquireNativePin()
-    if not wrapper then return nil end
-
-    -- Size wrapper to content frame
-    local iconW = frame and frame.GetWidth and frame:GetWidth() or 1
-    local iconH = frame and frame.GetHeight and frame:GetHeight() or 1
-    local iconScale = frame and frame.GetScale and frame:GetScale() or 1
-    wrapper:SetSize(math.max(1, iconW * iconScale), math.max(1, iconH * iconScale))
-
-    -- Attach content frame. The content frame is the same frame EnableMouse
-    -- is set on (see PinFrameFactory), so offsetting ITS point — rather than
-    -- e.g. just the icon texture inside a frame that stays centered — keeps
-    -- the hit-rect glued to the visible icon at every offset.
-    wrapper.icon = frame
-    frame:SetParent(wrapper)
-    frame:ClearAllPoints()
-    frame:SetPoint("CENTER", wrapper, "CENTER", iconOffsetX or 0, iconOffsetY or 0)
-    local strata = wrapper:GetFrameStrata()
-    if frame.SetFrameStrata then frame:SetFrameStrata(strata) end
-    if frame.SetFrameLevel then frame:SetFrameLevel(wrapper:GetFrameLevel() + 1) end
-    frame:Show()
-
-    -- Position on canvas
-    PositionWrapper(wrapper, x, y)
-    return wrapper
+    return WrapperPool().Place(frame, x, y, iconOffsetX, iconOffsetY)
 end
 
 function MapPinProvider.GetNativeWorldCoordinates(mapID, x, y)
@@ -942,7 +864,9 @@ end
 -- Clear all native world-map pins.
 -- NOTE: Clear is not namespace-scoped (Homestead single-namespace only).
 function MapPinProvider.ClearWorldMapPins(_)
-    ReleaseAllNativePins()
+    if wrapperPool then
+        wrapperPool.ReleaseAll()
+    end
 end
 
 -- Native minimap overlay manages its own frames. Keep this as a stable no-op

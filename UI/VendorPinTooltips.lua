@@ -28,8 +28,6 @@ local tinsert = table.insert
 local format = string.format
 local unpack = unpack
 
-local PIN_TOOLTIP_NAME = "HomesteadVendorMapPinsTooltip"
-
 -- Item info event tracking for tooltip refresh (GET_ITEM_INFO_RECEIVED)
 local itemInfoEventFrame = CreateFrame("Frame")
 local activeTooltipData = nil      -- {kind="vendor"|"drop", pin, vendor|record} while a pin tooltip is visible
@@ -104,9 +102,9 @@ local function GetPinTooltip()
         return pinTooltip
     end
 
-    local tooltip = CreateFrame("GameTooltip", PIN_TOOLTIP_NAME, UIParent, "GameTooltipTemplate")
-    tooltip:SetFrameStrata("TOOLTIP")
-    tooltip:SetClampedToScreen(true)
+    local tooltip = _G.HomesteadVendorMapPinsTooltip or HA.SetupPrivateTooltip(
+        CreateFrame("GameTooltip", "HomesteadVendorMapPinsTooltip", UIParent, "GameTooltipTemplate"),
+        { strata = "TOOLTIP", clamped = true })
     pinTooltip = tooltip
     return tooltip
 end

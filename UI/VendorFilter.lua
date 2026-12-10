@@ -60,10 +60,11 @@ function VendorFilter.HasValidCoordinates(vendor)
 end
 
 -- Get the best coordinates for a vendor, preferring scanned data over static data
--- Returns: coords table {x, y}, mapID, source ("scanned" or "static")
-function VendorFilter.GetBestVendorCoordinates(vendor)
+-- Returns: x, y, mapID, source ("scanned" or "static"), with no table built;
+-- source is nil when the vendor has no usable position
+function VendorFilter.GetBestVendorXY(vendor)
     if not vendor or not vendor.npcID then
-        return nil, nil, nil
+        return nil, nil, nil, nil
     end
 
     -- A vendor following a moving event: its tracked spot, else its shipped
@@ -74,7 +75,7 @@ function VendorFilter.GetBestVendorCoordinates(vendor)
     if tracked then
         local mapID, x, y = tracker:GetEffectiveLocation(vendor.npcID)
         if mapID then
-            return {x = x, y = y}, mapID, "static"
+            return x, y, mapID, "static"
         end
         vendor = HA.VendorIdentity and HA.VendorIdentity:GetVendor(vendor.npcID) or vendor
     end
@@ -84,7 +85,7 @@ function VendorFilter.GetBestVendorCoordinates(vendor)
         local scannedData = HA.Addon.db.global.scannedVendors[vendor.npcID]
         if vendor.locations then
             local coords = HA.VendorData:GetScannedLocationCoordinates(vendor, scannedData)
-            if coords then return coords, vendor.mapID, "scanned" end
+            if coords then return coords.x, coords.y, vendor.mapID, "scanned" end
         elseif scannedData and scannedData.coords then
             local scannedX = scannedData.coords.x
             local scannedY = scannedData.coords.y
@@ -115,7 +116,7 @@ function VendorFilter.GetBestVendorCoordinates(vendor)
                             sx or 0, sy or 0))
                     end
                 end
-                return {x = scannedX, y = scannedY}, scannedMapID, "scanned"
+                return scannedX, scannedY, scannedMapID, "scanned"
             end
         end
     end
@@ -123,16 +124,26 @@ function VendorFilter.GetBestVendorCoordinates(vendor)
     -- Fall back to static vendor data (handles both old and new formats)
     local staticX, staticY = VendorFilter.GetVendorXY(vendor)
     if staticX and staticY and VendorFilter.AreValidCoordinates(staticX, staticY) and vendor.mapID then
-        return {x = staticX, y = staticY}, vendor.mapID, "static"
+        return staticX, staticY, vendor.mapID, "static"
     end
 
-    return nil, nil, nil
+    return nil, nil, nil, nil
+end
+
+-- Table form of GetBestVendorXY.
+-- Returns: coords table {x, y}, mapID, source ("scanned" or "static")
+function VendorFilter.GetBestVendorCoordinates(vendor)
+    local x, y, mapID, source = VendorFilter.GetBestVendorXY(vendor)
+    if not source then
+        return nil, nil, nil
+    end
+    return {x = x, y = y}, mapID, source
 end
 
 -- Check if vendor has any valid coordinates (scanned or static)
 function VendorFilter.VendorHasValidCoordinates(vendor)
-    local coords, mapID = VendorFilter.GetBestVendorCoordinates(vendor)
-    return coords ~= nil and mapID ~= nil
+    local _, _, mapID, source = VendorFilter.GetBestVendorXY(vendor)
+    return source ~= nil and mapID ~= nil
 end
 
 -------------------------------------------------------------------------------
