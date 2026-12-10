@@ -193,7 +193,9 @@ function Page:Hide()
     B.HideTooltip()
 end
 
--- Any refresh but a repaint searches again: a name that arrived or a moved index can change the results.
+-- These leave the results as they were, so the kept ones draw again; names, data, a route or a moved index search again.
+local SAME = { ["return"] = true, zone = true, layout = true, hide = true, stats = true, wallet = true }
+
 function Page:Refresh(reason)
     if not results then return end
     active = true
@@ -201,7 +203,7 @@ function Page:Refresh(reason)
         if reason == "paint" then
             W.RepaintRows(list)
             return
-        elseif reason == "return" then
+        elseif SAME[reason] then
             Draw(true)
             return
         end
