@@ -248,14 +248,17 @@ local timer
 local stale, wallet, walletPaint, plain, prewarm = false, false, false, false, false
 
 -- Item or creature names that arrived are drawn on the next frame, every arrival before it in the one redraw. A
--- names redraw sorts the page again, so a stream of arrivals redraws at most once per NAMES_GAP.
-local NAMES_GAP = 0.1
-local namesTimer, namesAt
+-- names redraw sorts the page again, so a stream of arrivals redraws at most once per NAMES_GAP. The redraw is told
+-- which items were named (B.NamesArrived), or false after a creature's name or more than NAMES_CAP items.
+local NAMES_GAP, NAMES_CAP = 0.1, 64
+local namesTimer, namesAt, namesFor
+local arrived, arrivedN = {}, 0
 
 local function ClearPending()
     if timer then timer:Cancel() end
     if namesTimer then namesTimer:Cancel() end
     timer, namesTimer, namesAt = nil, nil, nil
+    arrived, arrivedN = {}, 0
     stale, wallet, walletPaint, plain, prewarm = false, false, false, false, false
 end
 
@@ -326,7 +329,13 @@ local function RunNames()
     if not (Shown() and curRoute) then return end
     namesAt = GetTime()
     B.CanGet.RefreshNames()
+    namesFor, arrived, arrivedN = arrived, {}, 0
     Trace("browser_refresh", "names", Repaint, "names")
+    namesFor = nil
+end
+
+function B.NamesArrived()
+    return namesFor
 end
 
 local function RequestNames()
@@ -346,9 +355,16 @@ local function BuildCallbacks()
             end
         end,
         stats = function() if Shown() then B.RequestRefresh(true) end end,
-        names = RequestNames,
-        itemName = function()
+        names = function()
+            arrived = false
+            RequestNames()
+        end,
+        itemName = function(itemID)
             B.Data.NameArrived()
+            if arrived and not arrived[itemID] then
+                arrived[itemID], arrivedN = true, arrivedN + 1
+                if arrivedN > NAMES_CAP then arrived = false end
+            end
             RequestNames()
         end,
     }
@@ -362,6 +378,7 @@ local function OnEvent(_, event, arg1, arg2)
     elseif event == "PLAYER_REGEN_ENABLED" then
         Win.AssertPropagation()
         SetCombat(false)
+        B.CanGet.Resume()
     elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
         Win.Fit()
         Repaint("layout")
