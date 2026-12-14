@@ -26,6 +26,7 @@ HA.SourceTextParser = SourceTextParser
 -- not a bump from a prior version, since no such gate existed before.
 SourceTextParser.VERSION = 2
 
+local strbyte = string.byte
 local strmatch = string.match
 local strfind = string.find
 local strsub = string.sub
@@ -42,15 +43,6 @@ local table_sort = table.sort
 local function Trim(s)
     if not s then return nil end
     return strmatch(s, "^%s*(.-)%s*$")
-end
-
--- Escape Lua pattern magic characters so a literal profile prefix can be
--- concatenated into a pattern (SplitEmbeddedFields below) without being
--- misread as a pattern fragment. enUS/enGB's prefixes have no magic
--- characters today, but the file header promises a new locale needs only a
--- new Profiles entry — this keeps that promise true for one that does.
-local function EscapePattern(s)
-    return (s:gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"))
 end
 
 -- Strip WoW color codes from text, preserving |n separators and |H hyperlinks
@@ -182,21 +174,26 @@ end
 -- Cost:, Category:). Some catalog entries pack every field onto one line
 -- with plain spaces instead of |n separators (e.g. decorID 714); without
 -- this, everything past the source-type prefix collapses into `name`.
--- %f[%a] anchors each prefix to a word start so it can't false-match inside
--- a longer word (a vendor named "...Costanza" won't split on "Cost:" since
--- there's no colon there anyway, but this guards the general case).
+-- Uses plain substring search plus a UTF-8-safe word-boundary check on the
+-- preceding byte so non-ASCII locale prefixes (Cyrillic, CJK, accented
+-- Latin) split cleanly without false-matching inside a word.
 local function SplitEmbeddedFields(line, profile)
     if not profile or not profile.fields then return {line} end
 
     local cuts = {}
     for prefix in pairs(profile.fields) do
-        local pattern = "%f[%a]" .. EscapePattern(prefix)
         local searchFrom = 1
         while true do
-            local s, e = strfind(line, pattern, searchFrom)
+            local s, e = strfind(line, prefix, searchFrom, true)
             if not s then break end
             if s > 1 then
-                table_insert(cuts, s)
+                local prev = strbyte(line, s - 1)
+                if prev < 128 and not ((prev >= 65 and prev <= 90)
+                        or (prev >= 97 and prev <= 122)
+                        or (prev >= 48 and prev <= 57)
+                        or prev == 95) then
+                    table_insert(cuts, s)
+                end
             end
             searchFrom = e + 1
         end

@@ -294,7 +294,7 @@ L["Shop: %s"] = "게임 내 상점: %s"
 L["Twitch Drop"] = "Twitch 드롭"
 L["Charity Pack"] = "자선 팩"
 L["Promotion"] = "프로모션"
-L["Not currently sold"] = "Not currently sold"
+L["Not currently sold"] = "현재 판매되지 않음"
 L["%s / %s"] = "%s / %s"
 L["%s (%s)"] = "%s (%s)"
 L["Source:"] = "획득 방법:"
@@ -556,3 +556,16 @@ L["Active Now: %s"] = "현재 활성: %s"
 L["Show 3D Preview"] = "3D 미리보기 표시"
 L["desc_browser_model3d"] = "Homestead Hub의 아이템 페이지에 3D 모델을 표시합니다."
 -- end: Item
+
+-------------------------------------------------------------------------------
+-- Dashboard, Options, and Context Menu
+-------------------------------------------------------------------------------
+L["All Milestones Complete!"] = "모든 목표 완료!"
+L["Next Milestone: %.0f / %d (%d needed)"] = "다음 목표: %.0f / %d (%d 필요)"
+L["%s: Collected %d/%d"] = "%s: 수집 %d/%d"
+L["Attach to Map"] = "지도에 고정"
+L["Detach Panel"] = "창 분리"
+L["Puts the Homestead Panel back on the edge of the world map."] = "Homestead 창을 세계 지도 가장자리에 다시 고정합니다."
+L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "Homestead 창을 별도 창으로 분리합니다. 지도에 고정을 선택하면 되돌립니다."
+L["Open Settings"] = "설정 열기"
+L["Open Homestead Options"] = "Homestead 설정 열기"
