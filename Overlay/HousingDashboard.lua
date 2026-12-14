@@ -93,12 +93,14 @@ local function UpdateMilestoneDisplayImpl()
         ownershipText = CreateOwnershipText(setFrame)
     end
 
+    local L = HA.L or {}
     -- Bar overlay: combined milestone text
     if barMilestoneText then
         if progress.allMilestonesComplete then
-            barMilestoneText:SetText("All Milestones Complete!")
+            barMilestoneText:SetText(L["All Milestones Complete!"] or "All Milestones Complete!")
         else
-            barMilestoneText:SetFormattedText("Next Milestone: %.0f / %d (%d needed)",
+            barMilestoneText:SetFormattedText(
+                L["Next Milestone: %.0f / %d (%d needed)"] or "Next Milestone: %.0f / %d (%d needed)",
                 progress.currentProgress,
                 progress.nextMilestoneAmount,
                 progress.remaining
@@ -136,7 +138,7 @@ local function UpdateMilestoneDisplayImpl()
                 if isOwned then owned = owned + 1 end
             end
         end
-        ownershipText:SetFormattedText("%s: Collected %d/%d", vendor.name, owned, total)
+        ownershipText:SetFormattedText(L["%s: Collected %d/%d"] or "%s: Collected %d/%d", vendor.name, owned, total)
         ownershipText:Show()
     else
         if ownershipText then ownershipText:Hide() end

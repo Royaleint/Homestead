@@ -390,6 +390,11 @@ local function ResolveProfessionSkillLineID(sourceData)
     return PROFESSION_NAME_TO_SKILLLINE_ID[professionName]
 end
 
+-- Expose locale-neutral profession skillLineID resolution for Tooltip and UI callers.
+function SourceManager:ResolveProfessionSkillLineID(sourceData)
+    return ResolveProfessionSkillLineID(sourceData)
+end
+
 -- Check whether the player has the profession required by a source row.
 -- Prefers locale-neutral skillLineID and falls back to a small canonical mapping
 -- for existing profession source records that only store English names.
@@ -430,9 +435,10 @@ end
 -- Returns true if met, false if not, nil if can't determine.
 function SourceManager:PlayerMeetsSkillLevel(sourceData)
     if type(sourceData) ~= "table" then return nil end
+    local requiredTierID = sourceData.tierSkillLineID
     local requiredTier = sourceData.skillTier
     local requiredLevel = sourceData.skillLevel
-    if not requiredTier or not requiredLevel then return nil end
+    if (not requiredTierID and not requiredTier) or not requiredLevel then return nil end
 
     local tradeSkillUI = _G and _G.C_TradeSkillUI
     if not tradeSkillUI or not tradeSkillUI.GetAllProfessionTradeSkillLines
@@ -445,8 +451,14 @@ function SourceManager:PlayerMeetsSkillLevel(sourceData)
 
     for _, skillLineID in ipairs(skillLines) do
         local info = tradeSkillUI.GetProfessionInfoBySkillLineID(skillLineID)
-        if info and info.professionName == requiredTier then
-            return (info.skillLevel or 0) >= requiredLevel
+        if info then
+            if requiredTierID then
+                if skillLineID == requiredTierID then
+                    return (info.skillLevel or 0) >= requiredLevel
+                end
+            elseif info.professionName == requiredTier then
+                return (info.skillLevel or 0) >= requiredLevel
+            end
         end
     end
 
@@ -1031,7 +1043,7 @@ local function normalizeAndValidateRequirement(req)
     if req.type == "quest" and (req.id or req.ids or req.name) then return req end
     if req.type == "level" and req.level then return req end
     if req.type == "promotion" and req.name then return req end
-    if req.type == "professionRank" and req.profession and req.rank then return req end
+    if req.type == "professionRank" and (req.profession or req.skillLineID) and req.rank then return req end
     if req.type == "unknown" and req.text then
         -- Try to parse raw text into structured reputation data
         local parsed = parseRawRequirementText(req.text)
@@ -1064,7 +1076,7 @@ local function getRequirementDedupeKey(req)
     elseif req.type == "promotion" then
         return "promotion:" .. (req.name or "")
     elseif req.type == "professionRank" then
-        return "professionRank:" .. (req.profession or "")
+        return "professionRank:" .. tostring(ResolveProfessionSkillLineID(req) or req.profession or "")
     elseif req.type == "unknown" then
         return "unknown:" .. (req.text or "")
     end
@@ -1103,8 +1115,29 @@ function SourceManager:GetRequirements(itemID, npcID)
         if not req then return end
         local key = getRequirementDedupeKey(req)
         if key then
-            if seen[key] then return end
-            seen[key] = true
+            local existingIdx = seen[key]
+            if existingIdx then
+                -- Backfill locale-neutral IDs from lower-priority rows (e.g. PrerequisiteSources)
+                -- when a higher-priority source (e.g. parsed catalog text) lacked them.
+                -- Shallow-copy so shipped or saved tables are never mutated in place.
+                local kept = merged[existingIdx]
+                if kept and req.type == "reputation"
+                        and ((req.factionID and not kept.factionID) or (req.renownLevel and not kept.renownLevel)) then
+                    local enriched = {}
+                    for k, v in pairs(kept) do enriched[k] = v end
+                    if req.factionID and not enriched.factionID then
+                        enriched.factionID = req.factionID
+                    end
+                    if req.renownLevel and not enriched.renownLevel then
+                        enriched.renownLevel = req.renownLevel
+                    end
+                    merged[existingIdx] = enriched
+                end
+                return
+            end
+            table.insert(merged, req)
+            seen[key] = #merged
+            return
         end
         table.insert(merged, req)
     end
@@ -1234,6 +1267,21 @@ local LEGACY_FACTION_NAME_TO_ID = {
     ["Laughing Skull Orcs"] = 1708,
     ["The Lorewalkers"] = 1345,
     ["Rustbolt Resistance"] = 2391,
+    ["Darkfuse Solutions"] = 2669,
+    ["Venture Company"] = 2671,
+    ["Blackwater Cartel"] = 2675,
+    ["Sha'tari Defense"] = 1710,
+    ["Slayer's Duellum"] = 2770,
+    ["Tina Mudclaw"] = 1280,
+    ["Ella"] = 1275,
+    ["Farmer Fung"] = 1283,
+    ["Jogu the Drunk"] = 1273,
+    ["Dragonscale Expedition"] = 2507,
+    ["Valdrakken Accord"] = 2510,
+    ["Magisters"] = 2711,
+    ["Blood Knights"] = 2712,
+    ["Farstriders"] = 2713,
+    ["Shades of the Row"] = 2714,
 }
 
 -- Lazy-built cache: faction name → factionID, for Mainline's renown-tracked
@@ -1364,13 +1412,16 @@ function SourceManager:EvaluateRequirementMetLive(req)
             end
 
             -- Friendship sub-faction standings (Midnight: Silvermoon Court sub-factions).
-            -- C_GossipInfo.GetFriendshipReputation returns the rank NAME in .reaction
-            -- (e.g., "Interloper"), NOT the numeric standing from C_Reputation.
+            -- C_GossipInfo.GetFriendshipReputation returns the localized rank NAME in .reaction,
+            -- whereas C_GossipInfo.GetFriendshipReputationRanks returns the locale-neutral numeric .currentLevel.
             if FRIENDSHIP_RANK_ORDER[req.standing] then
                 if C_GossipInfo and C_GossipInfo.GetFriendshipReputation then
                     local info = C_GossipInfo.GetFriendshipReputation(factionID)
                     if info and info.friendshipFactionID and info.friendshipFactionID > 0 then
-                        local currentRank = FRIENDSHIP_RANK_ORDER[info.reaction]
+                        local rankInfo = C_GossipInfo.GetFriendshipReputationRanks
+                            and C_GossipInfo.GetFriendshipReputationRanks(info.friendshipFactionID or factionID)
+                        local currentRank = (rankInfo and type(rankInfo.currentLevel) == "number" and rankInfo.currentLevel)
+                            or FRIENDSHIP_RANK_ORDER[info.reaction]
                         local requiredRank = FRIENDSHIP_RANK_ORDER[req.standing]
                         if currentRank and requiredRank then
                             return currentRank >= requiredRank
@@ -1420,7 +1471,8 @@ function SourceManager:EvaluateRequirementMetLive(req)
         return met
 
     elseif req.type == "professionRank" then
-        if not req.profession or not req.rank then return nil end
+        if (not req.profession and not req.skillLineID) or not req.rank then return nil end
+        local requiredSkillLine = ResolveProfessionSkillLineID(req)
         if GetProfessions and GetProfessionInfo then
             -- GetProfessions() returns FIVE fixed positional slots (primary1,
             -- primary2, archaeology, fishing, cooking) with nil for an empty slot —
@@ -1434,8 +1486,9 @@ function SourceManager:EvaluateRequirementMetLive(req)
             for i = 1, 5 do
                 local profIndex = slots[i]
                 if profIndex then
-                    local name, _, skillLevel = GetProfessionInfo(profIndex)
-                    if name == req.profession then
+                    local name, _, skillLevel, _, _, _, skillLine = GetProfessionInfo(profIndex)
+                    if (requiredSkillLine and skillLine == requiredSkillLine)
+                            or (not requiredSkillLine and name == req.profession) then
                         return (skillLevel or 0) >= req.rank
                     end
                 end
@@ -1483,8 +1536,9 @@ local function BuildRequirementCacheKey(req)
         local questKey = QuestKey(req.id, req.ids)
         return questKey and "quest:" .. questKey .. (req.orActive and ":active" or "")
     elseif reqType == "professionRank" then
-        if req.profession == nil or req.rank == nil then return nil end
-        return "professionRank:" .. tostring(req.profession) .. ":" .. tostring(req.rank)
+        local profKey = ResolveProfessionSkillLineID(req) or req.profession
+        if profKey == nil or req.rank == nil then return nil end
+        return "professionRank:" .. tostring(profKey) .. ":" .. tostring(req.rank)
     end
 
     return nil
@@ -1573,12 +1627,16 @@ function SourceManager:GetRequirementProgress(req)
     end
 
     -- Friendship sub-faction standings (Midnight: Silvermoon Court sub-factions).
-    -- Friendship sub-faction standings — uses FRIENDSHIP_RANK_ORDER (module-level).
+    -- Uses C_GossipInfo.GetFriendshipReputationRanks for locale-neutral comparison
+    -- and keeps info.reaction as the localized display text.
     if FRIENDSHIP_RANK_ORDER[req.standing] then
         if C_GossipInfo and C_GossipInfo.GetFriendshipReputation then
             local info = C_GossipInfo.GetFriendshipReputation(factionID)
             if info and info.friendshipFactionID and info.friendshipFactionID > 0 then
-                local currentRank = FRIENDSHIP_RANK_ORDER[info.reaction]
+                local rankInfo = C_GossipInfo.GetFriendshipReputationRanks
+                    and C_GossipInfo.GetFriendshipReputationRanks(info.friendshipFactionID or factionID)
+                local currentRank = (rankInfo and type(rankInfo.currentLevel) == "number" and rankInfo.currentLevel)
+                    or FRIENDSHIP_RANK_ORDER[info.reaction]
                 local requiredRank = FRIENDSHIP_RANK_ORDER[req.standing]
                 if currentRank and requiredRank then
                     return {

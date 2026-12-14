@@ -2512,7 +2512,7 @@ local function CreatePanel()
     end)
     State.popOutButton:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Detach Panel")
+        tooltip:SetText(L["Detach Panel"] or "Detach Panel")
         tooltip:Show()
     end)
     State.popOutButton:SetScript("OnLeave", HidePanelTooltip)
@@ -2526,7 +2526,7 @@ local function CreatePanel()
     State.sourceFilterDropdown:SetScript("OnClick", OpenSourceFilterDropdown)
     State.sourceFilterDropdown:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Decor Source Filter")
+        tooltip:SetText(L["Decor Source Filter"] or "Decor Source Filter")
         tooltip:AddLine("Current: " .. GetSourceFilterLabel(State.panelSourceFilter), 1, 1, 1)
         tooltip:Show()
     end)
@@ -2559,7 +2559,7 @@ local function CreatePanel()
     end)
     State.reattachButton:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Attach to Map")
+        tooltip:SetText(L["Attach to Map"] or "Attach to Map")
         tooltip:Show()
     end)
     State.reattachButton:SetScript("OnLeave", HidePanelTooltip)
@@ -2684,16 +2684,16 @@ end
 -- Right-click context menu: quick-access settings for map pins.
 -- Uses WoW 11.0+ native MenuUtil (no library needed).
 local PIN_COLOR_NAMES = {
-    default   = "Default (Gold)",
-    green     = "Bright Green",
-    blue      = "Ice Blue",
-    lightblue = "Light Blue",
-    cyan      = "Cyan",
-    purple    = "Purple",
-    pink      = "Pink",
-    red       = "Red",
-    yellow    = "Yellow",
-    white     = "White",
+    default   = L["Default (Gold)"] or "Default (Gold)",
+    green     = L["Bright Green"] or "Bright Green",
+    blue      = L["Ice Blue"] or "Ice Blue",
+    lightblue = L["Light Blue"] or "Light Blue",
+    cyan      = L["Cyan"] or "Cyan",
+    purple    = L["Purple"] or "Purple",
+    pink      = L["Pink"] or "Pink",
+    red       = L["Red"] or "Red",
+    yellow    = L["Yellow"] or "Yellow",
+    white     = L["White"] or "White",
 }
 
 -- Hover tooltip for a context-menu entry: label as the title, text as the body.
@@ -5073,10 +5073,10 @@ function MapSidePanel:Initialize()
         State.menuContextMenu = Menu:New({
             name    = "HS.ContextMenu",
             builder = function(owner, rootDescription)
-                rootDescription:CreateTitle("Homestead")
+                rootDescription:CreateTitle(L["Homestead"] or "Homestead")
 
                 -- Toggle: Show map pins
-                local showPinsCheckbox = rootDescription:CreateCheckbox("Show Map Pins", function()
+                local showPinsCheckbox = rootDescription:CreateCheckbox(L["Show Map Pins"] or "Show Map Pins", function()
                     return HA.Addon.db.profile.vendorTracer.showMapPins ~= false
                 end, function()
                     local newVal = HA.Addon.db.profile.vendorTracer.showMapPins == false
@@ -5089,10 +5089,10 @@ function MapSidePanel:Initialize()
                         end
                     end
                 end)
-                AttachMenuTooltip(showPinsCheckbox, "Show Map Pins", "Shows vendor locations on the world map.")
+                AttachMenuTooltip(showPinsCheckbox, L["Show Map Pins"] or "Show Map Pins", L["desc_show_map_pins"] or "Shows vendor locations on the world map.")
 
                 -- Submenu: Pin color
-                local colorSubmenu = rootDescription:CreateButton("Pin Color")
+                local colorSubmenu = rootDescription:CreateButton(L["Pin Color"] or "Pin Color")
                 for _, preset in ipairs(PIN_COLOR_ORDER) do
                     colorSubmenu:CreateRadio(PIN_COLOR_NAMES[preset], function()
                         return (HA.Addon.db.profile.vendorTracer.pinColorPreset or "default") == preset
@@ -5106,7 +5106,7 @@ function MapSidePanel:Initialize()
                 end
 
                 -- Submenu: Pin size
-                local sizeSubmenu = rootDescription:CreateButton("World Map Pin Size")
+                local sizeSubmenu = rootDescription:CreateButton(L["World Map Pin Size"] or "World Map Pin Size")
                 for _, size in ipairs(PIN_SIZE_ORDER) do
                     sizeSubmenu:CreateRadio(PIN_SIZE_LABELS[size], function()
                         return HA.PinFrameFactory:GetPinIconSize() == size
@@ -5121,7 +5121,7 @@ function MapSidePanel:Initialize()
                 -- Detach / Attach panel toggle (only when panel is visible or popped out)
                 if State.panelFrame and (State.panelFrame:IsShown() or State.isPoppedOut) then
                     local detachCheckbox = rootDescription:CreateCheckbox(
-                        State.isPoppedOut and "Attach to Map" or "Detach Panel",
+                        State.isPoppedOut and (L["Attach to Map"] or "Attach to Map") or (L["Detach Panel"] or "Detach Panel"),
                         function() return State.isPoppedOut end,
                         function()
                             if State.isPoppedOut then
@@ -5132,15 +5132,15 @@ function MapSidePanel:Initialize()
                         end
                     )
                     if State.isPoppedOut then
-                        AttachMenuTooltip(detachCheckbox, "Attach to Map", "Puts the Homestead Panel back on the edge of the world map.")
+                        AttachMenuTooltip(detachCheckbox, L["Attach to Map"] or "Attach to Map", L["Puts the Homestead Panel back on the edge of the world map."] or "Puts the Homestead Panel back on the edge of the world map.")
                     else
-                        AttachMenuTooltip(detachCheckbox, "Detach Panel", "Moves the Homestead Panel into its own window. Choose Attach to Map to put it back.")
+                        AttachMenuTooltip(detachCheckbox, L["Detach Panel"] or "Detach Panel", L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] or "Moves the Homestead Panel into its own window. Choose Attach to Map to put it back.")
                     end
                 end
 
                 -- Open full settings
                 rootDescription:CreateDivider()
-                rootDescription:CreateButton("Open Settings", function()
+                rootDescription:CreateButton(L["Open Settings"] or "Open Settings", function()
                     if not InCombatLockdown() then
                         HideUIPanel(WorldMapFrame)
                     end

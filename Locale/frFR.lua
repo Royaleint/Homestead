@@ -294,7 +294,7 @@ L["Shop: %s"] = "Boutique en jeu : %s"
 L["Twitch Drop"] = "Drop Twitch"
 L["Charity Pack"] = "Pack caritatif"
 L["Promotion"] = "Promotion"
-L["Not currently sold"] = "Not currently sold"
+L["Not currently sold"] = "Actuellement non vendu"
 L["%s / %s"] = "%s / %s"
 L["%s (%s)"] = "%s (%s)"
 L["Source:"] = "Source :"
@@ -556,3 +556,16 @@ L["Active Now: %s"] = "Actif maintenant : %s"
 L["Show 3D Preview"] = "Afficher l'aperçu 3D"
 L["desc_browser_model3d"] = "Affiche un modèle 3D de l'objet sur sa page dans le Homestead Hub."
 -- end: Item
+
+-------------------------------------------------------------------------------
+-- Dashboard, Options, and Context Menu
+-------------------------------------------------------------------------------
+L["All Milestones Complete!"] = "Tous les paliers terminés !"
+L["Next Milestone: %.0f / %d (%d needed)"] = "Prochain palier : %.0f / %d (%d requis)"
+L["%s: Collected %d/%d"] = "%s : %d/%d obtenus"
+L["Attach to Map"] = "Attacher à la carte"
+L["Detach Panel"] = "Détacher le panneau"
+L["Puts the Homestead Panel back on the edge of the world map."] = "Replace le panneau Homestead sur le bord de la carte du monde."
+L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "Place le panneau Homestead dans sa propre fenêtre. Choisissez \"Attacher à la carte\" pour le remettre."
+L["Open Settings"] = "Ouvrir les paramètres"
+L["Open Homestead Options"] = "Ouvrir les options de Homestead"

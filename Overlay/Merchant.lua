@@ -16,6 +16,10 @@ local pairs = pairs
 -- Local state
 local isHooked = false
 local merchantButtons = {}
+local hookedButtons = setmetatable({}, { __mode = "k" })
+local hookedPageButtons = setmetatable({}, { __mode = "k" })
+local hookedTabs = setmetatable({}, { __mode = "k" })
+local hookedScrollFrames = setmetatable({}, { __mode = "k" })
 local overlayUpdatePending = false
 local UpdateAllMerchantOverlays  -- forward declaration (used in HookMerchantFrame before definition)
 
@@ -43,7 +47,7 @@ end
 local function UpdateMerchantButton(button, index)
     if not button then return end
 
-    local overlay = button.HousingAddonOverlay
+    local overlay = Overlay:GetOverlay(button)
     if not index then
         if overlay then
             Overlay:ClearIcon(overlay)
@@ -124,7 +128,7 @@ local function HookMerchantFrame()
         local buttonName = "MerchantItem" .. i .. "ItemButton"
         local button = _G[buttonName]
 
-        if button and not button.HousingAddonHooked then
+        if button and not hookedButtons[button] then
             merchantButtons[i] = button
 
             -- No update function on the overlay: this module repaints its own
@@ -136,51 +140,51 @@ local function HookMerchantFrame()
             Overlay:AddToFrame(button)
             UpdateMerchantButton(button, GetMerchantIndexForSlot(i, itemsPerPage))
 
-            button.HousingAddonHooked = true -- luacheck: ignore 122
+            hookedButtons[button] = true
         end
     end
 
     -- Hook page navigation buttons
     local nextButton = MerchantNextPageButton
-    if nextButton and not nextButton.HousingAddonPageHooked then
+    if nextButton and not hookedPageButtons[nextButton] then
         nextButton:HookScript("OnClick", function()
             ScheduleOverlayUpdate()
         end)
-        nextButton.HousingAddonPageHooked = true -- luacheck: ignore 122
+        hookedPageButtons[nextButton] = true
     end
 
     local prevButton = MerchantPrevPageButton
-    if prevButton and not prevButton.HousingAddonPageHooked then
+    if prevButton and not hookedPageButtons[prevButton] then
         prevButton:HookScript("OnClick", function()
             ScheduleOverlayUpdate()
         end)
-        prevButton.HousingAddonPageHooked = true -- luacheck: ignore 122
+        hookedPageButtons[prevButton] = true
     end
 
     -- Hook tab switching
     local tab1 = MerchantFrameTab1
-    if tab1 and not tab1.HousingAddonTabHooked then
+    if tab1 and not hookedTabs[tab1] then
         tab1:HookScript("OnClick", function()
             UpdateAllMerchantOverlays()
         end)
-        tab1.HousingAddonTabHooked = true -- luacheck: ignore 122
+        hookedTabs[tab1] = true
     end
 
     local tab2 = MerchantFrameTab2
-    if tab2 and not tab2.HousingAddonTabHooked then
+    if tab2 and not hookedTabs[tab2] then
         tab2:HookScript("OnClick", function()
             UpdateAllMerchantOverlays()
         end)
-        tab2.HousingAddonTabHooked = true -- luacheck: ignore 122
+        hookedTabs[tab2] = true
     end
 
     -- Hook mouse wheel scrolling
     local merchantFrame = MerchantFrame
-    if merchantFrame and not merchantFrame.HousingAddonScrollHooked then
+    if merchantFrame and not hookedScrollFrames[merchantFrame] then
         merchantFrame:HookScript("OnMouseWheel", function()
             ScheduleOverlayUpdate()
         end)
-        merchantFrame.HousingAddonScrollHooked = true -- luacheck: ignore 122
+        hookedScrollFrames[merchantFrame] = true
     end
 
     isHooked = true
@@ -214,8 +218,9 @@ end
 local function OnMerchantClosed()
     -- Clean up overlays
     for _, button in pairs(merchantButtons) do
-        if button and button.HousingAddonOverlay then
-            Overlay:ClearIcon(button.HousingAddonOverlay)
+        local overlay = button and Overlay:GetOverlay(button)
+        if overlay then
+            Overlay:ClearIcon(overlay)
         end
     end
 end

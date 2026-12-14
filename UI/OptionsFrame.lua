@@ -450,13 +450,13 @@ local function CreateSettingsPanel()
 
     local label = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     label:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -16)
-    label:SetText("Homestead")
+    label:SetText(HA.L["Homestead"] or "Homestead")
     panel.label = label
 
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     button:SetSize(200, 24)
     button:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -16)
-    button:SetText("Open Homestead Options")
+    button:SetText(HA.L["Open Homestead Options"] or "Open Homestead Options")
     button:SetScript("OnClick", function()
         OptionsFrame:Open()
     end)
