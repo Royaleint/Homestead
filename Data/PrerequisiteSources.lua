@@ -1,6 +1,6 @@
 --[[
     Homestead - PrerequisiteSources
-    Generated: 2026-12-14 06:23:57
+    Generated: 2026-12-14 09:22:50
     Prerequisite rows: 676
     Total prerequisite entries: 676
 
@@ -118,7 +118,7 @@ HA.PrerequisiteSources = {
     [245500] = {{type = "reputation", faction = "Talanji's Expedition", standing = "Revered"}},
     [245504] = {{type = "quest", id = 27098, name = "Lordaeron"}},
     [245505] = {{type = "quest", id = 27098, name = "Lordaeron"}},
-    [245508] = {{type = "reputation", faction = "Tina Mudclaw", standing = "Friendly", factionID = 1280}},
+    [245508] = {{type = "reputation", faction = "Tina Mudclaw", standing = "Good Friend", factionID = 1280}},
     [245512] = {{type = "reputation", faction = "The Lorewalkers", standing = "Friendly"}},
     [245518] = {{type = "quest", id = 24675, name = "Last Meal"}},
     [245520] = {{type = "achievement", id = 19719, name = "Reclamation of Gilneas"}},
@@ -185,12 +185,12 @@ HA.PrerequisiteSources = {
     [247234] = {{type = "quest", id = 86896, name = "Light Finds a Way"}},
     [247662] = {{type = "reputation", faction = "The Lorewalkers", standing = "Honored"}},
     [247663] = {{type = "reputation", faction = "The Lorewalkers", standing = "Revered"}},
-    [247670] = {{type = "reputation", faction = "Ella", standing = "Friendly", factionID = 1275}},
+    [247670] = {{type = "reputation", faction = "Ella", standing = "Good Friend", factionID = 1275}},
     [247729] = {{type = "quest", id = 31230, name = "Welcome to Dawn's Blossom"}},
     [247730] = {{type = "reputation", faction = "Order of the Cloud Serpent", standing = "Revered"}},
     [247732] = {{type = "reputation", faction = "Order of the Cloud Serpent", standing = "Honored"}},
-    [247734] = {{type = "reputation", faction = "Farmer Fung", standing = "Friendly", factionID = 1283}},
-    [247737] = {{type = "reputation", faction = "Jogu the Drunk", standing = "Friendly", factionID = 1273}},
+    [247734] = {{type = "reputation", faction = "Farmer Fung", standing = "Good Friend", factionID = 1283}},
+    [247737] = {{type = "reputation", faction = "Jogu the Drunk", standing = "Good Friend", factionID = 1273}},
     [247740] = {{type = "achievement", id = 6981, name = "Master of Temple of Kotmogu"}},
     [247741] = {{type = "achievement", id = 6981, name = "Master of Temple of Kotmogu"}},
     [247744] = {{type = "achievement", id = 231, name = "Wrecking Ball"}},
