@@ -1,7 +1,5 @@
--- Sources: the vendor lists (all vendors, one expansion), the seven other source lists, the vendor card and the
--- page of one other source. One page serves the sources, vendors, allVendors and vendor routes: the vendor
--- route is a card over its list, beside it in a narrowed list or, when the page is too narrow for both, over it.
--- Rows are keyed by Facts.SourceKey.
+-- Sources and vendor routes share a page. The vendor card sits beside the list or covers it on narrow screens.
+-- Facts.SourceKey identifies each source.
 local _, HA = ...
 
 local B = HA.DecorBrowser
@@ -463,10 +461,13 @@ local function PaintShopNote(note)
     if note then W.footerKind.init(shopNote, note) end
 end
 
--- Returns the index of the header of the zone (a map id) when given and the list has a vendor in it, then
--- the index of the open card's row.
--- Where the drawn list was scrolled when the Browser closed, for the draw that keeps the place (Alt+Z back).
-local closedAt
+-- Keep the scroll offset for Alt+Z.
+local closedAt, populated
+
+local function ReleaseRows()
+    if populated == tiles then tiles:Clear() else list:SetData({}) end
+    populated = nil
+end
 
 local function BuildList(keep, zone)
     asked, cs = false, D.ReadState()
@@ -602,23 +603,25 @@ local function BuildList(keep, zone)
     for k in pairs(keys) do canOpen = canOpen or folded[k] ~= nil end
     local note = hidden.hidden > 0 and hidden or nil
     if note and #out > 0 and not grid then data[#data + 1] = note end
+    -- Only one box owns rows. Switching boxes or showing an empty state retires the old provider.
+    local nextBox = #out > 0 and (grid and tiles or list) or nil
+    if populated and populated ~= nextBox then ReleaseRows() end
+    populated = nextBox
     shown = grid and out or data
     list:SetShown(#out > 0 and not grid)
     tiles:SetShown(#out > 0 and grid)
     PaintShopNote(grid and #out > 0 and note or nil)
-    if #out > 0 then
+    if populated then
         empty:Hide()
-        if grid then tiles:SetData(out, keep) else list:SetData(data, keep) end
-        if closedAt then
-            if keep then (grid and tiles or list).box:ScrollToOffset(closedAt, true) end
-            closedAt = nil
-        end
+        populated:SetData(shown, keep)
+        if keep and closedAt then populated.box:ScrollToOffset(closedAt, true) end
     else
         local text = L["Nothing to show here."]
         empty:Set("noResults", {
             title = L["No results"], text = note and text .. " " .. W.FooterText(note) or text, onShow = note and ShowHidden,
         })
     end
+    closedAt = nil
     collapse:SetShown((wide or tops) and true or false)
     expand:SetShown(collapse:IsShown())
     collapse:SetEnabled(fold and canShut and true or false)
@@ -911,15 +914,14 @@ function Page:CloseCard()
     return vid ~= nil and B.CloseOver()
 end
 
--- The source lists, and the rows and tiles drawn from them, are built again on the next visit after the Browser closes.
+-- Rebuild on the next visit.
 function Page:Closed()
     static, staticGen = nil, nil
     -- Every Sources page shares these: the first to close lets them go.
-    if not shown or not shown[1] then return end
-    closedAt = Scroller().box:GetDerivedScrollOffset()
+    if not populated then return end
+    closedAt = populated.box:GetDerivedScrollOffset()
     shown = {}
-    list:SetData(shown)
-    tiles:SetData(shown)
+    ReleaseRows()
 end
 
 function Page:Hide()

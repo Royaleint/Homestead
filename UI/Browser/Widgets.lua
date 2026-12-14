@@ -912,6 +912,7 @@ function W.NewTileGrid(parent, describe)
         C_Timer.After(0, Tick)
     end
     local function ResetRow(f)
+        f.row = nil
         for _, c in ipairs(f.cells) do c:Reset() end
     end
     local function RedrawRow(f)
@@ -975,9 +976,7 @@ function W.NewTileGrid(parent, describe)
     local function Wheel()
         box:EnableMouseWheel(box:HasScrollableExtent())
     end
-    -- The client can drop the layout of rows it was handed (one asked for inside its own layout, or a resize while
-    -- its size script is detached). On the next frame the box is shown with room, a box that laid out no row for
-    -- them is laid out once more; a hidden box is looked at when shown.
+    -- Layout can be lost during resize or nested layout. Retry once when visible with room and no frames.
     local unlaid, looking = false, false
     local function Verify()
         looking = false
@@ -992,7 +991,7 @@ function W.NewTileGrid(parent, describe)
         looking = true
         C_Timer.After(0, Verify)
     end
-    -- Setting the data lays out the rows and binds the shown ones, each bind traced inside it.
+    -- Trace each visible bind.
     local function Draw(keep)
         local provider = Trace("browser_grid_provider", #rows, CreateDataProvider, rows)
         drawn, owed = true, false
@@ -1001,8 +1000,7 @@ function W.NewTileGrid(parent, describe)
         unlaid = true
         Look()
     end
-    -- A frame's work while shown (OnShow restarts it): a draw owed until the box can lay out a row, for 30 frames
-    -- at a time. A measure can resize the box and its size hook then draws, so owed is read after each.
+    -- Retry for 30 frames per show. Measurement may trigger a draw, so recheck owed.
     function Tick()
         ticking = false
         if not box:IsVisible() then return end
@@ -1015,7 +1013,7 @@ function W.NewTileGrid(parent, describe)
         tries = owed and tries + 1 or 0
         if tries % 30 > 0 then Wake() end
     end
-    -- A new stride draws the rows again, and a draw still owed is made as soon as the box can lay out a row.
+    -- Regroup on stride changes and finish deferred draws.
     box:HookScript("OnSizeChanged", function()
         local moved = Restride()
         local ready = not moved and Ready()
@@ -1037,6 +1035,14 @@ function W.NewTileGrid(parent, describe)
             if tbl[i] ~= data[i] then return false end
         end
         return true
+    end
+
+    -- Releasing a hidden grid needs no layout, even when it has no height yet.
+    local setRows = list.SetData
+    function list:Clear()
+        data, rows, owed, unlaid = {}, {}, false, false
+        setRows(self, rows)
+        Wheel()
     end
 
     function list:SetData(tbl, keep)

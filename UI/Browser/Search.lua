@@ -1,7 +1,5 @@
--- Search: the header box's words, looked up in the side panel's search engine (HA.SearchProvider), as one list:
--- vendors, then decor by source, in the engine's order. No page matches text itself. Typing searches DELAY after
--- the last key and Enter at once; the first search is one history step, more typing searches in place, and
--- clearing the box goes Back. A Browser that searched gives the engine's index back when it hides.
+-- The side panel engine ranks matches. Enter searches immediately, typing after DELAY.
+-- Only the first query adds history. Clearing goes Back.
 local _, HA = ...
 
 local B, L = HA.DecorBrowser, HA.L
@@ -12,7 +10,7 @@ local DELAY = 0.3
 local OPTIONS = { includeItemResults = true, anyFaction = true }
 
 local Page = {}
-local host, list, empty, results, rev, timer
+local host, list, empty, results, rev, timer, closedAt
 local query, active, searched, fill = "", false, false, false
 
 local function Engine()
@@ -45,7 +43,7 @@ local function ItemRow(r)
         end }
 end
 
--- The first vendor row a draw describes may ask for the vendor counts again, as a list's first build does.
+-- Only the first vendor per draw can refresh counts.
 local function VendorRow(r)
     local d = B.VendorRow(r.vendor, fill)
     fill = false
@@ -56,8 +54,7 @@ local function VendorRow(r)
     return d
 end
 
--- A row is described when it first draws, so a search asks the client nothing for the rows off screen. An item
--- row's right-click opens the Housing Dashboard, as a Catalog tile's does.
+-- Describe visible rows on demand. Right-click opens the Housing Dashboard.
 local rowKind = {
     frameType = "Button",
     build = W.BuildRow,
@@ -105,15 +102,15 @@ local function Draw(keep)
     if data[1] then
         if note then data[#data + 1] = note end
         empty:Hide()
-        list:SetData(data, keep)
     else
         local text = L["Nothing matches your search."]
         empty:Set("noResults", { title = L["No results"], text = note and text .. " " .. W.FooterText(note) or text,
             onShow = note and B.ShowHidden })
     end
+    list:SetData(data, keep)
 end
 
--- Back to where the search was started from; the Overview when there is nowhere to go back to.
+-- Back, falling back to Overview.
 local function Leave()
     if not B.Back() then B.GoTop({ kind = "overview" }) end
 end
@@ -150,12 +147,15 @@ end
 function Page:Closed()
     Stop()
     if searched then
-        searched = false
+        -- Alt+Z returns via Refresh. Save the offset before replacing the provider.
+        closedAt = active and list.box:GetDerivedScrollOffset() or nil
+        results, rev, searched = nil, nil, false
+        list:SetData({})
         HA.SearchProvider:Invalidate()
     end
 end
 
--- The list is built the first time the page shows: a Browser that never searches builds none of it.
+-- Build the list on first use.
 function Page:Build(parent)
     host = parent
 end
@@ -173,10 +173,10 @@ local function BuildList()
     empty = W.NewEmptyState(holder)
 end
 
--- A forward Show searches the seed, which the box already holds; Back gives saved, and the box its words again.
+-- Back restores the query and scroll position.
 function Page:Show(route, saved)
     if not list then BuildList() end
-    active = true
+    active, closedAt = true, nil
     query = saved and saved.query or route.seed.search
     if saved then B.Window.SetSearch(query) end
     Run()
@@ -193,11 +193,19 @@ function Page:Hide()
     B.HideTooltip()
 end
 
--- These leave the results as they were, so the kept ones draw again; names, data, a route or a moved index search again.
+-- Reuse results for these redraws while the index revision holds.
 local SAME = { ["return"] = true, zone = true, layout = true, hide = true, stats = true, wallet = true }
 
 function Page:Refresh(reason)
-    if not results then return end
+    if not results then
+        if reason ~= "return" or not closedAt then return end
+        active = true
+        Run()
+        Draw(false)
+        list.box:ScrollToOffset(closedAt, true)
+        closedAt = nil
+        return
+    end
     active = true
     if rev == Engine():GetRevision() then
         if reason == "paint" then
