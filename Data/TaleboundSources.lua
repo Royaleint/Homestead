@@ -36,3 +36,8 @@ HA.TaleboundSources = {
     [288749] = { name = "Talebound", mode = "Talebound", cost = { currencies = { { id = 3361, amount = 500 } } } },
     [288751] = { name = "Talebound", mode = "Talebound", cost = { currencies = { { id = 3361, amount = 500 } } } },
 }
+
+-- Identical rows share one table after load. Rows are read-only.
+if HA.InternRows then
+    HA.InternRows(HA.TaleboundSources)
+end

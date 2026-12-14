@@ -22,7 +22,6 @@ local OVERLAY_CONFIG = Constants.Overlay or {
     OFFSET_X = 2,
     OFFSET_Y = -2,
     UPDATE_THROTTLE = 0.1,
-    STRATA = "HIGH",
     LEVEL_OFFSET = 10,
 }
 
@@ -33,11 +32,14 @@ local isInitialized = false
 
 -- Track all created overlays
 local activeOverlays = {}
+-- Weak-keyed parent -> overlay mapping so Homestead never writes fields onto Blizzard frames.
+local overlaysByParent = setmetatable({}, { __mode = "k" })
 
 -- Read-only fallback for nil-opts SetHomestoneState callers (see its comment).
 local EMPTY_OPTS = {}
 local overlayCount = 0
 local externalRefreshers = {}
+local externalRefresherScopes = {}
 
 local function GetProfileOverlaySettings()
     return HA.Addon and HA.Addon.db and HA.Addon.db.profile and HA.Addon.db.profile.overlay
@@ -87,16 +89,17 @@ local function GetHomestoneColor(state)
     return nil
 end
 
+local homestoneBaseColor = { r = 1, g = 1, b = 1, a = 1 }
+
 local function GetHomestoneBaseColor(state)
     local color = GetHomestoneColor(state)
     if not color then return nil end
 
-    return {
-        r = 0.55 + (color.r * 0.45),
-        g = 0.55 + (color.g * 0.45),
-        b = 0.55 + (color.b * 0.45),
-        a = color.a or 1,
-    }
+    homestoneBaseColor.r = 0.55 + (color.r * 0.45)
+    homestoneBaseColor.g = 0.55 + (color.g * 0.45)
+    homestoneBaseColor.b = 0.55 + (color.b * 0.45)
+    homestoneBaseColor.a = color.a or 1
+    return homestoneBaseColor
 end
 
 local function PositionHomestoneTexture(parent, texture, size, anchor, offsetX, offsetY)
@@ -119,12 +122,18 @@ end
 -- Overlay Creation
 -------------------------------------------------------------------------------
 
+-- Look up an existing overlay created for parentFrame without reading parentFrame properties.
+function Overlay:GetOverlay(parentFrame)
+    if not parentFrame then return nil end
+    return overlaysByParent[parentFrame]
+end
+
 -- Create a new overlay frame for an item button
 function Overlay:CreateOverlay(parentFrame, updateFunc)
     if not parentFrame then return nil end
 
     -- Check if overlay already exists
-    local existingOverlay = parentFrame.HousingAddonOverlay
+    local existingOverlay = overlaysByParent[parentFrame]
     if existingOverlay then
         return existingOverlay
     end
@@ -132,19 +141,8 @@ function Overlay:CreateOverlay(parentFrame, updateFunc)
     overlayCount = overlayCount + 1
 
     -- Use unnamed frames/textures to avoid polluting the global namespace.
+    -- Parenting to parentFrame without SetFrameStrata inherits the parent's strata.
     local overlay = CreateFrame("Frame", nil, parentFrame)
-    overlay:SetFrameStrata(OVERLAY_CONFIG.STRATA)
-
-    local icon = overlay:CreateTexture(nil, "OVERLAY")
-    icon:SetSize(OVERLAY_CONFIG.ICON_SIZE, OVERLAY_CONFIG.ICON_SIZE)
-    icon:SetPoint(
-        OVERLAY_CONFIG.DEFAULT_ANCHOR,
-        overlay,
-        OVERLAY_CONFIG.DEFAULT_ANCHOR,
-        OVERLAY_CONFIG.OFFSET_X,
-        OVERLAY_CONFIG.OFFSET_Y
-    )
-    overlay.icon = icon
 
     -- Configure overlay for this parent
     overlay:SetParent(parentFrame)
@@ -155,8 +153,8 @@ function Overlay:CreateOverlay(parentFrame, updateFunc)
     -- Store update function
     overlay.updateFunc = updateFunc
 
-    -- Store reference on parent
-    parentFrame.HousingAddonOverlay = overlay
+    -- Store reference in weak-keyed table (never mutate parentFrame)
+    overlaysByParent[parentFrame] = overlay
 
     -- Track active overlay
     activeOverlays[overlay] = true
@@ -205,21 +203,38 @@ function Overlay:SetHomestoneState(parent, state, opts)
     local anchor = opts.anchor or (settings and settings.iconAnchor) or OVERLAY_CONFIG.DEFAULT_ANCHOR
     local offsetX, offsetY = GetAnchorOffsets(anchor, opts.offsetX, opts.offsetY)
 
-    parent.HomestoneState = state
-
     -- Reuse the per-overlay options table in place instead of
-    -- allocating a new 4-field table on every call (CatalogOverlay
-    -- pattern). All four fields are always overwritten below, so no field can
+    -- allocating a new table on every call (CatalogOverlay
+    -- pattern). Every field is always overwritten below, so no field can
     -- carry a stale value from a previous slot/state.
     local homestoneOptions = parent.HomestoneOptions
     if not homestoneOptions then
         homestoneOptions = {}
         parent.HomestoneOptions = homestoneOptions
     end
+
+    -- Nothing to redo when the marker already shows this state at this size
+    -- and place. The colours and artwork follow from the state alone, so the
+    -- seven values below decide everything this function would set.
+    if parent.HomestoneState == state
+            and homestoneOptions.size == size
+            and homestoneOptions.anchor == anchor
+            and homestoneOptions.effOffsetX == offsetX
+            and homestoneOptions.effOffsetY == offsetY
+            and base:IsShown()
+            and glow:IsShown() then
+        homestoneOptions.offsetX = opts.offsetX
+        homestoneOptions.offsetY = opts.offsetY
+        return
+    end
+
+    parent.HomestoneState = state
     homestoneOptions.size = size
     homestoneOptions.anchor = anchor
     homestoneOptions.offsetX = opts.offsetX
     homestoneOptions.offsetY = opts.offsetY
+    homestoneOptions.effOffsetX = offsetX
+    homestoneOptions.effOffsetY = offsetY
 
     PositionHomestoneTexture(parent, base, size, anchor, offsetX, offsetY)
     PositionHomestoneGlow(base, glow, size * 1.12)
@@ -245,6 +260,12 @@ end
 function Overlay:ClearHomestoneTextures(parent)
     if not parent then return end
 
+    if parent.HomestoneState == nil
+            and not (parent.HomestoneBase and parent.HomestoneBase:IsShown())
+            and not (parent.HomestoneGlow and parent.HomestoneGlow:IsShown()) then
+        return
+    end
+
     if parent.HomestoneBase then
         parent.HomestoneBase:Hide()
         parent.HomestoneBase:SetTexture(nil)
@@ -255,15 +276,10 @@ function Overlay:ClearHomestoneTextures(parent)
     end
 
     parent.HomestoneState = nil
-    parent.HomestoneOptions = nil
 end
 
 -- Clear the icon on an overlay
 function Overlay:ClearIcon(overlay)
-    if overlay and overlay.icon then
-        overlay.icon:Hide()
-        overlay.icon:SetTexture(nil)
-    end
     self:ClearHomestoneTextures(overlay)
 end
 
@@ -282,7 +298,8 @@ end
 -- change and each external bag addon already refreshes itself via its own
 -- hook, so the high-frequency bags path passes false to skip the redundant
 -- external pass; other call sites are unaffected by the default.
-function Overlay:RefreshAll(runExternal)
+-- scope: passed through to RefreshExternalOverlays (nil runs every refresher).
+function Overlay:RefreshAll(runExternal, scope)
     for overlay in pairs(activeOverlays) do
         if overlay.updateFunc then
             local success, err = pcall(overlay.updateFunc, overlay)
@@ -293,16 +310,22 @@ function Overlay:RefreshAll(runExternal)
     end
 
     if runExternal ~= false then
-        self:RefreshExternalOverlays()
+        self:RefreshExternalOverlays(scope)
     end
 end
 
--- Refresh addon-owned external bag UI overlays (Baganator, BetterBags, etc).
-function Overlay:RefreshExternalOverlays()
+-- Refresh addon-owned external overlays (Baganator, BetterBags, etc).
+-- scope names why the pass runs: "iconStyle" (icon size or anchor changed) or
+-- "ownership" (an item's owned state changed). A refresher registered for one
+-- scope is skipped by a pass for another; a pass with no scope runs them all.
+function Overlay:RefreshExternalOverlays(scope)
     for key, refreshFunc in pairs(externalRefreshers) do
-        local success, err = pcall(refreshFunc)
-        if not success then
-            HA.Addon:Debug("Error refreshing external overlays:", key, err)
+        local ownScope = externalRefresherScopes[key]
+        if not scope or not ownScope or ownScope == scope then
+            local success, err = pcall(refreshFunc)
+            if not success then
+                HA.Addon:Debug("Error refreshing external overlays:", key, err)
+            end
         end
     end
 end
@@ -349,7 +372,7 @@ function Overlay:UpdateConfig()
         end
     end
 
-    self:RefreshExternalOverlays()
+    self:RefreshExternalOverlays("iconStyle")
 end
 
 -- Set icon position for an overlay
@@ -382,16 +405,24 @@ function Overlay:SetIconPosition(overlay, anchor)
     end
 end
 
--- Register an external refresher for addon-owned bag UIs
-function Overlay:RegisterExternalRefresher(key, refreshFunc)
+-- Register an external refresher for addon-owned overlays.
+-- scope (optional) limits which passes run it, see RefreshExternalOverlays:
+--   nil         every pass
+--   "iconStyle" icon size/anchor passes, and the full pass
+--   "ownership" ownership passes, and the full pass
+--   "full"      only the full pass (a module that repaints itself on both
+--               kinds of change through its own subscriptions)
+function Overlay:RegisterExternalRefresher(key, refreshFunc, scope)
     if not key or type(refreshFunc) ~= "function" then return end
     externalRefreshers[key] = refreshFunc
+    externalRefresherScopes[key] = scope
 end
 
 -- Unregister a previously registered external refresher
 function Overlay:UnregisterExternalRefresher(key)
     if not key then return end
     externalRefreshers[key] = nil
+    externalRefresherScopes[key] = nil
 end
 
 -------------------------------------------------------------------------------
@@ -403,13 +434,13 @@ end
 -- (guarded above against double registration if OnEnable is ever re-entered).
 -- Ownership rule for what gets registered HERE: per-surface refreshes belong
 -- to the surface modules that already own them (Overlay/Containers.lua owns
--- "bags", Overlay/Merchant.lua owns "merchant" — both were the wiring that
--- actually ran in production the whole time Initialize() was dead). Registering "bags"/
--- "merchant" here too would run a second, parallel full-pool sweep
--- (Overlay:RefreshAll walks the SAME activeOverlays that Containers'/
--- Merchant's own per-surface refresh already walks via their overlay
--- updateFuncs) — pure duplicate work, traced and confirmed when
--- Initialize() was wired in. Overlay:Initialize() therefore registers ONLY genuinely
+-- "bags"; Overlay/Merchant.lua repaints its buttons from merchant events
+-- and its own ownership subscription). Registering "bags" here too would run
+-- a second, parallel full-pool sweep (Overlay:RefreshAll walks the SAME
+-- activeOverlays that Containers' own per-surface refresh already walks via
+-- its overlay updateFuncs) — pure duplicate work, traced and confirmed when
+-- Initialize() was wired in. Merchant buttons carry no updateFunc; a full
+-- repaint reaches them through the refresher Merchant.lua registers. Overlay:Initialize() therefore registers ONLY genuinely
 -- cross-surface triggers: OWNERSHIP_UPDATED (no surface module owns "every
 -- overlay, everywhere" repaint on an ownership change) and "all" (the one
 -- RequestUpdate("all") requester is OWNERSHIP_UPDATED's own handler below,
@@ -428,7 +459,7 @@ function Overlay:Initialize()
     -- (the overlay-count local this file already tracks) — no new scan added to
     -- compute it.
     Events:RegisterCallback("all", function()
-        HA.PerformanceTrace:Measure("bag_refresh", overlayCount, Overlay.RefreshAll, Overlay)
+        HA.PerformanceTrace:Measure("bag_refresh", overlayCount, Overlay.RefreshAll, Overlay, nil, "ownership")
     end)
 
     -- Routed through RequestUpdate rather than calling RefreshAll directly:

@@ -258,23 +258,21 @@ local function ScanItem(itemID)
         return nil
     end
 
-    local byItemResult = nil
+    local byItemInfo = nil
 
     if C_HousingCatalog.GetCatalogEntryInfoByItem then
         local itemLink = "item:" .. tostring(itemID)
-        local success, info = pcall(function()
-            return C_HousingCatalog.GetCatalogEntryInfoByItem(itemLink, true)
-        end)
+        local success, info = pcall(C_HousingCatalog.GetCatalogEntryInfoByItem, itemLink, true)
 
         if success and info then
             answered.item = true
             if IsOwned(info) then
                 return BuildScanResult(itemID, info)
             end
-            -- byItem returned info with 0 counts — save result but fall through to
-            -- RecordID probe. Some items (e.g. 244778) return stale-0 via
-            -- byItem even when owned; RecordID is authoritative for those.
-            byItemResult = BuildScanResult(itemID, info)
+            -- byItem returned info with 0 counts — save raw info and defer
+            -- BuildScanResult until after RecordID/RoomID probes. Some items
+            -- (e.g. 244778) return stale-0 via byItem even when owned.
+            byItemInfo = info
         end
     end
 
@@ -285,7 +283,14 @@ local function ScanItem(itemID)
             local info = catalogStore:ProbeByDecorID(decorID)
             if info then
                 answered.decor = true
-                return BuildScanResult(itemID, info, decorID)
+                local result = BuildScanResult(itemID, info, decorID)
+                -- ProbeByDecorID already persisted owned entries with info.name.
+                if result.isOwned and info.name
+                        and (not catalogStore.GetItemIDFromDecorID
+                            or catalogStore:GetItemIDFromDecorID(decorID) == itemID) then
+                    result._persisted = true
+                end
+                return result
             end
         end
     end
@@ -310,7 +315,7 @@ local function ScanItem(itemID)
         end
     end
 
-    return byItemResult
+    return byItemInfo and BuildScanResult(itemID, byItemInfo) or nil
 end
 
 -- Debounced scan request — coalesces rapid housing events into a single scan
@@ -366,14 +371,39 @@ function CatalogScanner:ScanFullCatalog(callback)
     local scanStartedWarm = dataLoaded
 
     -- Begin batch mode on CatalogStore to suppress per-item events
+    local batchOpen = false
+    local batchAborted = false
     if HA.CatalogStore then
         HA.CatalogStore:BeginBatch()
+        batchOpen = true
+    end
+
+    local function AbortBatch(err)
+        batchAborted = true
+        isScanning = false
+        scanRequestedDuringActive = false
+        if batchOpen then
+            batchOpen = false
+            if HA.CatalogStore then
+                HA.CatalogStore:EndBatch()
+            end
+        end
+        if HA.Addon then
+            HA.Addon:Debug("CatalogScanner: batch aborted:", err)
+        end
+        if _G.geterrorhandler then
+            _G.geterrorhandler()(err)
+        end
     end
 
     HA.Addon:Debug("Starting catalog scan (item-by-item method)...")
 
     -- Collect all known item IDs
-    local itemList = CollectAllKnownItemIDs()
+    local okCollect, itemList = pcall(CollectAllKnownItemIDs)
+    if not okCollect then
+        AbortBatch(itemList)
+        return false, nil, "error"
+    end
     local totalItems = #itemList
     local currentIndex = 1
     local ownedCount = 0
@@ -385,7 +415,8 @@ function CatalogScanner:ScanFullCatalog(callback)
 
     if totalItems == 0 then
         isScanning = false
-        if HA.CatalogStore then
+        if batchOpen and HA.CatalogStore then
+            batchOpen = false
             HA.CatalogStore:EndBatch()
         end
         if scanStartedWarm then
@@ -397,7 +428,8 @@ function CatalogScanner:ScanFullCatalog(callback)
     end
 
     -- Process items in batches to prevent frame hitches
-    local function ProcessBatch()
+    local ProcessBatch
+    local function ProcessBatchBody()
         -- A login or /reload forces a full ~2,200-item pass (see
         -- RunLoginStorageForceLoad), which is ~110 batches of catalog probes and
         -- store writes; landing those on combat frames because the player
@@ -429,19 +461,27 @@ function CatalogScanner:ScanFullCatalog(callback)
                     end
 
                     -- Write to CatalogStore, the canonical ownership store.
-                    if HA.CatalogStore then
+                    if HA.CatalogStore and not result._persisted then
                         if result.isOwned then
                             -- Full path for owned items
                             HA.CatalogStore:SetOwned(result.itemID, result.name or itemData.name, result.recordID)
                         else
-                            -- Not owned by this read: save the name and decor ID
-                            -- only. A zero read never clears a saved collected
+                            -- Not owned by this read: save the name, and the decor
+                            -- ID only when the static map does not already give
+                            -- it. A zero read never clears a saved collected
                             -- item, warm or cold, because the game keeps no record
                             -- of past ownership; only /hs clearcache resets it.
-                            HA.CatalogStore:Save(result.itemID, {
-                                decorID = result.recordID,
-                                name = result.name or itemData.name,
-                            })
+                            local decorID = result.recordID
+                            if HA.CatalogStore:GetDecorIDFromItemID(result.itemID) == decorID then
+                                decorID = nil
+                            end
+                            local name = result.name or itemData.name
+                            if decorID or name then
+                                HA.CatalogStore:Save(result.itemID, {
+                                    decorID = decorID,
+                                    name = name,
+                                })
+                            end
                         end
                     end
 
@@ -478,7 +518,8 @@ function CatalogScanner:ScanFullCatalog(callback)
             end
 
             -- End batch mode on CatalogStore (fires single OWNERSHIP_UPDATED + CATALOG_ITEM_UPDATED)
-            if HA.CatalogStore then
+            if batchOpen and HA.CatalogStore then
+                batchOpen = false
                 HA.CatalogStore:EndBatch()
             end
 
@@ -509,8 +550,18 @@ function CatalogScanner:ScanFullCatalog(callback)
         end
     end
 
+    ProcessBatch = function()
+        local ok, err = pcall(ProcessBatchBody)
+        if not ok then
+            AbortBatch(err)
+        end
+    end
+
     -- Start the first batch
     ProcessBatch()
+    if batchAborted then
+        return false, nil, "error"
+    end
     -- symmetric with the cooldown guard's explicit `false` above --
     -- a caller can now tell "scan started" from "blocked" without inspecting
     -- isScanning itself.
@@ -985,7 +1036,7 @@ end
 -- Manual scan command
 function CatalogScanner:ManualScan()
     local L = HA.L or {}
-    local started, cooldownRemaining = self:ScanFullCatalog(function(owned, checked)
+    local started, cooldownRemaining, reason = self:ScanFullCatalog(function(owned, checked)
         HA.Addon:Print("Catalog scan complete.")
         HA.Addon:Print("  Decor checked:", checked)
         HA.Addon:Print("  Decor collected:", owned)
@@ -1008,7 +1059,7 @@ function CatalogScanner:ManualScan()
     if started == false then
         if cooldownRemaining then
             HA.Addon:Print(L["Catalog scan is on cooldown. Try again in a few seconds."] or "Catalog scan is on cooldown. Try again in a few seconds.")
-        else
+        elseif reason ~= "error" then
             HA.Addon:Print(L["A catalog scan is already in progress."] or "A catalog scan is already in progress.")
         end
     end

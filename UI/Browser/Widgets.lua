@@ -94,7 +94,8 @@ function W.IconRowHeight()
 end
 
 function W.StateWords(state, arg)
-    return S.state[state].word:format(arg or "")
+    local word = S.state[state].word
+    return word and word:format(arg or "")
 end
 
 function W.Well(parent)
@@ -486,7 +487,7 @@ function W.BuildRow(row)
         badge:SetShown(false)
         Vis.Marker.Set(clock, nil)
         Vis.Marker.Set(star, nil)
-        words:SetShown(st ~= nil and d.state ~= "allDone")
+        words:SetShown(st ~= nil and st.word ~= nil and d.state ~= "allDone")
         words:SetText(st and W.StateWords(d.state, d.arg) or "")
         words:SetTextColor(c[1], c[2], c[3])
         Vis.Marker.Set(mark, st and d.state ~= "allDone" and st.glyph or nil, c)
@@ -564,7 +565,11 @@ function W.BuildRow(row)
             return
         end
         top:ClearAllPoints()
-        if st and not done then top:SetPoint("TOPRIGHT", -inset, -R.pad) else top:SetPoint("RIGHT", row, "RIGHT", -inset, 0) end
+        if st and (st.word or st.glyph) and not done then
+            top:SetPoint("TOPRIGHT", -inset, -R.pad)
+        else
+            top:SetPoint("RIGHT", row, "RIGHT", -inset, 0)
+        end
         HideIcons(1)
         name:ClearAllPoints()
         name:SetPoint("TOPLEFT", row, "TOPLEFT", left, -R.pad)
@@ -582,7 +587,7 @@ function W.BuildRow(row)
         -- The right words truncate first: each line's left text keeps the width it needs, up to half the room.
         Pack(top, Cap(name, room), price, badge, clock, star)
 
-        words:SetShown(st ~= nil and not done)
+        words:SetShown(st ~= nil and st.word ~= nil and not done)
         words:SetText(st and W.StateWords(d.state, d.arg) or "")
         words:SetTextColor(c[1], c[2], c[3])
         Vis.Marker.Set(mark, st and not done and st.glyph or nil, c)
@@ -900,7 +905,7 @@ function W.NewTileGrid(parent, describe)
     local t = S.tile
     local n, width, data, rows, drawn = 0, t.min, {}, {}, false
     -- owed: data is not yet drawn; kept: whether that draw keeps the scroll position.
-    local owed, kept, ticking, Tick = false, false, false, nil
+    local owed, kept, ticking, Tick, tries = false, false, false, nil, 0
     local function Wake()
         if ticking then return end
         ticking = true
@@ -996,9 +1001,8 @@ function W.NewTileGrid(parent, describe)
         unlaid = true
         Look()
     end
-    -- A frame's work while the box is shown (its OnShow starts it again): a draw still owed until the box can lay out
-    -- a row. Measuring a box laid out since the last frame can resize it at once, and the size hook then draws, so
-    -- owed is read again after each measure.
+    -- A frame's work while shown (OnShow restarts it): a draw owed until the box can lay out a row, for 30 frames
+    -- at a time. A measure can resize the box and its size hook then draws, so owed is read after each.
     function Tick()
         ticking = false
         if not box:IsVisible() then return end
@@ -1008,7 +1012,8 @@ function W.NewTileGrid(parent, describe)
             Group()
             Draw(kept)
         end
-        if owed then Wake() end
+        tries = owed and tries + 1 or 0
+        if tries % 30 > 0 then Wake() end
     end
     -- A new stride draws the rows again, and a draw still owed is made as soon as the box can lay out a row.
     box:HookScript("OnSizeChanged", function()

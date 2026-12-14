@@ -284,6 +284,23 @@ function ScanPersistence:MergeCostEvidence(scanData, terminationReason)
                     tostring(#rows), coverage.complete and "complete" or "partial",
                     allComplete and "rows" or "incomplete", table.concat(incompleteShapes, ";")}, "#")
                 if not entry.unresolved[claimKey] then
+                    if coverage.complete and allComplete and #bundles > 1 then
+                        -- A complete listing showing several bundles supersedes
+                        -- this character's older readings of the item, as the
+                        -- single-bundle branch above does. Build is not part
+                        -- of the match, so the set does not regrow each patch.
+                        for olderKey, older in pairs(entry.unresolved) do
+                            local olderGroup = older.group
+                            if type(olderGroup) == "table"
+                                    and olderGroup.origin == group.origin
+                                    and olderGroup.context == group.context
+                                    and olderGroup.environment == group.environment
+                                    and type(older.observedAt) == "number"
+                                    and older.observedAt < group.epoch then
+                                entry.unresolved[olderKey] = nil
+                            end
+                        end
+                    end
                     entry.unresolved[claimKey] = witness
                     changedEntries[#changedEntries + 1] = entry
                 end
@@ -301,19 +318,76 @@ function ScanPersistence:MergeCostEvidence(scanData, terminationReason)
 end
 
 -- Evidence-only save (aborted or superseded attempt): merges, and on change
--- invalidates the vendor indexes and source memo. It is not a scan save, so
--- the VENDOR_SCANNED callback is left to SaveVendorData.
+-- invalidates the vendor indexes, source memo, and badge caches. It is not a
+-- scan save, so the VENDOR_SCANNED callback is left to SaveVendorData.
 function ScanPersistence:SaveCostEvidence(scanData, terminationReason)
     local changed = self:MergeCostEvidence(scanData, terminationReason)
     if changed then
-        if HA.VendorData and HA.VendorData.InvalidateVendorCaches then
+        if HA.VendorData and HA.VendorData.InvalidateScannedCaches then
+            HA.VendorData:InvalidateScannedCaches()
+        elseif HA.VendorData and HA.VendorData.InvalidateVendorCaches then
             HA.VendorData:InvalidateVendorCaches()
         end
         if HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
             HA.SourceManager:InvalidateSourcesMemo()
         end
+        if HA.BadgeCalculation then
+            if scanData and scanData.npcID and HA.BadgeCalculation.InvalidateVendorCache then
+                HA.BadgeCalculation:InvalidateVendorCache(scanData.npcID)
+            elseif HA.BadgeCalculation.InvalidateAllCaches then
+                HA.BadgeCalculation:InvalidateAllCaches()
+            end
+        end
+        if HA.VendorMapPins and HA.VendorMapPins.InvalidateBadgeCache then
+            HA.VendorMapPins:InvalidateBadgeCache()
+        end
     end
     return changed
+end
+
+local function ScanLocation(VD, scan, existing, locations)
+    local previousScan = existing and existing.lastScanLocation
+    local prior = previousScan or (existing and not existing.locationCoords and existing)
+    if not scan.mapID or not prior or prior.mapID ~= scan.mapID then prior = {} end
+    local coords = scan.mapID and locations[scan.mapID]
+    if prior == previousScan and VD:IsValidLocationCoordinates(prior.coords) then
+        coords = coords or prior.coords
+    end
+    if VD:IsValidLocationCoordinates(scan.coords) then coords = scan.coords end
+    return {
+        mapID = scan.mapID, coords = coords, zone = scan.zone or prior.zone,
+        subZone = scan.subZone or prior.subZone, realZone = scan.realZone or prior.realZone,
+        parentMapID = scan.parentMapID or prior.parentMapID,
+        continentMapID = scan.continentMapID or prior.continentMapID,
+        mapChain = scan.mapChain or prior.mapChain, expansion = scan.expansion or prior.expansion,
+    }
+end
+
+local function MultiCityScan(VD, vendor, existing, scan)
+    local byMap = {}
+    for mapID, coords in pairs(existing and existing.locationCoords or {}) do
+        byMap[mapID] = coords
+    end
+    if existing and not existing.locationCoords then
+        local prior = VD:GetLocationForMap(vendor, existing.mapID)
+        local coords = prior and VD:GetLegacyLocationCoordinates(prior, existing)
+        if coords then byMap[prior.mapID] = coords end
+    end
+    local current = VD:GetLocationForMap(vendor, scan.mapID)
+    if current and VD:IsValidLocationCoordinates(scan.coords) then
+        byMap[current.mapID] = scan.coords
+    end
+    return byMap
+end
+
+local function SaveMultiCityLocation(record, vendor, locations, rawLocation)
+    record.locationCoords = locations
+    record.lastScanLocation = rawLocation
+    record.mapID = vendor.mapID
+    record.coords = locations[vendor.mapID] or { x = vendor.x, y = vendor.y }
+    record.zone, record.subZone, record.expansion = vendor.zone, vendor.subzone, vendor.expansion
+    record.realZone, record.parentMapID, record.mapChain = nil, nil, nil
+    record.continentMapID = HA.Constants and HA.Constants.ZoneToContinentMap[vendor.mapID]
 end
 
 function ScanPersistence:SaveVendorData(scanData)
@@ -333,6 +407,9 @@ function ScanPersistence:SaveVendorData(scanData)
     end
 
     local existingData = HA.Addon.db.global.scannedVendors[scanData.npcID]
+    local VD = HA.VendorData
+    local identity = HA.VendorIdentity and HA.VendorIdentity:GetVendor(scanData.npcID)
+    local hasLocationList = identity and identity.locations
 
     -- records written before the housing gate carry no housingCount.
     -- On those, decorCount IS the housing count — decor was the only subclass
@@ -384,9 +461,16 @@ function ScanPersistence:SaveVendorData(scanData)
         end
     end
 
+    local vendorName = scanData.vendorName
+    if (not vendorName or vendorName == "" or vendorName == "Unknown Vendor")
+            and existingData and existingData.name and existingData.name ~= ""
+            and existingData.name ~= "Unknown Vendor" then
+        vendorName = existingData.name
+    end
+
     local vendorRecord = {
         npcID = scanData.npcID,
-        name = scanData.vendorName,
+        name = vendorName,
         mapID = scanData.mapID,
         coords = scanData.coords,
         faction = scanData.faction or "Neutral",
@@ -425,7 +509,6 @@ function ScanPersistence:SaveVendorData(scanData)
             isPurchasable = item.isPurchasable,
             isUsable = item.isUsable,
             spellID = item.spellID,
-            requirements = item.requirements,
             merchantSlot = item.merchantSlot,
             hasExtendedCost = item.hasExtendedCost,
             -- false when the scan could not read the whole cost; such a row
@@ -467,9 +550,9 @@ function ScanPersistence:SaveVendorData(scanData)
     vendorRecord.expansion = scanData.expansion
 
     -- This scan's own position. StartScan stores 0.5/0.5 when the client gave
-    -- none, so either coordinate at exactly 0.5 means no position.
+    -- none, so that exact pair means no position.
     local scanHasPosition = scanData.coords and scanData.coords.x and scanData.coords.y
-        and scanData.coords.x ~= 0.5 and scanData.coords.y ~= 0.5
+        and not (scanData.coords.x == 0.5 and scanData.coords.y == 0.5)
 
     -- Merge with existing data if present (keep more complete record)
     if existingData then
@@ -553,6 +636,10 @@ function ScanPersistence:SaveVendorData(scanData)
         scanConfidence = "confirmed"
     end
     vendorRecord.scanConfidence = scanConfidence
+    local tookScanLocation = false
+    -- Set where the stored record's items, scan date or place change: they
+    -- feed the sellers, prices and places in SourceManager's kept source lists.
+    local storedRecordChanged = false
 
     if vendorRecord.hasHousing
             and existingData and scanConfidence ~= "confirmed"
@@ -594,6 +681,8 @@ function ScanPersistence:SaveVendorData(scanData)
     elseif vendorRecord.hasHousing then
         -- Good scan: save new data
         HA.Addon.db.global.scannedVendors[scanData.npcID] = vendorRecord
+        tookScanLocation = true
+        storedRecordChanged = true
     elseif isKnownVendor then
         -- Known housing vendor scanned with 0 housing items. The stored
         -- items are kept either way. Only a confirmed scan (every slot read)
@@ -604,12 +693,21 @@ function ScanPersistence:SaveVendorData(scanData)
                 existingData.lastScanned = vendorRecord.lastScanned
                 existingData.lastScanHadDecor = false
                 existingData.lastScanHadHousing = false
+                tookScanLocation = true
+                storedRecordChanged = true
             else
                 existingData.lastScanAttempt = vendorRecord.lastScanned
             end
             -- Coords and map move together, and only on this scan's own
             -- position; the other location fields take the values merged above.
-            if scanHasPosition then
+            if not hasLocationList and scanHasPosition then
+                -- A source row carries the vendor's map and position (its
+                -- zone name is read from the map, not from the stored zone).
+                local oldCoords = existingData.coords
+                if existingData.mapID ~= scanData.mapID or not oldCoords
+                        or oldCoords.x ~= scanData.coords.x or oldCoords.y ~= scanData.coords.y then
+                    storedRecordChanged = true
+                end
                 existingData.coords = scanData.coords
                 existingData.mapID = scanData.mapID
                 existingData.realZone = vendorRecord.realZone
@@ -618,8 +716,10 @@ function ScanPersistence:SaveVendorData(scanData)
                 existingData.continentMapID = vendorRecord.continentMapID
                 existingData.expansion = vendorRecord.expansion
             end
-            existingData.zone = vendorRecord.zone or existingData.zone
-            existingData.subZone = vendorRecord.subZone or existingData.subZone
+            if not hasLocationList then
+                existingData.zone = vendorRecord.zone or existingData.zone
+                existingData.subZone = vendorRecord.subZone or existingData.subZone
+            end
         end
         if HA.DevAddon then
             HA.Addon:Debug(string.format(
@@ -640,6 +740,7 @@ function ScanPersistence:SaveVendorData(scanData)
             existingData.lastScanned = vendorRecord.lastScanned
             existingData.lastScanHadDecor = false
             existingData.lastScanHadHousing = false
+            storedRecordChanged = true
         else
             existingData.lastScanAttempt = vendorRecord.lastScanned
         end
@@ -656,6 +757,12 @@ function ScanPersistence:SaveVendorData(scanData)
         -- InvalidateVendorCaches() call a few lines down runs regardless of
         -- which branch above ran, and rebuilds this index as part of that.
         HA.Addon.db.global.scannedVendors[scanData.npcID] = nil
+    end
+
+    if hasLocationList and tookScanLocation then
+        local saved = HA.Addon.db.global.scannedVendors[scanData.npcID]
+        local locations = MultiCityScan(VD, identity, existingData, scanData)
+        SaveMultiCityLocation(saved, identity, locations, ScanLocation(VD, scanData, existingData, locations))
     end
 
     if HA.DevAddon then
@@ -680,12 +787,23 @@ function ScanPersistence:SaveVendorData(scanData)
                     vendorRecord.name or "?", scanData.npcID
                 ))
             end
+        elseif not (HA.IsDevData and HA.IsDevData())
+                and HA.Addon.db.global.scannedVendors[scanData.npcID] == nil then
+            -- Player build, no saved record left after the branches above:
+            -- the mark would hide nothing a player can see, so keep none.
+            HA.Addon.db.global.noDecorVendors[scanData.npcID] = nil
         else
             -- Unknown vendor: flag normally
             local existing = HA.Addon.db.global.noDecorVendors[scanData.npcID]
             local confirmCount = (existing and existing.confirmCount or 0) + 1
+            local noDecorName = vendorRecord.name
+            if (not noDecorName or noDecorName == "" or noDecorName == "Unknown Vendor")
+                    and existing and existing.name and existing.name ~= ""
+                    and existing.name ~= "Unknown Vendor" then
+                noDecorName = existing.name
+            end
             HA.Addon.db.global.noDecorVendors[scanData.npcID] = {
-                name = vendorRecord.name,
+                name = noDecorName,
                 confirmedAt = time(),
                 itemCount = vendorRecord.itemCount,
                 inDatabase = false,
@@ -704,17 +822,10 @@ function ScanPersistence:SaveVendorData(scanData)
         HA.Addon.db.global.noDecorVendors[scanData.npcID] = nil
     end
 
-    -- Persist item-level data to CatalogStore (requirements + decorID)
-    -- hadRequirementDiscovery is tracked as a local, NOT a vendorRecord field —
-    -- vendorRecord is the exact table written to SavedVariables above, and a
-    -- field on it would persist into the save file. It's passed as a second
-    -- argument on the VENDOR_SCANNED fire below instead.
-    local hadRequirementDiscovery = false
+    -- Persist item-level decorIDs to CatalogStore
     if HA.CatalogStore then
-        -- a vendor with several requirement-bearing decor items was
-        -- firing CATALOG_ITEM_UPDATED once per item on every ordinary vendor
-        -- scan instead of once per scan. BeginBatch/EndBatch suppresses the
-        -- per-item fires the same way CatalogScanner's own ProcessBatch does.
+        -- BeginBatch/EndBatch fires CATALOG_ITEM_UPDATED once per scan instead
+        -- of once per item, the same way CatalogScanner's own ProcessBatch does.
         HA.CatalogStore:BeginBatch()
         for _, item in ipairs(vendorRecord.items) do
             -- Containment: this path writes catalogItems records for
@@ -722,18 +833,11 @@ function ScanPersistence:SaveVendorData(scanData)
             -- catalog scanner, and IsDecorItem never treats a non-Decor
             -- housing record as decor, so bag/merchant/tooltip overlays stay
             -- off for them.
-            if item.itemID and item.subclassID == Enum.ItemHousingSubclass.Decor then
-                if item.requirements and #item.requirements > 0 then
-                    HA.CatalogStore:SetRequirements(item.itemID, item.requirements)
-                    -- Newly discovered requirements can affect availability/lock
-                    -- state for this item on OTHER vendors too, not just this one —
-                    -- VENDOR_SCANNED listeners need this so a per-vendor cache
-                    -- invalidation isn't treated as sufficient.
-                    hadRequirementDiscovery = true
-                end
-                if item.decorID then
-                    HA.CatalogStore:Save(item.itemID, { decorID = item.decorID })
-                end
+            -- A decorID the static map already gives is not saved again.
+            if item.itemID and item.subclassID == Enum.ItemHousingSubclass.Decor
+                    and item.decorID
+                    and HA.CatalogStore:GetDecorIDFromItemID(item.itemID) ~= item.decorID then
+                HA.CatalogStore:Save(item.itemID, { decorID = item.decorID })
             end
         end
         HA.CatalogStore:EndBatch()
@@ -758,7 +862,9 @@ function ScanPersistence:SaveVendorData(scanData)
     -- automatically -- route any new scan-save path through here (or call
     -- VendorData:BuildScannedIndex() directly) rather than assuming the event
     -- itself triggers a rebuild.
-    if HA.VendorData and HA.VendorData.InvalidateVendorCaches then
+    if HA.VendorData and HA.VendorData.InvalidateScannedCaches then
+        HA.VendorData:InvalidateScannedCaches()
+    elseif HA.VendorData and HA.VendorData.InvalidateVendorCaches then
         HA.VendorData:InvalidateVendorCaches()
     end
 
@@ -771,21 +877,26 @@ function ScanPersistence:SaveVendorData(scanData)
     -- InvalidateAllSourceCaches -- the full version's SearchProvider wipe +
     -- SOURCE_CACHES_INVALIDATED broadcast would restart the badge prewarm
     -- pass on every vendor scan, which is exactly the over-invalidation
-    -- fixed once already. Skipped entirely for a decor-less vendor
-    -- (vendorRecord.hasDecor, computed above from scanData.decorItems) --
-    -- nothing was discovered for the memo to be stale about.
-    if vendorRecord.hasDecor and HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
-        HA.SourceManager:InvalidateSourcesMemo()
-    elseif evidenceChanged and HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
-        -- Retained cost evidence changes a pair's resolved cost.
+    -- fixed once already. Skipped only when nothing a source list is built
+    -- from moved: no decor seen, no cost evidence changed, and the stored
+    -- record left as it was. A stored record changes without decor when a
+    -- scan replaces it with room plans only (a seller goes away), re-dates
+    -- it (an old price counts as fresh again) or moves it.
+    if (vendorRecord.hasDecor or evidenceChanged or storedRecordChanged)
+            and HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
         HA.SourceManager:InvalidateSourcesMemo()
     end
 
-    -- Fire callback for other modules. The second arg must never be nil —
-    -- Fire packs varargs and unpack truncates at nil holes; the local is
-    -- initialized false and only ever set true, which this contract relies on.
+    -- The scanned rows feed the merged requirement lists, so those go before
+    -- any listener below can read one.
+    if HA.SourceManager and HA.SourceManager.InvalidateRequirementsCache then
+        HA.SourceManager:InvalidateRequirementsCache()
+    end
+
+    -- Fire callback for other modules. The second arg (requirement discovery)
+    -- must never be nil: Fire packs varargs and unpack truncates at nil holes.
     if HA.Events then
-        HA.Events:Fire("VENDOR_SCANNED", vendorRecord, hadRequirementDiscovery)
+        HA.Events:Fire("VENDOR_SCANNED", vendorRecord, false)
     end
 end
 
@@ -848,7 +959,7 @@ local function RefreshMapPins()
     -- site above, and the difference is frequency. That site is kept narrow
     -- because the broadcasting version restarts the badge prewarm, and paying
     -- that on every first-visit merchant is over-invalidation.
-    -- These three functions run only from the /hs clear* commands, where a
+    -- These three functions run only from the developer-tool data clears, where a
     -- full repaint is both affordable and what "forget my scan data" ought to
     -- mean. The narrow wipe also announced nothing, so caches downstream that
     -- key off source data -- CatalogOverlay's per-item verdicts, the search
@@ -898,6 +1009,7 @@ function ScanPersistence:ClearAllData()
 
     HA.Addon.db.global.scannedVendors = {}
     HA.Addon.db.global.noDecorVendors = {}
+    HA.Addon.db.global.vendorNameByLocale = {}
     HA.Addon.db.global.vendorCostEvidence = nil
     HA.Addon.db.global.lastExportTimestamp = nil
 

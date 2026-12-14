@@ -245,12 +245,11 @@ end
 -- A cost as text, with the cost's status when the resolver gave one apart from it. A cost with several payment
 -- options lists them all as the tooltip does, each option's short parts in red.
 function D.PriceOf(cost, status)
-    if not cost then return status and HA.VendorData:FormatCost(nil, status) or nil end
-    if cost.alternatives and cost.alternatives[1] then
+    if not cost then return nil end
+    if (cost.alternatives and cost.alternatives[1]) or B.CanGet.IsShort(cost) then
         return HA.VendorData:FormatCost(cost, status, ShortParts)
     end
-    if not B.CanGet.IsShort(cost) then return HA.VendorData:FormatCost(cost, status) end
-    return (ShortParts(cost))
+    return HA.VendorData:FormatCost(cost, status)
 end
 
 function D.Price(itemID, vendor)

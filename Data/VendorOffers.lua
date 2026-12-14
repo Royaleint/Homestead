@@ -44,7 +44,7 @@
                 displayOrder     = <n>,  -- legacy item order; 999999 for scan-only extras
                 costBuild        = "<build>",  -- earliest live client build this cost is attributed to; informational, not read at runtime; remove or update it whenever you change this row's cost
             },
-            -- isUsable is merchant metadata; isPurchasable is the lock signal when present.
+            -- isUsable is merchant metadata. isPurchasable records whether the scanning character could buy this offer.
             ...
         }
 ]]
@@ -426,6 +426,7 @@ local GeneratedBase = {
       currencies = {},
       isUsable = false,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
   },
   [58414] = {
@@ -724,6 +725,7 @@ local GeneratedBase = {
       currencies = {{id = 824, amount = 250}},
       isUsable = true,
       displayOrder = 5,
+      costBuild = "12.1.5.70391",
     },
     [245443] = {
       price = 2000000,
@@ -764,12 +766,14 @@ local GeneratedBase = {
       currencies = {{id = 823, amount = 350}},
       isUsable = true,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [251544] = {
       price = 5000000,
       currencies = {{id = 823, amount = 350}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
   },
   [85932] = {
@@ -836,18 +840,21 @@ local GeneratedBase = {
       currencies = {{id = 823, amount = 350}},
       isUsable = true,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [258746] = {
       price = 7500000,
       currencies = {{id = 823, amount = 450}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [258747] = {
       price = 3500000,
       currencies = {{id = 823, amount = 300}},
       isUsable = true,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
   },
   [85950] = {
@@ -921,18 +928,21 @@ local GeneratedBase = {
       currencies = {{id = 823, amount = 350}},
       isUsable = false,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [258746] = {
       price = 7500000,
       currencies = {{id = 823, amount = 450}},
       isUsable = false,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [258747] = {
       price = 3500000,
       currencies = {{id = 823, amount = 300}},
       isUsable = false,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
   },
   [86776] = {
@@ -1086,30 +1096,35 @@ local GeneratedBase = {
       currencies = {{id = 823, amount = 350}},
       isUsable = true,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [258741] = {
       price = 4000000,
       currencies = {{id = 823, amount = 350}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [258745] = {
       price = 7500000,
       currencies = {{id = 823, amount = 450}},
       isUsable = true,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
     [258748] = {
       price = 10000000,
       currencies = {{id = 823, amount = 500}},
       isUsable = true,
       displayOrder = 4,
+      costBuild = "12.1.5.70391",
     },
     [258749] = {
       price = 6000000,
       currencies = {{id = 823, amount = 400}},
       isUsable = true,
       displayOrder = 5,
+      costBuild = "12.1.5.70391",
     },
   },
   [88126] = {
@@ -1208,35 +1223,35 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 300}},
       isUsable = true,
       displayOrder = 1,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [246850] = {
       price = 10000000,
       currencies = {{id = 1220, amount = 500}},
       isUsable = true,
       displayOrder = 2,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247844] = {
       price = 5000000,
       currencies = {{id = 1220, amount = 250}},
       isUsable = true,
       displayOrder = 3,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247845] = {
       price = 5000000,
       currencies = {{id = 1220, amount = 250}},
       isUsable = true,
       displayOrder = 4,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247847] = {
       price = 7000000,
       currencies = {{id = 1220, amount = 300}},
       isUsable = true,
       displayOrder = 5,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247908] = {
       price = 300000,
@@ -1250,21 +1265,21 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 7,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247921] = {
       price = 3000000,
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 8,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247924] = {
       price = 7000000,
       currencies = {{id = 1220, amount = 300}},
       isUsable = true,
       displayOrder = 9,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
   },
   [100196] = {
@@ -1547,35 +1562,31 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 500}},
       isUsable = false,
       displayOrder = 1,
-      costBuild = "12.1.0.69299",
     },
     [238861] = {
       price = 5000000,
       currencies = {{id = 1220, amount = 250}},
       isUsable = false,
       displayOrder = 2,
-      costBuild = "12.1.0.69299",
     },
     [245261] = {
       price = 7000000,
       currencies = {{id = 1220, amount = 300}},
       isUsable = false,
       displayOrder = 3,
-      costBuild = "12.1.0.69299",
     },
     [251494] = {
       price = 0,
       currencies = {{id = 1220, amount = 150}},
       isUsable = false,
       displayOrder = 4,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [264168] = {
       price = 5000000,
       currencies = {{id = 1220, amount = 250}},
       isUsable = false,
       displayOrder = 5,
-      costBuild = "12.1.0.69299",
     },
   },
   [106902] = {
@@ -1614,12 +1625,14 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 6,
+      costBuild = "12.1.5.70391",
     },
     [245458] = {
       price = 3000000,
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 7,
+      costBuild = "12.1.5.70391",
     },
     [248985] = {
       price = 5000000,
@@ -1634,18 +1647,21 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [245409] = {
       price = 3000000,
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [245453] = {
       price = 3000000,
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
     [245456] = {
       price = 5000000,
@@ -1658,6 +1674,7 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 5,
+      costBuild = "12.1.5.70391",
     },
     [245460] = {
       price = 5000000,
@@ -1676,6 +1693,7 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 8,
+      costBuild = "12.1.5.70391",
     },
     [257397] = {
       price = 5000000,
@@ -1694,12 +1712,14 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 11,
+      costBuild = "12.1.5.70391",
     },
     [257722] = {
       price = 3000000,
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 12,
+      costBuild = "12.1.5.70391",
     },
     [257723] = {
       price = 5000000,
@@ -1726,18 +1746,21 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 150}},
       isUsable = false,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [258221] = {
       price = 0,
       currencies = {{id = 1220, amount = 200}},
       isUsable = false,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [258223] = {
       price = 0,
       currencies = {{id = 1220, amount = 200}},
       isUsable = false,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
   },
   [109306] = {
@@ -2191,7 +2214,7 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 2,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
   },
   [112716] = {
@@ -2413,6 +2436,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 168327, amount = 2}, {itemID = 168832, amount = 2}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [246483] = {
       price = 5000000,
@@ -2420,6 +2444,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 166970, amount = 1}, {itemID = 168327, amount = 1}},
       isUsable = true,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
     [246484] = {
       price = 1000000,
@@ -2427,6 +2452,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 166970, amount = 1}},
       isUsable = true,
       displayOrder = 4,
+      costBuild = "12.1.5.70391",
     },
     [246497] = {
       price = 1000000,
@@ -2434,6 +2460,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 166970, amount = 1}},
       isUsable = true,
       displayOrder = 5,
+      costBuild = "12.1.5.70391",
     },
     [246498] = {
       price = 1000000,
@@ -2441,6 +2468,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 166970, amount = 1}},
       isUsable = true,
       displayOrder = 6,
+      costBuild = "12.1.5.70391",
     },
     [246499] = {
       price = 1500000,
@@ -2448,6 +2476,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 166970, amount = 1}},
       isUsable = true,
       displayOrder = 7,
+      costBuild = "12.1.5.70391",
     },
     [246501] = {
       price = 2000000,
@@ -2455,6 +2484,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 168832, amount = 1}},
       isUsable = true,
       displayOrder = 8,
+      costBuild = "12.1.5.70391",
     },
     [246503] = {
       price = 1000000,
@@ -2462,6 +2492,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 169610, amount = 1}},
       isUsable = true,
       displayOrder = 9,
+      costBuild = "12.1.5.70391",
     },
     [246598] = {
       price = 0,
@@ -2493,6 +2524,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 168327, amount = 1}},
       isUsable = true,
       displayOrder = 13,
+      costBuild = "12.1.5.70391",
     },
     [246701] = {
       price = 2000000,
@@ -2500,6 +2532,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 169610, amount = 1}},
       isUsable = true,
       displayOrder = 14,
+      costBuild = "12.1.5.70391",
     },
     [246703] = {
       price = 3000000,
@@ -2507,6 +2540,7 @@ local GeneratedBase = {
       itemCosts = {{itemID = 169610, amount = 2}},
       isUsable = true,
       displayOrder = 15,
+      costBuild = "12.1.5.70391",
     },
   },
   [151941] = {
@@ -6204,7 +6238,7 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 500}},
       isUsable = false,
       displayOrder = 1,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [238860] = {
       price = 0,
@@ -6218,21 +6252,21 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 250}},
       isUsable = false,
       displayOrder = 3,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [245261] = {
       price = 7000000,
       currencies = {{id = 1220, amount = 300}},
       isUsable = false,
       displayOrder = 4,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [245697] = {
       price = 0,
       currencies = {{id = 1220, amount = 300}},
       isUsable = true,
       displayOrder = 5,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [245700] = {
       price = 0,
@@ -6246,7 +6280,7 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 7,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [245703] = {
       price = 0,
@@ -6267,14 +6301,14 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 150}},
       isUsable = false,
       displayOrder = 10,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [264168] = {
       price = 5000000,
       currencies = {{id = 1220, amount = 250}},
       isUsable = false,
       displayOrder = 11,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
   },
   [253434] = {
@@ -6757,7 +6791,6 @@ local GeneratedBase = {
       price = 0,
       currencies = {{id = 3316, amount = 250}},
       isUsable = true,
-      isPurchasable = false,
       merchantSlot = 9,
       hasExtendedCost = true,
       displayOrder = 3,
@@ -6886,6 +6919,7 @@ local GeneratedBase = {
       currencies = {{id = 1155, amount = 125}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
   },
   [255114] = {
@@ -9668,6 +9702,7 @@ local GeneratedBase = {
       currencies = {},
       isUsable = true,
       displayOrder = 11,
+      costBuild = "12.1.5.70391",
     },
     [245264] = {
       price = 100000,
@@ -13180,6 +13215,7 @@ local GeneratedBase = {
       currencies = {},
       isUsable = true,
       displayOrder = 15,
+      costBuild = "12.1.5.70391",
     },
     [245267] = {
       price = 100000,
@@ -14618,6 +14654,7 @@ local GeneratedBase = {
       currencies = {{id = 823, amount = 300}},
       isUsable = true,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
   },
   [257168] = {
@@ -17441,6 +17478,23 @@ local ManualOverrides = {
     [236861] = {
         [246857] = { price = 99999999999 },
     },
+    [240407] = { -- Naynar
+        [263039] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 10 },
+        [263195] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 11 },
+        [263194] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 12 },
+    },
+    [86683] = { -- Tai'tasi
+        [244321] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 1 },
+        [244322] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 2 },
+        [245444] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 3 },
+        [245445] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 4 },
+    },
+    [86778] = { -- Pyxni Pennypocket
+        [244321] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 1 },
+        [244322] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 2 },
+        [245444] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 3 },
+        [245445] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 4 },
+    },
     -- Valdrakken Sconce was tombstoned off Provisioner Aristta,
     -- whose listing was wrong, but nothing was added to its real home -- which left Ironus
     -- Coldsteel with items = {} while keeping his VendorIdentity row, so he pinned on the
@@ -17590,6 +17644,9 @@ local ManualOverrides = {
         [264008] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = false, merchantSlot = 8, hasExtendedCost = true, displayOrder = 5 }, -- (was c3316:250)
         [264170] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = true, displayOrder = 6 }, -- (was c3316:250)
         [264175] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = true, merchantSlot = 6, hasExtendedCost = true, displayOrder = 7 }, -- (was c3316:250)
+        [244349] = { price = 0, currencies = {{id = 3316, amount = 150}}, isUsable = true, displayOrder = 12 },
+        [264486] = { price = 0, currencies = {{id = 3316, amount = 300}}, isUsable = true, displayOrder = 13 },
+        [284357] = { price = 0, currencies = {{id = 3316, amount = 600}}, isUsable = true, displayOrder = 14 },
     },
     -- 2026-08-15: 12.1 rebalanced TWW-era CURRENCY prices downward. These 40
     -- rows are corrected from two live 12.1.0.69299 scans, 12 vendors in total
@@ -18814,6 +18871,14 @@ local ManualOverrides = {
 
 -- TOMBSTONES: bare itemID or "npcID:itemID" string key to suppress from all offer output.
 local Tombstones = {
+    -- Kelsey's lamp listing is disputed. On merchant confirmation, remove this entry and
+    -- the IsOfferAwaitingMerchantConfirmation display checks in VendorData and its callers.
+    ["105986:257403"] = true,
+    -- Krixel's decor stock belongs to Frostwall (86779).
+    ["87200:244321"] = true,
+    ["87200:244322"] = true,
+    ["87200:245444"] = true,
+    ["87200:245445"] = true,
     -- Draenor Cookpot was the one row kept from Brakoss while nine
     -- siblings were removed, and the same evidence refutes it. The 2026-08-23 scan
     -- (client 12.1.0.69404) shows Shadow-Sage Brakoss selling exactly three items and this

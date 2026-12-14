@@ -220,6 +220,7 @@ local function ScanTodaysHolidays()
     -- A filter is off. With the calendar window open the player may be in the
     -- filter menu, so leave the setting alone and keep prior state.
     if IsBlizzardCalendarShown() then return nil, "filter_off_window_open" end
+    if InCombatLockdown() then return nil, "combat_lockdown" end
 
     -- Switch each off filter on for the read and back off on every path. A
     -- switch that did not take would read a filtered list and clear a running
@@ -238,7 +239,14 @@ local function ScanTodaysHolidays()
         if not restored and not failed then failed, failure = true, err end
     end
     scanning = false
-    if failed then error(failure, 0) end
+    -- Runs from event and ticker callbacks: log and keep prior state rather
+    -- than throw into the caller.
+    if failed then
+        if HA.Addon then
+            HA.Addon:Debug("CalendarDetector: calendar filter switch failed:", tostring(failure))
+        end
+        return nil, "filter_switch_error"
+    end
     return found, reason
 end
 
@@ -249,7 +257,7 @@ local function RefreshHolidays()
         -- Calendar data not available yet. If the scan aborted on combat-secret
         -- values, arm a one-shot rescan for PLAYER_REGEN_ENABLED — the periodic
         -- ticker is a 4-hour safety net, far too slow to recover after combat.
-        if unavailableReason == "combat_secret" then
+        if unavailableReason == "combat_secret" or unavailableReason == "combat_lockdown" then
             pendingCombatRescan = true
         end
         return
@@ -368,11 +376,17 @@ function CalendarDetector:Initialize()
                 if today then ViewTodaysMonth(today) end
                 C_Calendar.OpenCalendar()
             end
-            -- Try an initial scan after a short delay (calendar may need time)
-            C_Timer.After(2, function()
-                RefreshHolidays()
+            -- Try an initial scan after a short delay (calendar may need time).
+            -- Once a scan has succeeded, CALENDAR_UPDATE_EVENT_LIST and the
+            -- ticker keep state current, so later loading screens skip it.
+            if calendarReady then
                 SchedulePeriodicCheck()
-            end)
+            else
+                C_Timer.After(2, function()
+                    if not calendarReady then RefreshHolidays() end
+                    SchedulePeriodicCheck()
+                end)
+            end
         elseif event == "CALENDAR_UPDATE_EVENT_LIST" then
             -- Calendar data arrived or changed — scan immediately
             RefreshHolidays()

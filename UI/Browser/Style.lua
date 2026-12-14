@@ -174,7 +174,7 @@ S.state = {
     owned = { word = L["Collected"], glyph = "check", color = K.body },
     can = { word = L["Can get now"], glyph = "dot", color = K.can },
     short = { word = L["Not enough: %s"], glyph = "coin", color = K.stop },
-    unpriced = { word = L["Price unknown"], color = K.body },
+    unpriced = { color = K.body },
     locked = { word = L["Requires: %s"], glyph = "lock", color = K.body },
     faction = { word = WORDS.faction, glyph = "stop", color = K.stop },
     event = { word = L["%s only"], glyph = "clock", color = K.body },

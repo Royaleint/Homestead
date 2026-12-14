@@ -34,12 +34,16 @@ local SP = HA.ScanPersistence
 
 -- Scanner state
 local scannedVendorsThisSession = {}
+local verifiedVendorsThisSession = {}
 local emptySlotScansThisSession = {}  -- npcID -> completed scans that had empty slots
 local scanQueue = {}
 local isScanning = false
 local scanFrame = nil
 local pendingScanNpcID = nil      -- NPC ID waiting for MERCHANT_UPDATE
+local pendingScanKey = nil
 local pendingScanRetries = 0      -- Retry counter for data loading
+local pendingScanTimer = nil      -- The one fallback/retry timer for the pending scan
+local pendingScanToken = 0        -- Bumped on every schedule and clear; a stale timer sees a newer token
 
 -- Configuration
 local SCAN_BATCH_SIZE = 5      -- Items to scan per frame
@@ -61,6 +65,25 @@ local ContinentToExpansion = Constants.ContinentToExpansion or {}
 -- Note: Requirement scraping (ScrapeItemRequirements, scanTooltip,
 -- RequirementPatterns) was removed — it caused GameTooltipMoneyFrame taint
 -- via SetMerchantItem. sourceText parsing in SourceTextParser.lua supersedes it.
+
+-- UnitName("npc") returns a secret value when unit identity is restricted.
+-- Secret and nil both mean there is no name to compare or store.
+local function ReadNpcName()
+    local name = UnitName("npc")
+    if (issecretvalue and issecretvalue(name)) or not name then return nil end
+    return name
+end
+
+local function ClearPendingScan()
+    if pendingScanTimer then
+        pendingScanTimer:Cancel()
+        pendingScanTimer = nil
+    end
+    pendingScanToken = pendingScanToken + 1
+    pendingScanNpcID = nil
+    pendingScanKey = nil
+    pendingScanRetries = 0
+end
 
 -------------------------------------------------------------------------------
 -- Initialization
@@ -113,10 +136,9 @@ function VendorScanner:OnMerchantShow()
     -- A new open ends a running scan and drops one still waiting to start
     self:StopScan("new merchant opened")
     if pendingScanNpcID then
-        scannedVendorsThisSession[pendingScanNpcID] = nil
+        scannedVendorsThisSession[pendingScanKey] = nil
     end
-    pendingScanNpcID = nil
-    pendingScanRetries = 0
+    ClearPendingScan()
 
     -- Check if vendor scanning is enabled
     if HA.Addon and HA.Addon.db and not HA.Addon.db.profile.vendorScanning.enabled then
@@ -146,10 +168,10 @@ function VendorScanner:OnMerchantShow()
         return
     end
 
-    local vendorName = UnitName("npc") or "Unknown Vendor"
+    local vendorName = ReadNpcName()
 
     if HA.DevAddon then
-        HA.Addon:Debug("Merchant NPC ID:", npcID, "Name:", vendorName)
+        HA.Addon:Debug("Merchant NPC ID:", npcID, "Name:", vendorName or "(unavailable)")
     end
 
     -- Resolve NPC ID aliases to canonical ID (e.g., phased variants -> main entry)
@@ -163,11 +185,16 @@ function VendorScanner:OnMerchantShow()
         end
     end
 
-    -- Store locale vendor name for cross-reference (runs every visit, not gated by session dedup)
-    if HA.Addon and HA.Addon.db then
+    -- Store locale vendor name for cross-reference (dev data only; runs every
+    -- visit, not gated by session dedup)
+    if vendorName and HA.Addon and HA.Addon.db and HA.IsDevData and HA.IsDevData() then
         local locale = GetLocale()
         local normalized = vendorName:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
         local byLocale = HA.Addon.db.global.vendorNameByLocale
+        if not byLocale then
+            byLocale = {}
+            HA.Addon.db.global.vendorNameByLocale = byLocale
+        end
         if not byLocale[locale] then byLocale[locale] = {} end
         local entry = byLocale[locale][normalized]
         if entry and entry.npcID == npcID then
@@ -178,31 +205,61 @@ function VendorScanner:OnMerchantShow()
         end
     end
 
-    -- Match the shipped vendor by name; a differing NPC ID is recorded as a correction
-    local verification = self:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
-    if verification and verification.corrected and HA.DevAddon then
-        HA.Addon:Debug("Corrected NPC ID for", vendorName, "from", verification.oldID, "to", verification.newID)
-    end
-
-    -- Check if we've already scanned this vendor this session
-    if scannedVendorsThisSession[npcID] then
+    local vendor = HA.VendorIdentity and HA.VendorIdentity:GetVendor(npcID)
+    local mapID = vendor and vendor.locations and C_Map.GetBestMapForUnit("player")
+    local scanKey = mapID and mapID > 0 and (npcID .. ":" .. mapID) or npcID
+    -- Check if we've already scanned this listing this session.
+    -- If a prior visit scanned without a readable name or needed a position
+    -- retry for coordinates, allow verification to complete on revisit.
+    if scannedVendorsThisSession[scanKey] then
+        if not verifiedVendorsThisSession[scanKey] and vendorName then
+            local verification = self:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
+            if verification and verification.corrected and HA.DevAddon then
+                HA.Addon:Debug("Corrected NPC ID for", vendorName, "from", verification.oldID, "to", verification.newID)
+            end
+            if not (verification and verification.needsPositionRetry) then
+                verifiedVendorsThisSession[scanKey] = true
+            end
+        end
         if HA.DevAddon then
             HA.Addon:Debug("Vendor " .. npcID .. " already scanned this session")
         end
         return
     end
 
+    -- Match the shipped vendor (ID-first, then name); a differing NPC ID is recorded as a correction
+    local verification = vendorName and self:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
+    if verification and verification.corrected and HA.DevAddon then
+        HA.Addon:Debug("Corrected NPC ID for", vendorName, "from", verification.oldID, "to", verification.newID)
+    end
+    if vendorName and not (verification and verification.needsPositionRetry) then
+        verifiedVendorsThisSession[scanKey] = true
+    end
+
     -- Mark as scanned for this session
-    scannedVendorsThisSession[npcID] = true
+    scannedVendorsThisSession[scanKey] = true
 
     -- Queue the scan - wait for MERCHANT_UPDATE to ensure data is loaded
     pendingScanNpcID = npcID
+    pendingScanKey = scanKey
     pendingScanRetries = 0
 
     -- Also set a fallback timer in case MERCHANT_UPDATE doesn't fire
-    C_Timer.After(0.2, function()
-        if pendingScanNpcID == npcID then
-            self:TryStartScan(npcID, "timer_fallback")
+    self:SchedulePendingScan(npcID, 0.2, "timer_fallback")
+end
+
+-- One timer serves the fallback and every retry: scheduling replaces the
+-- previous timer, so MERCHANT_UPDATE bursts cannot stack retries.
+function VendorScanner:SchedulePendingScan(npcID, delay, source)
+    if pendingScanTimer then pendingScanTimer:Cancel() end
+    pendingScanToken = pendingScanToken + 1
+    local token = pendingScanToken
+    local scanKey = pendingScanKey
+    pendingScanTimer = C_Timer.NewTimer(delay, function()
+        if token ~= pendingScanToken then return end
+        pendingScanTimer = nil
+        if pendingScanNpcID == npcID and pendingScanKey == scanKey then
+            self:TryStartScan(npcID, source)
         end
     end)
 end
@@ -230,6 +287,7 @@ function VendorScanner:OnMerchantUpdate()
 end
 
 function VendorScanner:TryStartScan(npcID, source)
+    local scanKey = pendingScanKey or npcID
     -- Check if merchant data is ready
     local numItems = _G.GetMerchantNumItems and _G.GetMerchantNumItems() or 0
 
@@ -239,19 +297,14 @@ function VendorScanner:TryStartScan(npcID, source)
             if HA.DevAddon then
                 HA.Addon:Debug("Merchant data not ready (attempt", pendingScanRetries, "), retrying...")
             end
-            -- Retry after a short delay
-            C_Timer.After(0.1, function()
-                if pendingScanNpcID == npcID then
-                    self:TryStartScan(npcID, "retry")
-                end
-            end)
+            self:SchedulePendingScan(npcID, 0.1, "retry")
             return
         else
             if HA.DevAddon then
                 HA.Addon:Debug("Merchant data still not ready after 5 attempts, giving up")
             end
-            scannedVendorsThisSession[npcID] = nil
-            pendingScanNpcID = nil
+            scannedVendorsThisSession[scanKey] = nil
+            ClearPendingScan()
             return
         end
     end
@@ -260,20 +313,18 @@ function VendorScanner:TryStartScan(npcID, source)
     if HA.DevAddon then
         HA.Addon:Debug("Starting scan from", source, "- found", numItems, "items")
     end
-    pendingScanNpcID = nil
-    self:StartScan(npcID)
+    ClearPendingScan()
+    self:StartScan(npcID, scanKey)
 end
 
 function VendorScanner:OnMerchantClosed()
     -- Closed before the scan started: the open set the session lock but no
     -- scan ran, so release it and let the next open try again
     if pendingScanNpcID then
-        scannedVendorsThisSession[pendingScanNpcID] = nil
+        scannedVendorsThisSession[pendingScanKey] = nil
     end
 
-    -- Clear pending scan
-    pendingScanNpcID = nil
-    pendingScanRetries = 0
+    ClearPendingScan()
 
     -- Stop any in-progress scan
     self:StopScan("merchant closed")
@@ -283,7 +334,7 @@ end
 -- Scanning Logic
 -------------------------------------------------------------------------------
 
-function VendorScanner:StartScan(npcID)
+function VendorScanner:StartScan(npcID, scanKey)
     if isScanning then
         if HA.DevAddon then HA.Addon:Debug("Scan already in progress, skipping") end
         return
@@ -298,7 +349,7 @@ function VendorScanner:StartScan(npcID)
     numItems = math.min(numItems, MAX_ITEMS_TO_SCAN)
 
     -- Get vendor info
-    local vendorName = UnitName("npc") or "Unknown Vendor"
+    local vendorName = ReadNpcName() or "Unknown Vendor"
     local mapID = C_Map.GetBestMapForUnit("player")
     local position = mapID and C_Map.GetPlayerMapPosition(mapID, "player") or nil
 
@@ -352,6 +403,7 @@ function VendorScanner:StartScan(npcID)
     -- Initialize scan state
     scanQueue = {
         npcID = npcID,
+        scanKey = scanKey or npcID,
         vendorName = vendorName,
         mapID = mapID,
         coords = position and { x = position.x, y = position.y } or { x = 0.5, y = 0.5 },
@@ -573,7 +625,7 @@ function VendorScanner:StopScan(endReason)
         -- never as a scanned vendor.
         SP:SaveCostEvidence(scanQueue, "aborted: " .. tostring(endReason))
         -- Clear session lock so vendor can be re-scanned this session
-        scannedVendorsThisSession[scanQueue.npcID] = nil
+        scannedVendorsThisSession[scanQueue.scanKey or scanQueue.npcID] = nil
         if HA.DevAddon then
             HA.Addon:Debug("Scan aborted for " .. (scanQueue.vendorName or "Unknown") .. ": partial data discarded")
         end
@@ -740,8 +792,9 @@ function VendorScanner:CompleteScan(endReason, newTotal)
     local housingCount = #q.housingItems
     local itemCount = #q.allItems
     if short then
-        local count = (emptySlotScansThisSession[q.npcID] or 0) + 1
-        emptySlotScansThisSession[q.npcID] = count
+        local scanKey = q.scanKey or q.npcID
+        local count = (emptySlotScansThisSession[scanKey] or 0) + 1
+        emptySlotScansThisSession[scanKey] = count
         q.rescanStopped = count >= MAX_EMPTY_SLOT_SCANS_PER_SESSION
     end
     if HA.Addon then
@@ -776,7 +829,7 @@ function VendorScanner:CompleteScan(endReason, newTotal)
     -- Empty slots mean the record is unconfirmed: unlock so reopening
     -- rescans, until the per-session rescan cap is reached
     if short and not q.rescanStopped then
-        scannedVendorsThisSession[q.npcID] = nil
+        scannedVendorsThisSession[q.scanKey or q.npcID] = nil
     end
 
     if short and HA.DevAddon then
@@ -812,19 +865,88 @@ end
 -- missing coords in saved data. Never writes to the vendor table: some
 -- VendorData callers hand out shipped rows by reference.
 function VendorScanner:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
-    if not HA.VendorData or not HA.VendorData.GetAllVendors then return nil end
+    if not vendorName then return nil end
+    local VD = HA.VendorData
+    local VI = HA.VendorIdentity
+    if not VD and not VI then return nil end
+
+    -- Find matching shipped vendor without copying GetAllVendors().
+    local targetLower = vendorName:lower()
+    local matchedVendor = nil
+    local direct = (VI and VI.GetVendor and VI:GetVendor(npcID))
+        or (VD and VD.GetVendor and VD:GetVendor(npcID))
+    if direct and direct.name and direct.name:lower() == targetLower then
+        matchedVendor = direct
+    end
+    if not matchedVendor and VD and VD.VendorNameToNPC then
+        local mappedIDs = VD.VendorNameToNPC[vendorName]
+        if type(mappedIDs) == "table" then
+            for _, candidateID in ipairs(mappedIDs) do
+                local candidate = (VI and VI.GetVendor and VI:GetVendor(candidateID))
+                    or (VD.GetVendor and VD:GetVendor(candidateID))
+                if candidate and candidate.name and candidate.name:lower() == targetLower then
+                    matchedVendor = candidate
+                    break
+                end
+            end
+        elseif type(mappedIDs) == "number" then
+            local candidate = (VI and VI.GetVendor and VI:GetVendor(mappedIDs))
+                or (VD.GetVendor and VD:GetVendor(mappedIDs))
+            if candidate and candidate.name and candidate.name:lower() == targetLower then
+                matchedVendor = candidate
+            end
+        end
+    end
+    if not matchedVendor and VI and VI.Vendors then
+        for _, v in pairs(VI.Vendors) do
+            if v.name and v.name:lower() == targetLower then
+                matchedVendor = v
+                break
+            end
+        end
+    end
+    if not matchedVendor and VI and VI.StagedAdditions then
+        for _, v in pairs(VI.StagedAdditions) do
+            if v.name and v.name:lower() == targetLower then
+                matchedVendor = v
+                break
+            end
+        end
+    end
+    if not matchedVendor and HA.EndeavorsData and HA.EndeavorsData.Vendors then
+        for _, v in pairs(HA.EndeavorsData.Vendors) do
+            if v.name and v.name:lower() == targetLower then
+                matchedVendor = v
+                break
+            end
+        end
+    end
+    if not matchedVendor and HA.EventSources and HA.EventSources.EventVendors then
+        for id, v in pairs(HA.EventSources.EventVendors) do
+            local hidden = VD and VD.IsHolidayVendorHidden and VD:IsHolidayVendorHidden(id)
+            if not hidden and v.name and v.name:lower() == targetLower then
+                matchedVendor = v
+                break
+            end
+        end
+    end
+    if not matchedVendor and not VI and VD and VD.GetAllVendors then
+        for _, v in ipairs(VD:GetAllVendors()) do
+            if v.name and v.name:lower() == targetLower then
+                matchedVendor = v
+                break
+            end
+        end
+    end
+    if not matchedVendor then return nil end
 
     -- Get current player position for coordinate update
     local mapID = C_Map.GetBestMapForUnit("player")
     local position = mapID and C_Map.GetPlayerMapPosition(mapID, "player") or nil
     local currentCoords = position and { x = position.x, y = position.y } or nil
 
-    -- Search all known vendors for a name match
-    local allVendors = HA.VendorData:GetAllVendors()
-    for _, vendor in ipairs(allVendors) do
-        -- Case-insensitive name comparison
-        if vendor.name and vendor.name:lower() == vendorName:lower() then
-            local result = {
+    local vendor = matchedVendor
+    local result = {
                 vendor = vendor,
                 corrected = false,
                 coordsUpdated = false,
@@ -856,24 +978,23 @@ function VendorScanner:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
             end
 
             -- Check if coords need updating (placeholder coords or missing)
-            if currentCoords and currentCoords.x ~= 0.5 and currentCoords.y ~= 0.5 then
-                local needsCoordsUpdate = false
+            local existingX = vendor.x or (vendor.coords and vendor.coords.x)
+            local existingY = vendor.y or (vendor.coords and vendor.coords.y)
+            local needsCoordsUpdate = false
+            if not existingX or not existingY then
+                needsCoordsUpdate = true
+            elseif existingX == 0.50 and existingY == 0.50 then
+                needsCoordsUpdate = true
+            elseif existingX == 0.5 and existingY == 0.5 then
+                needsCoordsUpdate = true
+            end
 
-                -- Get existing coords (handles both old coords.x/y and new x/y formats)
-                local existingX = vendor.x or (vendor.coords and vendor.coords.x)
-                local existingY = vendor.y or (vendor.coords and vendor.coords.y)
-
-                -- Check if database has placeholder coords (0.50, 0.50) or no coords
-                if not existingX or not existingY then
-                    needsCoordsUpdate = true
-                elseif existingX == 0.50 and existingY == 0.50 then
-                    needsCoordsUpdate = true
-                elseif existingX == 0.5 and existingY == 0.5 then
-                    needsCoordsUpdate = true
-                end
-
-                if needsCoordsUpdate then
-                    -- Store coordinate update in SavedVariables
+            if needsCoordsUpdate then
+                if currentCoords and not (currentCoords.x == 0.5 and currentCoords.y == 0.5) then
+                    -- Store coordinate update in SavedVariables (dev data only)
+                    if not (HA.IsDevData and HA.IsDevData()) then
+                        return result
+                    end
                     if not HA.Addon.db.global.coordsUpdates then
                         HA.Addon.db.global.coordsUpdates = {}
                     end
@@ -892,15 +1013,12 @@ function VendorScanner:VerifyAndUpdateDatabaseEntry(npcID, vendorName)
                     end
 
                     result.coordsUpdated = true
+                else
+                    result.needsPositionRetry = true
                 end
             end
 
-            return result
-        end
-    end
-
-    -- No matching vendor found in database - this is a new vendor
-    return nil
+    return result
 end
 
 -- Note: GetCorrectedNPCID, SaveVendorData,
@@ -923,6 +1041,7 @@ end
 function VendorScanner:ClearScannedData()
     SP:ClearScannedData()
     scannedVendorsThisSession = {}
+    verifiedVendorsThisSession = {}
     emptySlotScansThisSession = {}
 end
 
@@ -933,6 +1052,7 @@ end
 function VendorScanner:ClearAllData()
     SP:ClearAllData()
     scannedVendorsThisSession = {}
+    verifiedVendorsThisSession = {}
     emptySlotScansThisSession = {}
 end
 

@@ -3,10 +3,8 @@
     Exports scanned vendor data as text
 
     Dev-only: never listed in Homestead.toc and excluded from the
-    packaged zip (.pkgmeta); the DevBuild TOC loads it. It registers its own
-    slash commands at PLAYER_LOGIN, after core.lua's OnInitialize has created
-    HousingAddon.commands (see Core/DevMemoryDiagnostics.lua). /hs clearscans
-    stays in core.lua because players still clear their own scan data.
+    packaged zip (.pkgmeta); the DevBuild TOC loads it. It registers no slash
+    commands; developer tools call it directly.
 ]]
 
 local _, HA = ...
@@ -469,6 +467,7 @@ function ExportImport:ExportScannedVendors(fullExport, exportAll)
 
     for _, npcID in ipairs(sortedNPCs) do
         local vendor = data[npcID]
+        local location = vendor.lastScanLocation or vendor
         local items = vendor.items or {}
         local shouldProcess = true
         local skipReason = nil
@@ -503,10 +502,10 @@ function ExportImport:ExportScannedVendors(fullExport, exportAll)
                 local delistLine = string.format("D\t%d\t%s\t%d\t%.4f\t%.4f\t%s\t%d\n",
                     vendor.npcID or npcID,
                     SanitizeExportField(vendor.name or "Unknown"),
-                    vendor.mapID or 0,
-                    vendor.coords and vendor.coords.x or 0,
-                    vendor.coords and vendor.coords.y or 0,
-                    SanitizeExportField(vendor.zone or ""),
+                    location.mapID or 0,
+                    location.coords and location.coords.x or 0,
+                    location.coords and location.coords.y or 0,
+                    SanitizeExportField(location.zone or ""),
                     vendor.lastScanned or 0
                 )
                 table.insert(output, delistLine)
@@ -523,21 +522,21 @@ function ExportImport:ExportScannedVendors(fullExport, exportAll)
             local vendorLine = string.format("V\t%d\t%s\t%d\t%.4f\t%.4f\t%s\t%d\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\n",
                 vendor.npcID or npcID,
                 SanitizeExportField(vendor.name or "Unknown"),
-                vendor.mapID or 0,
-                vendor.coords and vendor.coords.x or 0,
-                vendor.coords and vendor.coords.y or 0,
+                location.mapID or 0,
+                location.coords and location.coords.x or 0,
+                location.coords and location.coords.y or 0,
                 SanitizeExportField(vendor.faction or "Neutral"),
                 vendor.lastScanned or 0,
                 vendor.itemCount or #items,
                 vendor.decorCount or #items,
-                SanitizeExportField(vendor.zone or ""),
-                SanitizeExportField(vendor.subZone or ""),
-                SanitizeExportField(vendor.realZone or ""),
-                vendor.parentMapID and tostring(vendor.parentMapID) or "",
-                vendor.continentMapID and tostring(vendor.continentMapID) or "",
-                SanitizeExportField(vendor.expansion or ""),
+                SanitizeExportField(location.zone or ""),
+                SanitizeExportField(location.subZone or ""),
+                SanitizeExportField(location.realZone or ""),
+                location.parentMapID and tostring(location.parentMapID) or "",
+                location.continentMapID and tostring(location.continentMapID) or "",
+                SanitizeExportField(location.expansion or ""),
                 SanitizeExportField(vendor.currency or ""),
-                (vendor.mapChain and #vendor.mapChain > 0) and table.concat(vendor.mapChain, ";") or "",
+                (location.mapChain and #location.mapChain > 0) and table.concat(location.mapChain, ";") or "",
                 tostring(vendor.scanConfidence or "unknown"),
                 -- A housing-only (non-decor) vendor's total stock was
                 -- invisible to anything reading only V-rows, since this column used
@@ -694,22 +693,4 @@ end
 
 if HA.Addon then
     HA.Addon:RegisterModule("ExportImport", ExportImport)
-end
-
--- Skipped when loaded without the game client (the offline test harness).
-if HA.Addon and CreateFrame then
-    local exportFrame = CreateFrame("Frame")
-    exportFrame:RegisterEvent("PLAYER_LOGIN")
-    exportFrame:SetScript("OnEvent", function()
-        local cmd = HA.Addon.commands
-        cmd:Register({ name = "export",
-            help = "Show the export dialog.",
-            handler = function() ExportImport:ShowExportDialog() end })
-        cmd:Register({ name = "export full",
-            help = "Export all scanned vendors.",
-            handler = function() ExportImport:ExportScannedVendors(true, false) end })
-        cmd:Register({ name = "exportall",
-            help = "Export ALL, bypassing the timestamp filter.",
-            handler = function() ExportImport:ExportScannedVendors(true, true) end })
-    end)
 end
