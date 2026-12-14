@@ -17479,9 +17479,9 @@ local ManualOverrides = {
         [246857] = { price = 99999999999 },
     },
     [240407] = { -- Naynar
-        [263039] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 10 },
-        [263195] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 11 },
-        [263194] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 12 },
+        [263039] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 10, costBuild = "12.1.5.70391" },
+        [263195] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 11, costBuild = "12.1.5.70391" },
+        [263194] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 12, costBuild = "12.1.5.70391" },
     },
     [86683] = { -- Tai'tasi
         [244321] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 1 },
