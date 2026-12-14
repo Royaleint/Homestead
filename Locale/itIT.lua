@@ -569,3 +569,4 @@ L["Puts the Homestead Panel back on the edge of the world map."] = "Riposiziona 
 L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "Sposta il pannello di Homestead in una finestra separata. Scegli \"Aggancia alla mappa\" per riposizionarlo."
 L["Open Settings"] = "Apri impostazioni"
 L["Open Homestead Options"] = "Apri opzioni di Homestead"
+L["Default (10)"] = "Predefinito (10)"

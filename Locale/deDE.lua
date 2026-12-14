@@ -569,3 +569,4 @@ L["Puts the Homestead Panel back on the edge of the world map."] = "Heftet das H
 L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "Löst das Homestead-Fenster in ein eigenes Fenster. Wählt \"An Karte anheften\", um es zurückzusetzen."
 L["Open Settings"] = "Einstellungen öffnen"
 L["Open Homestead Options"] = "Homestead-Optionen öffnen"
+L["Default (10)"] = "Standard (10)"
