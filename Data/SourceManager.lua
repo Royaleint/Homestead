@@ -1236,8 +1236,12 @@ end
 -- friendship rank comparison and display classification.
 -- Exposed as SourceManager.FRIENDSHIP_RANK_ORDER for cross-module access.
 local FRIENDSHIP_RANK_ORDER = {
+    -- Midnight: Silvermoon Court sub-factions
     ["Interloper"] = 1, ["Guest"] = 2, ["Socialite"] = 3,
     ["Trendsetter"] = 4, ["Host"] = 5, ["Luminary"] = 6,
+    -- Mists of Pandaria: The Tillers friendships
+    ["Stranger"] = 1, ["Acquaintance"] = 2, ["Buddy"] = 3,
+    ["Friend"] = 4, ["Good Friend"] = 5, ["Best Friend"] = 6,
 }
 SourceManager.FRIENDSHIP_RANK_ORDER = FRIENDSHIP_RANK_ORDER
 
