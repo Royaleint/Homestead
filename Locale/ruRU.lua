@@ -582,3 +582,4 @@ L["Puts the Homestead Panel back on the edge of the world map."] = "Возвра
 L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "Перемещает панель Homestead в отдельное окно. Выберите \"Прикрепить к карте\", чтобы вернуть ее."
 L["Open Settings"] = "Открыть настройки"
 L["Open Homestead Options"] = "Открыть настройки Homestead"
+L["Default (10)"] = "По умолчанию (10)"

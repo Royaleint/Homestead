@@ -1128,8 +1128,13 @@ function SourceManager:GetRequirements(itemID, npcID)
                     if req.factionID and not enriched.factionID then
                         enriched.factionID = req.factionID
                     end
+                    -- Only backfill renownLevel when kept has no conflicting renown standing text;
+                    -- otherwise EvaluateRequirementMetLive and GetRequirementProgress would disagree.
                     if req.renownLevel and not enriched.renownLevel then
-                        enriched.renownLevel = req.renownLevel
+                        local keptRenown = enriched.standing and tonumber(enriched.standing:match("^[Rr]enown%s+(%d+)$"))
+                        if not enriched.standing or keptRenown == req.renownLevel then
+                            enriched.renownLevel = req.renownLevel
+                        end
                     end
                     merged[existingIdx] = enriched
                 end

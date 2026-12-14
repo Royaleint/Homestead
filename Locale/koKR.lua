@@ -569,3 +569,4 @@ L["Puts the Homestead Panel back on the edge of the world map."] = "Homestead �
 L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "Homestead 창을 별도 창으로 분리합니다. 지도에 고정을 선택하면 되돌립니다."
 L["Open Settings"] = "설정 열기"
 L["Open Homestead Options"] = "Homestead 설정 열기"
+L["Default (10)"] = "기본값 (10)"

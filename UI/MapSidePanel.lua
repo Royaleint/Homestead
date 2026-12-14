@@ -2717,7 +2717,7 @@ local PIN_COLOR_ORDER = {
 
 local PIN_SIZE_LABELS = {
     [8] = "8 px",
-    [10] = "Default (10)",
+    [10] = L["Default (10)"] or "Default (10)",
     [12] = "12 px",
     [14] = "14 px",
     [16] = "16 px",

@@ -569,3 +569,4 @@ L["Puts the Homestead Panel back on the edge of the world map."] = "將 Homestea
 L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "將 Homestead 面板移至獨立視窗。選擇「吸附到地圖」即可放回。"
 L["Open Settings"] = "開啟設定"
 L["Open Homestead Options"] = "開啟 Homestead 選項"
+L["Default (10)"] = "預設 (10)"
