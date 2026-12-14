@@ -12,6 +12,8 @@ local SourceManager = HA.SourceManager
 
 -- Local state
 local containerButtons = {}
+local hookedButtons = setmetatable({}, { __mode = "k" })
+local showHookedContainers = setmetatable({}, { __mode = "k" })
 
 -------------------------------------------------------------------------------
 -- Bag Item Update Function
@@ -216,7 +218,7 @@ end
 local function UpdateContainerButton(button)
     if not button then return end
 
-    local overlay = button.HousingAddonOverlay
+    local overlay = Overlay:GetOverlay(button)
     if not overlay then
         -- CreateOverlay, not AddToFrame: AddToFrame would run the update
         -- function at once, painting this button a second time from inside
@@ -261,7 +263,7 @@ local function HookContainerFrame(containerFrame)
 
     local items = CollectContainerButtons(containerFrame)
     for _, button in ipairs(items) do
-        if not button.HousingAddonHooked then
+        if not hookedButtons[button] then
             table.insert(containerButtons, button)
 
             -- Create overlay
@@ -273,7 +275,7 @@ local function HookContainerFrame(containerFrame)
                 UpdateContainerButton(self)
             end)
 
-            button.HousingAddonHooked = true
+            hookedButtons[button] = true
             hookedCount = hookedCount + 1
         else
             UpdateContainerButton(button)
@@ -293,8 +295,8 @@ local function HookVisibleContainerFrame(containerFrame)
     if containerFrame:IsShown() then
         return HookContainerFrame(containerFrame) or 0
     end
-    if not containerFrame.HousingAddonShowHooked then
-        containerFrame.HousingAddonShowHooked = true
+    if not showHookedContainers[containerFrame] then
+        showHookedContainers[containerFrame] = true
         containerFrame:HookScript("OnShow", function()
             ScheduleHookAllContainers()
         end)
