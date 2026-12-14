@@ -513,6 +513,8 @@ function Apply(keep, force, arrived, atOnce)
     hiddenNote = not empty and hc + hf > 0 and { hidden = hc + hf, collected = hc, faction = hf,
         parts = B.Facts.FactionParts(seen),
         onShow = function() B.SetHideNA(false) B.Window.hideNA:SetChecked(false) end } or nil
+    PaintHead()
+    PaintLine(words)
     PaintFixed()
     ui.grid:SetShown(not empty)
     -- The same records with nothing rebuilt under them draw the same tiles: the grid keeps them, back at the top
@@ -531,8 +533,6 @@ function Apply(keep, force, arrived, atOnce)
         ui.grid.box:ScrollToOffset(placeAt, true)
         placeAt = nil
     end
-    PaintHead()
-    PaintLine(words)
     resyncPending, drew = false, true
     return true
 end
