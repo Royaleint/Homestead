@@ -2,6 +2,32 @@
 
 ---
 
+## Homestead v2.20.2 (12-13-2026)
+
+Homestead does less work, plus minimap and Options fixes.
+
+---
+
+## Performance
+
+- Homestead does less work when you log in, open the World Map, open your bags or visit a vendor.
+- Homestead now stores less saved data. Your first login after this update clears out leftover entries it no longer needs, and your collected decor is kept.
+
+---
+
+## Fixes
+
+- Fixed the minimap showing Ringing Deeps vendors while you are in Dornogal, or Dornogal vendors while you are in The Ringing Deeps.
+- Fixed Options jumping back to the top after you change a setting.
+
+---
+
+## Commands
+
+- Removed `/hs cache`, `/hs vendors` and `/hs clearscans`. `/hs clearcache` still clears your saved collection.
+
+---
+
 ## Homestead v2.20.1 (12-06-2026)
 
 New vendor decor, faction crests on map pins, and combat fixes.
