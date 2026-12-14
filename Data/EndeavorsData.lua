@@ -10,8 +10,7 @@
     tracking. VendorOffers holds the items and prices. Four milestone tiers gate
     item availability, and C_NeighborhoodInitiative reports the active theme.
 
-    The four Midnight theme vendors became visible in 12.1. At the stock
-    migration the twelve vendors held 143 items.
+    The four Midnight theme vendors became visible in 12.1.
 ]]
 
 local _, HA = ...

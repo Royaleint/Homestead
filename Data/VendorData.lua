@@ -1188,7 +1188,7 @@ local function IsHiddenVendor(vendor)
 end
 
 -- Hands each vendor selling the item to visit(self, out, kind, npcID, row), in listing order, and stops at
--- the first visit that returns true. kind is "copy" (a row GetVendor copies), "row" (listed as is) or "scan"
+-- the first visit that returns true. kind is "copy" (listed as a projected copy), "row" (listed as is) or "scan"
 -- (a saved scan record). seenNPCs must arrive empty.
 local function EachSeller(self, itemID, seenNPCs, visit, out)
     -- Priority 1: Static offer index (curated, authoritative)
@@ -2167,10 +2167,6 @@ function VendorData:GetOfferItemCount()
         count = count + 1
     end
     return count
-end
-
-function VendorData:HasOfferForItem(itemID)
-    return self.OfferByItemID ~= nil and self.OfferByItemID[itemID] ~= nil
 end
 
 -- For an Endeavor vendor (a record or an NPC ID, scan-built records included), whether the running theme is
