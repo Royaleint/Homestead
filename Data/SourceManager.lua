@@ -1096,6 +1096,19 @@ end
 -- NOT gated by useParsedSources — requirements are always surfaced.
 -- Returns: array of requirement tables, or nil if none found. The array is
 -- memoized and shared between callers: read it, never change it.
+-- Friendship sub-faction rank order (Midnight Silvermoon Court + Pandaria Tillers).
+-- Used by GetRequirements (standing upgrade), EvaluateRequirementMetLive,
+-- GetRequirementProgress, and Tooltips.lua.
+local FRIENDSHIP_RANK_ORDER = {
+    -- Midnight: Silvermoon Court sub-factions
+    ["Interloper"] = 1, ["Guest"] = 2, ["Socialite"] = 3,
+    ["Trendsetter"] = 4, ["Host"] = 5, ["Luminary"] = 6,
+    -- Mists of Pandaria: The Tillers friendships
+    ["Stranger"] = 1, ["Acquaintance"] = 2, ["Buddy"] = 3,
+    ["Friend"] = 4, ["Good Friend"] = 5, ["Best Friend"] = 6,
+}
+SourceManager.FRIENDSHIP_RANK_ORDER = FRIENDSHIP_RANK_ORDER
+
 function SourceManager:GetRequirements(itemID, npcID)
     if not itemID then return nil end
 
@@ -1121,12 +1134,20 @@ function SourceManager:GetRequirements(itemID, npcID)
                 -- when a higher-priority source (e.g. parsed catalog text) lacked them.
                 -- Shallow-copy so shipped or saved tables are never mutated in place.
                 local kept = merged[existingIdx]
+                local upgradeFriendship = kept and req.type == "reputation"
+                    and not FRIENDSHIP_RANK_ORDER[kept.standing]
+                    and FRIENDSHIP_RANK_ORDER[req.standing]
                 if kept and req.type == "reputation"
-                        and ((req.factionID and not kept.factionID) or (req.renownLevel and not kept.renownLevel)) then
+                        and ((req.factionID and not kept.factionID)
+                            or (req.renownLevel and not kept.renownLevel)
+                            or upgradeFriendship) then
                     local enriched = {}
                     for k, v in pairs(kept) do enriched[k] = v end
                     if req.factionID and not enriched.factionID then
                         enriched.factionID = req.factionID
+                    end
+                    if upgradeFriendship then
+                        enriched.standing = req.standing
                     end
                     -- Only backfill renownLevel when kept has no conflicting renown standing text;
                     -- otherwise EvaluateRequirementMetLive and GetRequirementProgress would disagree.
@@ -1231,19 +1252,7 @@ function SourceManager:InvalidateRequirementsCache()
     requirementsCacheCount = 0
 end
 
--- Midnight friendship sub-faction rank order (Silvermoon Court sub-factions).
--- Used by IsRequirementMet, GetRequirementProgress, and Tooltips.lua for
--- friendship rank comparison and display classification.
--- Exposed as SourceManager.FRIENDSHIP_RANK_ORDER for cross-module access.
-local FRIENDSHIP_RANK_ORDER = {
-    -- Midnight: Silvermoon Court sub-factions
-    ["Interloper"] = 1, ["Guest"] = 2, ["Socialite"] = 3,
-    ["Trendsetter"] = 4, ["Host"] = 5, ["Luminary"] = 6,
-    -- Mists of Pandaria: The Tillers friendships
-    ["Stranger"] = 1, ["Acquaintance"] = 2, ["Buddy"] = 3,
-    ["Friend"] = 4, ["Good Friend"] = 5, ["Best Friend"] = 6,
-}
-SourceManager.FRIENDSHIP_RANK_ORDER = FRIENDSHIP_RANK_ORDER
+-- FRIENDSHIP_RANK_ORDER is defined above SourceManager:GetRequirements.
 
 -- static factionID table for ordinary (Hated->Exalted) reputation
 -- factions that PrerequisiteSources' reputation requirements name but do not
