@@ -853,16 +853,15 @@ local function EachIdentityVendor(fn)
     end
 end
 
--- The row GetVendor answers with before it is copied: the row, whether GetVendor copies it, and the NPC ID
--- it was found under.
+-- Find the shipped row and its canonical NPC ID before projecting its stock.
 local function FindVendorRow(self, npcID)
     if HA.VendorIdentity then
         local vendor = HA.VendorIdentity:GetVendor(npcID)
-        if vendor then return vendor, true, vendor.npcID or npcID end
+        if vendor then return vendor, vendor.npcID or npcID end
     end
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         local vendor = HA.EndeavorsData.Vendors[npcID]
-        if vendor then return vendor, false, npcID end
+        if vendor then return vendor, npcID end
     end
     -- holiday vendors, only while their holiday runs. HasVendor
     -- deliberately does not learn them (scan saving and export read it).
@@ -870,7 +869,7 @@ local function FindVendorRow(self, npcID)
     local eventVendor = eventVendors and eventVendors[npcID]
     if eventVendor then
         if self:IsHolidayVendorHidden(npcID) then return nil end
-        return eventVendor, true, npcID
+        return eventVendor, npcID
     end
     -- Resolve alias and retry (cycle guard: canonicalID must differ)
     local canonicalID = self:ResolveAlias(npcID)
@@ -882,9 +881,8 @@ end
 
 -- Get vendor info by NPC ID (resolves aliases)
 function VendorData:GetVendor(npcID)
-    local vendor, copied, foundID = FindVendorRow(self, npcID)
-    if copied then return ProjectVendorWithItems(self, vendor, foundID) end
-    return vendor
+    local vendor, foundID = FindVendorRow(self, npcID)
+    return ProjectVendorWithItems(self, vendor, foundID)
 end
 
 -- Indexed projections for a list-backed vendor, with its canonical row first.
@@ -1038,7 +1036,7 @@ local function GetSecondPositionCopy(self, vendor)
     if vendor.endeavor then
         local atAlt = HA.EndeavorsData.ByMapID[vendor.altMapID]
         for _, entry in ipairs(atAlt or {}) do
-            if entry.npcID == vendor.npcID then return entry end
+            if entry.npcID == vendor.npcID then return ProjectVendorWithItems(self, entry) end
         end
         return nil
     end
@@ -1190,7 +1188,7 @@ local function IsHiddenVendor(vendor)
 end
 
 -- Hands each vendor selling the item to visit(self, out, kind, npcID, row), in listing order, and stops at
--- the first visit that returns true. kind is "copy" (a row GetVendor copies), "row" (listed as is) or "scan"
+-- the first visit that returns true. kind is "copy" (listed as a projected copy), "row" (listed as is) or "scan"
 -- (a saved scan record). seenNPCs must arrive empty.
 local function EachSeller(self, itemID, seenNPCs, visit, out)
     -- Priority 1: Static offer index (curated, authoritative)
@@ -1199,26 +1197,11 @@ local function EachSeller(self, itemID, seenNPCs, visit, out)
             if self:IsHolidayVendorHidden(npcID) then
                 seenNPCs[npcID] = true  -- a gated vendor must not re-enter below
             else
-                local vendor, copied, foundID = FindVendorRow(self, npcID)
+                local vendor, foundID = FindVendorRow(self, npcID)
                 if vendor then
                     seenNPCs[npcID] = true  -- a hidden vendor must not re-enter below
                     if not IsHiddenVendor(vendor)
-                            and visit(self, out, copied and "copy" or "row", foundID, vendor) then
-                        return true
-                    end
-                end
-            end
-        end
-    end
-
-    -- Priority 1b: EndeavorsData
-    if HA.EndeavorsData and HA.EndeavorsData.ByItemID and HA.EndeavorsData.ByItemID[itemID] then
-        for _, npcID in ipairs(HA.EndeavorsData.ByItemID[itemID]) do
-            if not seenNPCs[npcID] then
-                local vendor = HA.EndeavorsData.Vendors[npcID]
-                if vendor then
-                    seenNPCs[npcID] = true
-                    if not IsHiddenVendor(vendor) and visit(self, out, "row", npcID, vendor) then
+                            and visit(self, out, "copy", foundID, vendor) then
                         return true
                     end
                 end
@@ -2184,10 +2167,6 @@ function VendorData:GetOfferItemCount()
         count = count + 1
     end
     return count
-end
-
-function VendorData:HasOfferForItem(itemID)
-    return self.OfferByItemID ~= nil and self.OfferByItemID[itemID] ~= nil
 end
 
 -- For an Endeavor vendor (a record or an NPC ID, scan-built records included), whether the running theme is

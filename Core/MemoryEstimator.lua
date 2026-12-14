@@ -77,8 +77,8 @@
          for the referenced object -- this walker estimates data, not code.
       6. Data reachable ONLY through a function's closure upvalue -- not
          stored as a field on any table this walker can reach -- is
-         completely invisible to it. Known case: Data/EndeavorsData.lua:39
-         (lowerVendorNameToNpcID) -- a vendor-name reverse-lookup local,
+         completely invisible to it. Known case: lowerVendorNameToNpcID
+         in Data/EndeavorsData.lua -- a vendor-name reverse-lookup local,
          built after the Vendors table loads, never exposed as a field.
          (Data/AchievementSources.lua's achievementToItems index has the
          same shape but is built only on the first achievement lookup, which

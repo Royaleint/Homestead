@@ -6,14 +6,11 @@
     Each endeavor has a unique theme and vendor who sells decor items
     purchasable with Community Coupons (currency 3363).
 
-    Separate from VendorDatabase because:
-    - Monthly rotation (not always available)
-    - Neighborhood-specific spawning (no fixed world map location)
-    - 4-tier milestone progression gates item availability
-    - Dedicated API: C_NeighborhoodInitiative
+    This file holds vendor identities, neighborhood positions, and initiative
+    tracking. VendorOffers holds the items and prices. Four milestone tiers gate
+    item availability, and C_NeighborhoodInitiative reports the active theme.
 
-    12 vendors, 143 items total. The four Midnight 12.1 theme vendors were
-    promoted visible for the 12.1 release.
+    The four Midnight theme vendors became visible in 12.1.
 ]]
 
 local _, HA = ...
@@ -134,7 +131,7 @@ EndeavorsData.Aliases = {
 }
 
 -------------------------------------------------------------------------------
--- Vendor Entries (same schema as VendorDatabase.Vendors)
+-- Vendor Identities
 -------------------------------------------------------------------------------
 
 EndeavorsData.Vendors = {
@@ -152,21 +149,6 @@ EndeavorsData.Vendors = {
         expansion = "Midnight",
         endeavor = true,
         scanConfirmed = "2026-04-10",
-        items = {
-            {264915, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {264916, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {264917, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {264918, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {264919, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {264920, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {264921, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {264922, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {264923, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {264924, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {264925, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {265032, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {265541, cost = {currencies = {{id = 3363, amount = 1}}}},
-        },
     },
 
     -- Mechagnome theme
@@ -182,25 +164,6 @@ EndeavorsData.Vendors = {
         currency = "Community Coupons",
         expansion = "Midnight",
         endeavor = true,
-        items = {
-            {254400, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {254401, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {254402, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {254403, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {254404, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {254405, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {254406, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {254407, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {254408, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {254409, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {254410, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {254411, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {254412, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {254413, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {254415, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {254416, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {254766, cost = {currencies = {{id = 3363, amount = 10}}}},
-        },
     },
 
     -- Grummle theme
@@ -217,23 +180,6 @@ EndeavorsData.Vendors = {
         expansion = "Midnight",
         endeavor = true,
         scanConfirmed = "2026-04-10",
-        items = {
-            {246686, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {246741, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {246838, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {248402, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {248403, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {248405, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {248406, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {248407, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {251472, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {251473, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {251474, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {251475, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {252039, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {252040, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {252041, cost = {currencies = {{id = 3363, amount = 15}}}},
-        },
     },
 
     -- Grummle theme, second vendor. Positions and prices not yet confirmed in game.
@@ -250,9 +196,6 @@ EndeavorsData.Vendors = {
         expansion = "Midnight",
         endeavor = true,
         notes = "Neighborhood Endeavor vendor (Grummle theme)",
-        items = {
-            {248404, cost = {currencies = {{id = 3363, amount = 10}}}}, -- Stack of Kafa Mugs
-        },
     },
 
     -- Dracthyr theme
@@ -268,20 +211,6 @@ EndeavorsData.Vendors = {
         currency = "Community Coupons",
         expansion = "Midnight",
         endeavor = true,
-        items = {
-            {250627, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {250694, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {250695, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {250696, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {250697, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {250698, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {250699, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {250700, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {250701, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {250702, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {250703, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {250704, cost = {currencies = {{id = 3363, amount = 15}}}},
-        },
     },
 
     -- K'areshi theme
@@ -298,24 +227,10 @@ EndeavorsData.Vendors = {
         expansion = "Midnight",
         endeavor = true,
         scanConfirmed = "2026-04-10",
-        items = {
-            {262664, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {262665, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {262666, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {262667, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {262884, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {262907, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {263043, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {263044, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {263045, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {263046, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {263047, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {263048, cost = {currencies = {{id = 3363, amount = 15}}}},
-        },
     },
 
     -- Blood Elf theme
-    -- Hesta Forlath also exists as [252916] in VendorDatabase.lua (static Gold vendor).
+    -- Hesta Forlath also has a permanent gold-vendor incarnation (252916).
     -- This entry is her rotating Endeavor incarnation with different NPC ID, currency, and items.
     [256202] = {
         name = "Hesta Forlath",
@@ -330,17 +245,6 @@ EndeavorsData.Vendors = {
         expansion = "Midnight",
         endeavor = true,
         notes = "Neighborhood Endeavor vendor (Blood Elf theme)",
-        items = {
-            {253522, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {253523, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {253524, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {253525, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {253526, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {253599, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {253600, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {253601, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {254235, cost = {currencies = {{id = 3363, amount = 5}}}},
-        },
     },
 
     -- =========================================================================
@@ -374,23 +278,6 @@ EndeavorsData.Vendors = {
         endeavor = true,
         scanConfirmed = "2026-08-09",
         notes = "Neighborhood Endeavor vendor (Amani theme)",
-        items = {
-            {255649, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {263317, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {263708, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {274505, cost = {currencies = {{id = 3363, amount = 30}}}},
-            {274518, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {274521, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {274523, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {274525, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {274527, cost = {currencies = {{id = 3363, amount = 2}}}},
-            {274529, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {274531, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {274533, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {274535, cost = {currencies = {{id = 3363, amount = 30}}}},
-            {274537, cost = {currencies = {{id = 3363, amount = 30}}}},
-            {274539, cost = {currencies = {{id = 3363, amount = 30}}}},
-        },
     },
 
     -- Maruuk (Ohn'ahran centaur) theme
@@ -408,23 +295,6 @@ EndeavorsData.Vendors = {
         expansion = "Midnight",
         endeavor = true,
         notes = "Neighborhood Endeavor vendor (Maruuk/Ohn'ahran centaur theme)",
-        items = {
-            {276626, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {276650, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {276652, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {276654, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {276656, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {276658, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {276661, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {276663, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {276665, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {276667, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {276669, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {276671, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {276673, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {276675, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {276677, cost = {currencies = {{id = 3363, amount = 10}}}},
-        },
     },
 
     -- Tortollan theme
@@ -442,23 +312,6 @@ EndeavorsData.Vendors = {
         expansion = "Midnight",
         endeavor = true,
         notes = "Neighborhood Endeavor vendor (Tortollan theme)",
-        items = {
-            {280215, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {280221, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {280223, cost = {currencies = {{id = 3363, amount = 25}}}},
-            {280225, cost = {currencies = {{id = 3363, amount = 25}}}},
-            {280227, cost = {currencies = {{id = 3363, amount = 25}}}},
-            {280230, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {280232, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {280234, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {280236, cost = {currencies = {{id = 3363, amount = 30}}}},
-            {280238, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {280240, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {280242, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {280244, cost = {currencies = {{id = 3363, amount = 5}}}},
-            {280873, cost = {currencies = {{id = 3363, amount = 5}}}}, -- Protected Tortollan Scroll Case
-            {280846, cost = {currencies = {{id = 3363, amount = 30}}}}, -- Beguiling Memories of the Sea
-        },
     },
 
     -- Tortollan theme, second vendor. A scan on 2026-10-13 confirmed his Razorwind
@@ -478,11 +331,6 @@ EndeavorsData.Vendors = {
         expansion = "Midnight",
         endeavor = true,
         notes = "Neighborhood Endeavor vendor (Tortollan theme)",
-        items = {
-            {247776, cost = {currencies = {{id = 3363, amount = 5}}}}, -- Glowing Zangarshroom Cup
-            {279455, cost = {currencies = {{id = 3363, amount = 5}}}}, -- K'areshi Tea Cup
-            {279458, cost = {currencies = {{id = 3363, amount = 5}}}}, -- Draenei Rock Goblet
-        },
     },
 
     -- Kobold theme
@@ -499,24 +347,6 @@ EndeavorsData.Vendors = {
         expansion = "Midnight",
         endeavor = true,
         notes = "Neighborhood Endeavor vendor (Kobold theme)",
-        items = {
-            {280246, cost = {currencies = {{id = 3363, amount = 30}}}},
-            {280249, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {280251, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {280253, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {280255, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {280257, cost = {currencies = {{id = 3363, amount = 15}}}},
-            {280259, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {280261, cost = {currencies = {{id = 3363, amount = 25}}}},
-            {280263, cost = {currencies = {{id = 3363, amount = 20}}}},
-            {280265, cost = {currencies = {{id = 3363, amount = 25}}}},
-            {280267, cost = {currencies = {{id = 3363, amount = 30}}}},
-            {280269, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {280271, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {280273, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {280275, cost = {currencies = {{id = 3363, amount = 10}}}},
-            {280513, cost = {currencies = {{id = 3363, amount = 20}}}}, -- Color-Curious Candle
-        },
     },
 }
 
@@ -525,7 +355,6 @@ EndeavorsData.Vendors = {
 -------------------------------------------------------------------------------
 
 EndeavorsData.ByMapID = {}
-EndeavorsData.ByItemID = {}
 EndeavorsData.VendorCount = 0
 EndeavorsData.NPCToTheme = {}
 
@@ -568,19 +397,6 @@ for npcID, vendor in pairs(EndeavorsData.Vendors) do
             EndeavorsData.ByMapID[vendor.altMapID] = {}
         end
         table.insert(EndeavorsData.ByMapID[vendor.altMapID], altEntry)
-    end
-
-    -- Index by itemID
-    if vendor.items then
-        for _, item in ipairs(vendor.items) do
-            local itemID = type(item) == "table" and item[1] or item
-            if itemID then
-                if not EndeavorsData.ByItemID[itemID] then
-                    EndeavorsData.ByItemID[itemID] = {}
-                end
-                table.insert(EndeavorsData.ByItemID[itemID], npcID)
-            end
-        end
     end
 
     -- Build vendor name lookup for ResolveThemeFromText third pass
