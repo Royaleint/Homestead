@@ -294,7 +294,7 @@ L["Shop: %s"] = "游戏商城：%s"
 L["Twitch Drop"] = "Twitch 掉落"
 L["Charity Pack"] = "慈善礼包"
 L["Promotion"] = "促销活动"
-L["Not currently sold"] = "Not currently sold"
+L["Not currently sold"] = "当前未出售"
 L["%s / %s"] = "%s / %s"
 L["%s (%s)"] = "%s (%s)"
 L["Source:"] = "来源："
@@ -556,3 +556,16 @@ L["Active Now: %s"] = "当前活跃：%s"
 L["Show 3D Preview"] = "显示3D预览"
 L["desc_browser_model3d"] = "在 Homestead Hub 的物品页面上显示物品的3D模型。"
 -- end: Item
+
+-------------------------------------------------------------------------------
+-- Dashboard, Options, and Context Menu
+-------------------------------------------------------------------------------
+L["All Milestones Complete!"] = "所有里程碑已完成！"
+L["Next Milestone: %.0f / %d (%d needed)"] = "下一里程碑：%.0f / %d（还需 %d）"
+L["%s: Collected %d/%d"] = "%s：已收集 %d/%d"
+L["Attach to Map"] = "吸附到地图"
+L["Detach Panel"] = "分离面板"
+L["Puts the Homestead Panel back on the edge of the world map."] = "将 Homestead 面板放回世界地图边缘。"
+L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "将 Homestead 面板移至独立窗口。选择“吸附到地图”即可放回。"
+L["Open Settings"] = "打开设置"
+L["Open Homestead Options"] = "打开 Homestead 选项"

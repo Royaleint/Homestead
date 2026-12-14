@@ -15,8 +15,8 @@ local BUYBACK_TAB = 2
 
 -- Slots handed to us by Krowi, mapped to the merchant index it last drew in
 -- them (false for an empty slot), so ownership changes can repaint them.
-local trackedSlots = {}
-local trackedButtons = {}  -- slot.ItemButton -> true, for tooltip owner checks
+local trackedSlots = setmetatable({}, { __mode = "k" })
+local trackedButtons = setmetatable({}, { __mode = "k" })  -- slot.ItemButton -> true, for tooltip owner checks
 local isRegistered = false
 local waitFrame
 

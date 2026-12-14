@@ -507,9 +507,6 @@ Constants.Overlay = {
     -- Update throttle (seconds between updates)
     UPDATE_THROTTLE = 0.1,
 
-    -- Frame strata for overlays
-    STRATA = "HIGH",
-
     -- Frame level offset from parent
     LEVEL_OFFSET = 10,
 }

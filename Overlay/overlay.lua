@@ -22,7 +22,6 @@ local OVERLAY_CONFIG = Constants.Overlay or {
     OFFSET_X = 2,
     OFFSET_Y = -2,
     UPDATE_THROTTLE = 0.1,
-    STRATA = "HIGH",
     LEVEL_OFFSET = 10,
 }
 
@@ -33,6 +32,8 @@ local isInitialized = false
 
 -- Track all created overlays
 local activeOverlays = {}
+-- Weak-keyed parent -> overlay mapping so Homestead never writes fields onto Blizzard frames.
+local overlaysByParent = setmetatable({}, { __mode = "k" })
 
 -- Read-only fallback for nil-opts SetHomestoneState callers (see its comment).
 local EMPTY_OPTS = {}
@@ -121,12 +122,18 @@ end
 -- Overlay Creation
 -------------------------------------------------------------------------------
 
+-- Look up an existing overlay created for parentFrame without reading parentFrame properties.
+function Overlay:GetOverlay(parentFrame)
+    if not parentFrame then return nil end
+    return overlaysByParent[parentFrame]
+end
+
 -- Create a new overlay frame for an item button
 function Overlay:CreateOverlay(parentFrame, updateFunc)
     if not parentFrame then return nil end
 
     -- Check if overlay already exists
-    local existingOverlay = parentFrame.HousingAddonOverlay
+    local existingOverlay = overlaysByParent[parentFrame]
     if existingOverlay then
         return existingOverlay
     end
@@ -134,8 +141,8 @@ function Overlay:CreateOverlay(parentFrame, updateFunc)
     overlayCount = overlayCount + 1
 
     -- Use unnamed frames/textures to avoid polluting the global namespace.
+    -- Parenting to parentFrame without SetFrameStrata inherits the parent's strata.
     local overlay = CreateFrame("Frame", nil, parentFrame)
-    overlay:SetFrameStrata(OVERLAY_CONFIG.STRATA)
 
     -- Configure overlay for this parent
     overlay:SetParent(parentFrame)
@@ -146,8 +153,8 @@ function Overlay:CreateOverlay(parentFrame, updateFunc)
     -- Store update function
     overlay.updateFunc = updateFunc
 
-    -- Store reference on parent
-    parentFrame.HousingAddonOverlay = overlay
+    -- Store reference in weak-keyed table (never mutate parentFrame)
+    overlaysByParent[parentFrame] = overlay
 
     -- Track active overlay
     activeOverlays[overlay] = true

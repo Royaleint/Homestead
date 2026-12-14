@@ -307,7 +307,7 @@ L["Shop: %s"] = "Внутриигровой магазин: %s"
 L["Twitch Drop"] = "Дроп Twitch"
 L["Charity Pack"] = "Благотворительный набор"
 L["Promotion"] = "Акция"
-L["Not currently sold"] = "Not currently sold"
+L["Not currently sold"] = "В данный момент не продается"
 L["%s / %s"] = "%s / %s"
 L["%s (%s)"] = "%s (%s)"
 L["Source:"] = "Источник:"
@@ -569,3 +569,16 @@ L["Active Now: %s"] = "Сейчас активно: %s"
 L["Show 3D Preview"] = "Показывать 3D-превью"
 L["desc_browser_model3d"] = "Показывает 3D-модель предмета на его странице в Homestead Hub."
 -- end: Item
+
+-------------------------------------------------------------------------------
+-- Dashboard, Options, and Context Menu
+-------------------------------------------------------------------------------
+L["All Milestones Complete!"] = "Все этапы завершены!"
+L["Next Milestone: %.0f / %d (%d needed)"] = "Следующий этап: %.0f / %d (нужно %d)"
+L["%s: Collected %d/%d"] = "%s: собрано %d/%d"
+L["Attach to Map"] = "Прикрепить к карте"
+L["Detach Panel"] = "Открепить панель"
+L["Puts the Homestead Panel back on the edge of the world map."] = "Возвращает панель Homestead к краю карты мира."
+L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "Перемещает панель Homestead в отдельное окно. Выберите \"Прикрепить к карте\", чтобы вернуть ее."
+L["Open Settings"] = "Открыть настройки"
+L["Open Homestead Options"] = "Открыть настройки Homestead"
