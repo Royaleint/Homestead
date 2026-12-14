@@ -175,9 +175,11 @@ local function AddRequirementsToTooltip(tooltip, itemID, npcID, dedupSet, reputa
                 end
             elseif req.type == "level" and req.level then
                 text = RequirementLine(req)
-            elseif req.type == "professionRank" and req.profession and req.rank then
+            elseif req.type == "professionRank" and (req.profession or req.skillLineID) and req.rank then
                 text = RequirementLine(req)
                 isMet = HA.SourceManager:IsRequirementMet(req)
+                local requiredSkillLine = HA.SourceManager.ResolveProfessionSkillLineID
+                    and HA.SourceManager:ResolveProfessionSkillLineID(req)
                 -- Progress line: "Your <profession>: X" (mirrors the reputation
                 -- progress-line pattern above). Only rendered when we can
                 -- resolve the player's current rank for this profession.
@@ -188,11 +190,12 @@ local function AddRequirementsToTooltip(tooltip, itemID, npcID, dedupSet, reputa
                     for i = 1, 5 do
                         local profIndex = profIndices[i]
                         if profIndex then
-                            local profName, _, skillLevel = GetProfessionInfo(profIndex)
-                            if profName == req.profession then
+                            local profName, _, skillLevel, _, _, _, skillLine = GetProfessionInfo(profIndex)
+                            if (requiredSkillLine and skillLine == requiredSkillLine)
+                                    or (not requiredSkillLine and profName == req.profession) then
                                 tooltip:AddLine("  " .. text,
                                     isMet and 0.0 or 0.8, isMet and 0.8 or 0.0, 0.0)
-                                tooltip:AddLine("  " .. (L["Your %s: %s"] or "Your %s: %s"):format(req.profession, tostring(skillLevel or 0)),
+                                tooltip:AddLine("  " .. (L["Your %s: %s"] or "Your %s: %s"):format(profName or req.profession, tostring(skillLevel or 0)),
                                     COLOR_WHITE.r, COLOR_WHITE.g, COLOR_WHITE.b)
                                 text = nil  -- lines already rendered above
                                 break
