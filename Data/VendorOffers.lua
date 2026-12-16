@@ -16298,25 +16298,41 @@ local ManualOverrides = {
     [209220] = { -- Ironus Coldsteel (1)
         [248105] = { price = 0, currencies = {{id = 2003, amount = 150}}, isUsable = true, displayOrder = 1 }, -- Valdrakken Sconce
     },
+    [255301] = { -- Botanist Boh'an (Razorwind Shores)
+        [266443] = { price = 750000, isUsable = true, costBuild = "12.0.7.68974" }, -- Granite Cobblestone Long Path
+        [266444] = { price = 500000, isUsable = true, costBuild = "12.0.7.68974" }, -- Granite Cobblestone Path
+    },
     -- Prices captured from the 2026-07-10 scans for rows GeneratedBase
     -- carried at price 0 (never captured). Wilkinson's is the BASE price: his
     -- sibling item scanned at exactly 0.95x its known base, so the same 5% rep
     -- discount is divided back out (1662500 / 0.95). Quackenbush's two are the
     -- raw scanned prices — no sibling baseline to derive a discount from
     -- (Brawler's Guild vendor; treat as base until a second scan disagrees).
+    [44114] = { -- Wilkinson (Raven Hill, Duskwood)
+        [256905] = { price = 1750000, isUsable = true, costBuild = "12.0.7.68974" }, -- Small Gilnean Table
+    },
+    [68363] = { -- Quackenbush (Bizmo's Brawlpub, Deeprun Tram)
+        [259071] = { price = 40000000, isUsable = true, costBuild = "12.0.7.68974" }, -- Brawler's Guild Punching Bag
+        [263026] = { price = 5000000, isUsable = true, costBuild = "12.0.7.68974" }, -- Brawler's Barricade
+    },
     -- Batch 2 (store-base pricing rule, 2026-07-10): gold prices
     -- normalized to BASE where a compound rep-discount fingerprint pins the base
     -- exactly — every row below fit scan = d1 x base and GeneratedBase = d2 x base
     -- with d in {0.80, 0.95} and a round base. Currency amounts are never
     -- discounted and are carried through unchanged.
-    -- 2026-08-13: the generated row once carried an entry-error price of 500000000 copper
-    -- (50,000 gold). Corrected here and in the generated row for 264003 only: a
-    -- second Blizzard-lineage path (the item's buy price in the client's game data;
-    -- not independent of the first) plus the
-    -- client's own catalog sourceText agree on both the price (50,000
-    -- copper) and the vendor (Irodalmin) for this item specifically.
+    [1247] = { -- Innkeeper Belm (Thunderbrew Distillery, Dun Morogh)
+        [256330] = { price = 8000000, isUsable = true, costBuild = "12.0.7.68974" }, -- Kharanos Stone Bed
+    },
+    -- 2026-08-13: Irodalmin's (256026) generated row for 264003 once carried an entry-error
+    -- price of 500000000 copper (50,000 gold). The generated row now carries the corrected
+    -- 50,000 copper, so 264003 needs no override here. A second Blizzard-lineage path (the
+    -- item's buy price in the client's game data; not independent of the first) plus the
+    -- client's own catalog sourceText agree on both the price and the vendor for this item.
     -- 264004 is not priced here: the game data puts it under Lelorian (243555), who carries
     -- it at 50,000 copper, and the stale Irodalmin row is suppressed by a tombstone below.
+    [97140] = { -- First Arcanist Thalyssra (Shal'Aran, Suramar)
+        [247908] = { price = 300000, currencies = {{id = 1220, amount = 50}}, isUsable = true, costBuild = "12.0.7.68974" }, -- Nightborne Lantern
+    },
     -- 2026-08-11: scan-confirmed cost corrections for rows GeneratedBase
     -- carried stale. Generation preserves pre-existing GeneratedBase rows
     -- verbatim by design, so seed-side cost corrections never reach
