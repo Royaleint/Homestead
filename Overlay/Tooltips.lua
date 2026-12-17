@@ -1358,15 +1358,7 @@ local function OnHousingCatalogTooltipCreated(ownerID, entryFrame, tooltip)
         return
     end
 
-    -- Get item ID from entry info (may be itemID or nested in entryID)
     local itemID = entryInfo.itemID
-    if not itemID and entryInfo.entryID then
-        if type(entryInfo.entryID) == "number" then
-            itemID = entryInfo.entryID
-        elseif type(entryInfo.entryID) == "table" then
-            itemID = entryInfo.entryID.itemID
-        end
-    end
 
     if type(itemID) ~= "number" then
         if DebugEnabled() then
@@ -1388,7 +1380,7 @@ local function OnHousingCatalogTooltipCreated(ownerID, entryFrame, tooltip)
         -- Fall back to CatalogStore's decorID->itemID index. entryInfo.recordID IS
         -- the decorID on a Decor entry's HousingCatalogEntryInfo (Blizzard's own
         -- mixin and Homestead's VendorScanner.lua both read it that way); this
-        -- catches entries whose itemID/entryID came back empty above but whose
+        -- catches entries whose itemID came back empty above but whose
         -- decorID has a known DecorMapping entry. Only reached for Decor entries —
         -- the gate above already excluded Room, so recordID here is always a decorID.
         if entryInfo.recordID and HA.CatalogStore and HA.CatalogStore.GetItemIDFromDecorID then

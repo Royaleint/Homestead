@@ -119,35 +119,14 @@ local function IsOwned(info)
     return HA.CatalogStore:ComputeOwnedFromInfo(info)
 end
 
-local function ExtractRecordID(info)
-    if not info or not info.entryID or type(info.entryID) ~= "table" then
-        return nil
-    end
-
-    local recordID = info.entryID.recordID
-    if recordID then
-        return recordID
-    end
-
-    for k, v in pairs(info.entryID) do
-        if k == "recordID" then
-            return v
-        end
-    end
-
-    return nil
-end
-
 local function BuildScanResult(itemID, info, fallbackRecordID)
     if not itemID or not info then return nil end
 
-    local recordID = ExtractRecordID(info) or fallbackRecordID
+    local recordID = info.recordID or fallbackRecordID
     return {
         itemID = itemID,
         name = info.name,
         isOwned = IsOwned(info),
-        quantity = info.quantity or 0,
-        numPlaced = info.numPlaced or 0,
         sourceText = info.sourceText,
         recordID = recordID,
     }
@@ -303,9 +282,8 @@ local function ScanItem(itemID)
             if info then
                 answered.room = true
                 local result = BuildScanResult(itemID, info)
-                -- With the deprecation shim loaded, info.entryID.recordID is the
-                -- ROOM recordID, and ProcessBatch writes result.recordID as
-                -- decorID. A room result must carry no recordID.
+                -- On a room entry info.recordID is the ROOM recordID, and
+                -- ProcessBatch writes result.recordID as decorID. A room result must carry no recordID.
                 result.recordID = nil
                 -- Room catalog text is not parsed into sources/requirements
                 -- (only ownership is resolved here).
@@ -1099,12 +1077,12 @@ function CatalogScanner:DebugScan()
             if info then
                 sampleCount = sampleCount + 1
                 local owned = IsOwned(info) and "YES" or "NO"
-                HA.Addon:Debug(string.format("  %d: %s - Owned: %s (qty:%d placed:%d)",
+                HA.Addon:Debug(string.format("  %d: %s - Owned: %s (stored:%d placed:%d)",
                     itemData.itemID,
                     info.name or "Unknown",
                     owned,
-                    info.quantity or 0,
-                    info.numPlaced or 0
+                    info.totalNumStored or 0,
+                    info.totalNumPlaced or 0
                 ))
             end
         end

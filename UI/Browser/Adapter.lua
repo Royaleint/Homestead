@@ -273,8 +273,8 @@ function D.RoomID(itemID)
 end
 
 function D.RecordID(itemID, info)
-    local entry = info and info.entryID
-    if type(entry) == "table" and entry.recordID and not D.RoomID(itemID) then return entry.recordID end
+    local recordID = info and info.recordID
+    if recordID and not D.RoomID(itemID) then return recordID end
     local store = HA.CatalogStore
     return store.GetDecorIDFromItemID and store:GetDecorIDFromItemID(itemID) or nil
 end

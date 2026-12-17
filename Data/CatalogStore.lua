@@ -375,7 +375,7 @@ end
 -- This is Blizzard's exact ownership contract: GetEntryTotalOwned(entryInfo) =
 -- totalNumStored + remainingRedeemable + totalNumPlaced, styled "owned" when > 0
 -- (Blizzard_HousingCatalogEntry.lua). totalNumStored/totalNumPlaced are the
--- source-confirmed field names; the older quantity/numPlaced are current aliases.
+-- source-confirmed field names.
 -- firstAcquisitionBonus is display-only (a tooltip favor line) and is 0 for both
 -- owned items AND new décor that carry no favor — it is NOT an ownership signal.
 -- These count fields are stale-0 cold (before storage data loads), so a cold
@@ -631,11 +631,7 @@ function CatalogStore:IsOwnedFresh(itemID, readOnly)
             found = true
             -- Ownership = GetEntryTotalOwned > 0 (Blizzard's contract)
             if self:ComputeOwnedFromInfo(info) then
-                local recordID = nil
-                if info.entryID and type(info.entryID) == "table" then
-                    recordID = info.entryID.recordID
-                end
-                self:SetOwned(itemID, info.name, recordID)
+                self:SetOwned(itemID, info.name, info.recordID)
                 return true
             end
         end

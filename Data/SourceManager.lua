@@ -756,7 +756,7 @@ local function GetPlacedCount(itemID)
         local itemLink = "item:" .. tostring(itemID)
         local success, info = pcall(C_HousingCatalog.GetCatalogEntryInfoByItem, itemLink, true)
         if success and info then
-            return info.numPlaced or 0
+            return info.totalNumPlaced or 0
         end
     end
     return 0
