@@ -577,11 +577,8 @@ local function ReadMerchantSlot(i)
 
     local housingRow = nil
     if isHousing then
-        -- Extract decorID (recordID) from catalog entryID if available
-        local decorID = indexDecorID
-        if decorInfo and decorInfo.entryID and type(decorInfo.entryID) == "table" then
-            decorID = decorInfo.entryID.recordID
-        end
+        -- decorID is the catalog entry's recordID when present, else the index value
+        local decorID = decorInfo and decorInfo.recordID or indexDecorID
 
         housingRow = {
             itemLink = itemLink,
