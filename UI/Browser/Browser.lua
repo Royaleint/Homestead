@@ -40,7 +40,8 @@ local State = {
 }
 B.State = State
 
-local kindPage, kinds, frames, history, pages = {}, {}, {}, {}, {}
+local kindPage, kinds, frames, history, pages, built = {}, {}, {}, {}, {}, {}
+local LATE = { item = true, source = true }
 local curRoute
 
 local function Current()
@@ -76,7 +77,7 @@ function B.Walk()
 end
 
 -- page = { Build(parent), Show(route, saved), Hide(), Refresh(reason), SetCombat(on), Save(), Has(route)? };
--- built once however many kinds it serves.
+-- built once per page; a LATE kind's page on first visit.
 function B.RegisterPage(kind, page)
     if not kindPage[kind] then kinds[#kinds + 1] = kind end
     kindPage[kind] = page
@@ -134,9 +135,23 @@ local function Over(route)
     return route.list or route
 end
 
+local function Make(kind)
+    if frames[kind] then return end
+    local page = kindPage[kind]
+    if not built[page] then
+        local frame = CreateFrame("Frame", nil, Win.host)
+        frame:SetAllPoints()
+        frame:Hide()
+        built[page], pages[#pages + 1] = frame, page
+        page:Build(frame)
+    end
+    frames[kind] = built[page]
+end
+
 local function Transition(route, saved)
     local page = kindPage[route.kind]
     if not page then error("no page for the route kind " .. tostring(route.kind), 2) end
+    Make(route.kind)
     if page.ListOf then route.list = page:ListOf(route) end
     local old = Current()
     -- A card and its list share a page: moving between them leaves the page and the header box as they are.
@@ -222,14 +237,7 @@ end
 
 local function SetCombat(inCombat)
     State.inCombat = inCombat
-    local done = {}
-    for _, kind in ipairs(kinds) do
-        local page = kindPage[kind]
-        if not done[page] then
-            done[page] = true
-            page:SetCombat(inCombat)
-        end
-    end
+    for _, page in ipairs(pages) do page:SetCombat(inCombat) end
 end
 
 function B.SetHideNA(on)
@@ -472,17 +480,8 @@ local function Build()
     })
     events = CreateFrame("Frame", nil, f)
     events:SetScript("OnEvent", OnEvent)
-    local built = {}
     for _, kind in ipairs(kinds) do
-        local page = kindPage[kind]
-        if not built[page] then
-            local frame = CreateFrame("Frame", nil, Win.host)
-            frame:SetAllPoints()
-            frame:Hide()
-            built[page], pages[#pages + 1] = frame, page
-            page:Build(frame)
-        end
-        frames[kind] = built[page]
+        if not LATE[kind] then Make(kind) end
     end
     local s = B.Saved()
     State.hideNA = s and s.hideNA == true or false
