@@ -136,8 +136,8 @@ S.filigree = {
     dividerAlpha = 1,
 }
 
--- Green means only "Can get now"; red only "can't on this character", a cost this character can't pay, and
--- errors, never a requirement, a row's own lock or a count.
+-- Green only for act-now states ("Can get now", a quest not done or ready); red only "can't on this
+-- character", an unpayable cost, and errors, never a requirement, lock or count.
 S.color = {
     card = { 0.09, 0.08, 0.06, 1 },
     hoverRow = { 1, 1, 1, 0.10 },

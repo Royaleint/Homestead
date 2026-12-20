@@ -1,4 +1,5 @@
--- Overview page: what can be had now, the zone's best vendor and the first-use tip, from the memoised walk.
+-- Overview page: what can be had now (left) and the daily and weekly decor quests (right), the zone's best vendor
+-- and the first-use tip.
 local _, HA = ...
 
 local B = HA.DecorBrowser
@@ -10,12 +11,27 @@ local CG = B.CanGet
 local Facts = B.Facts
 local K, SP, R, LO = S.color, S.space, S.row, S.layout
 
-local TILE, MEASURE_W = 48, 600
+local TILE, MEASURE_W, COL_W, GAP, MARK = 48, 600, 290, SP.l, 16
 local DOT = " \194\183 "
 
+local NAMES = { treasureHunt = L["Decor Treasure Hunt"], [97381] = L["A Curated Gift"] }
+local LINES = {
+    treasureHunt = { L["%d of %d hunt decor still to find"], L["All %d hunt decor collected"] },
+    [97381] = { L["%d of %d gift decor not collected"], L["All %d gift decor collected"] },
+}
+local TAG = { daily = L["Daily"], weekly = L["Weekly"] }
+local DONE = { daily = L["Done today"], weekly = L["Done this week"] }
+local WORD = {
+    notDone = { L["Not done"], K.can, "dot" },
+    ready = { L["Ready to turn in"], K.can },
+    progress = { L["In progress"], K.body },
+    ask = { L["Ask The Last Architect"], K.body },
+}
+local QLEDE = L["Your decor quests and where you stand."]
+
 local Page = {}
-local scroll, main, title, lede, tip, zone, empty, seeAll, strip, cards
-local rows, bars = {}, {}
+local scroll, main, title, lede, qtitle, qlede, note, tip, zone, empty, seeAll, strip, cards
+local rows, qrows, bars = {}, {}, {}
 local at, tipForced, fill, filledFor
 -- The rows picked from one walk and one settling of its verdicts, in their places: { e, c (a "not yet" pick) }.
 local picked, pickedWalk, pickedGen = {}
@@ -40,42 +56,35 @@ local function Open(itemID)
     if itemID then B.Go({ kind = "item", id = itemID }) end
 end
 
-local function Put(f, h, narrow)
+-- A frame at x, y in the page; without a width it spans to the page's right edge.
+local function Put(f, x, y, w, h)
     f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", main, "TOPLEFT", 0, -at)
-    if not narrow then f:SetPoint("TOPRIGHT", main, "TOPRIGHT", 0, -at) end
-    if h then f:SetHeight(h) end
+    f:SetPoint("TOPLEFT", main, "TOPLEFT", x, -y)
+    if w then f:SetWidth(w) else f:SetPoint("TOPRIGHT", main, "TOPRIGHT", 0, -y) end
+    f:SetHeight(h)
     f:Show()
-    at = at + (h or f:GetHeight()) + SP.s
 end
 
-local function Why(e)
-    local b, r, where = CG.Best(e), {}, Facts.Here()
-    local near = Facts.Nearness(b.mapID, where)
-    if b.event then r[#r + 1] = L["%s: Active Now"]:format(b.event) end
-    if e.bonus then r[#r + 1] = L["Collection Bonus"] end
-    local continent = near == 2 and HA.VendorFilter.GetMapName(where.continent)
-    if near == 1 and where.name then
-        r[#r + 1] = L["Sold here in %s"]:format(where.name)
-    elseif continent then
-        r[#r + 1] = L["Sold on %s"]:format(continent)
-    elseif not (b.event or e.bonus) then
-        r[#r + 1] = b.gold and L["Gold only, no requirements left"] or L["No requirements left"]
-    end
-    if #r < 2 and b.gold and (near <= 2 or e.bonus or b.event) then r[#r + 1] = L["Gold only"] end
-    return table.concat(r, DOT, 1, math.min(#r, 2))
+-- The vendor a row names and its place, as the shared source line reads them.
+local function VendorWords(p)
+    local data = p and p.source and p.source.data or {}
+    local v = data.vendor
+    local name = v and HA.VendorData:GetVendorName(v) or data.name or data.vendorName
+    if not name then return L["A vendor"], "" end
+    if data.npcID and not HA.VendorData:IsVendorSellingNow(data.npcID) then name = name .. HA.NotActiveTag() end
+    return name, v and HA.VendorPlaceText(v) or ""
 end
 
--- The source line and price of the vendor "Get it" names, or the state's vendor.
-local function RowData(e, why, color)
+-- The vendor, place and price of the vendor "Get it" names, or the state's vendor.
+local function RowData(e)
     local p = CG.Primary(e.itemID)
     local v = p and p.npcID and D.Vendor(p.npcID)
-    return { itemID = e.itemID, why = why, color = color, src = HA.FormatSourceLine(p and p.source),
-        price = D.Price(e.itemID, v), e = e }, p, v
+    local vendor, place = VendorWords(p)
+    return { itemID = e.itemID, vendor = vendor, place = place, price = D.Price(e.itemID, v), e = e }, p, v
 end
 
 local function CanData(e)
-    local d, p, v = RowData(e, Why(e))
+    local d, p, v = RowData(e)
     d.npcID = p.npcID
     local mapID, x, y
     if v then mapID, x, y = D.VendorLocation(v) end
@@ -85,29 +94,44 @@ end
 
 local function NextData(c)
     local state, arg = B.ItemState(c.entry.itemID)
-    local d = RowData(c.entry, W.StateWords(state, arg), S.state[state].color)
-    d.dim = true
+    local d = RowData(c.entry)
+    d.place, d.color, d.dim = W.StateWords(state, arg), S.state[state].color, true
     return d
 end
 
-local function SetRow(r, d)
+-- A can-get row: the item, two lines of name, the vendor with its waypoint, then the place (or a next step's
+-- reason) with the price at the right. Every row is as tall as the waypoint button makes its vendor line.
+local function SetRow(r, d, w)
     local e = d.e
     r.itemID, r.npcID = d.itemID, d.npcID
     local cr, cg, cb = W.QualityRGB(e and D.IconData(e.itemID, true, B.State.catalogMemo))
     W.SetTile(r.tile, { icon = e and D.ItemIcon(e.itemID), itemID = e and e.itemID }, cr, cg, cb)
     -- A reading row is the tile's frame with no icon in it.
     if not e then r.tile.icon:SetTexture(nil) end
-    r.name:SetText(e and (e.name or L["Item %d"]:format(e.itemID)) or "")
+    r.name:SetText(e and (e.name or L["Item %d"]:format(e.itemID)) or d.name or "")
     r.name:SetTextColor(cr, cg, cb)
-    r.why:SetText(d.why or "")
-    r.why:SetTextColor(unpack(d.color or K.body))
+    r.vendor:SetText(d.vendor or "")
+    r.place:SetText(d.place or "")
+    r.place:SetTextColor(unpack(d.color or K.body))
     r.price:SetText(d.price or "")
     r.price:SetHeight(W.TextHeight("subheader"))
-    r.src:SetText(d.src or "")
     r:SetAlpha(d.dim and 0.6 or 1)
     r.wp.wp = d.wp
     r.wp:SetShown(d.wp ~= nil)
-    r.show:SetShown(d.npcID ~= nil and d.wp == nil)
+
+    local x0, wpH = TILE + 2 * SP.m, r.wp:GetHeight()
+    local y = R.pad + 2 * W.TextHeight("subheader") + R.gap
+    r.vendor:ClearAllPoints()
+    r.vendor:SetPoint("LEFT", r, "TOPLEFT", x0, -(y + wpH / 2))
+    r.vendor:SetWidth(math.min(r.vendor:GetUnboundedStringWidth(), w - x0 - SP.m - (d.wp and wpH + SP.xs or 0)))
+    r.wp:ClearAllPoints()
+    r.wp:SetPoint("LEFT", r.vendor, "RIGHT", SP.xs, 0)
+    y = y + wpH + R.gap
+    r.price:ClearAllPoints()
+    r.price:SetPoint("TOPRIGHT", r, "TOPRIGHT", -SP.m, -y)
+    r.place:ClearAllPoints()
+    r.place:SetPoint("TOPLEFT", r, "TOPLEFT", x0, -y)
+    r.place:SetPoint("TOPRIGHT", r.price, "TOPLEFT", -SP.s, 0)
 end
 
 local function BuildRow(parent)
@@ -121,23 +145,124 @@ local function BuildRow(parent)
     hover:SetColorTexture(unpack(K.hoverRow))
     r.tile = W.NewTile(r, TILE)
     r.tile.icon:SetPoint("LEFT", SP.m, 0)
-    r.name, r.why, r.src, r.price = Text(r, "subheader"), Text(r, "body"), Text(r, "body"), Text(r, "subheader")
+    r.name, r.vendor, r.place, r.price = Text(r, "subheader", nil, true), Text(r, "body"), Text(r, "body"), Text(r, "subheader")
+    r.name:SetMaxLines(2)
+    r.name:SetJustifyV("TOP")
+    r.name:SetPoint("TOPLEFT", r, "TOPLEFT", TILE + 2 * SP.m, -R.pad)
+    r.name:SetPoint("TOPRIGHT", r, "TOPRIGHT", -SP.m, -R.pad)
     r.price:SetJustifyH("RIGHT")
     r.price:SetTextColor(unpack(K.money))
-    r.price:SetPoint("TOPRIGHT", r, "TOPRIGHT", -SP.xxl * 3, -R.pad)
-    r.name:SetPoint("TOPLEFT", r, "TOPLEFT", TILE + 2 * SP.m, -R.pad)
-    r.name:SetPoint("TOPRIGHT", r.price, "TOPLEFT", -SP.s, 0)
-    r.why:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -R.gap)
-    r.why:SetPoint("TOPRIGHT", r.price, "BOTTOMRIGHT", 0, -R.gap)
-    r.src:SetPoint("TOPLEFT", r.why, "BOTTOMLEFT", 0, -R.gap)
-    r.src:SetPoint("TOPRIGHT", r.why, "BOTTOMRIGHT", 0, -R.gap)
     r.wp = W.WaypointButton(r)
-    r.show = W.NewButton(r, L["Show"], function() Open(r.itemID) end)
-    r.wp:SetPoint("RIGHT", -SP.m, 0)
-    r.show:SetPoint("RIGHT", -SP.m, 0)
     r:SetScript("OnClick", function() if not W.Linked(r.itemID) then Open(r.itemID) end end)
     r:SetScript("OnEnter", function() if r.itemID then B.ShowItemTooltip(r, r.itemID, r.npcID) end end)
     r:SetScript("OnLeave", B.HideTooltip)
+    return r
+end
+
+local function Kind(m)
+    return CreateAtlasMarkup("Recurringavailablequesticon", MARK, MARK) .. " " .. TAG[m.frequency]
+end
+
+local function ShowQuest(r)
+    local m, tt = r.model, B.Tooltip()
+    local function Add(text) tt:AddLine(text, 1, 1, 1, true) end
+    tt:SetOwner(r, "ANCHOR_RIGHT")
+    Add(m.title or NAMES[m.key])
+    Add(Kind(m))
+    Add(L["From The Last Architect"])
+    local left = HA.DecorQuests:ResetIn(m.frequency)
+    if left then Add(L["Resets in %s"]:format(SecondsToTime(left))) end
+    if m.questID and (m.state == "progress" or m.state == "ready") then
+        for _, o in ipairs(C_QuestLog.GetQuestObjectives(m.questID) or {}) do
+            if o.text and o.text ~= "" then Add(o.text) end
+        end
+    end
+    tt:Show()
+end
+
+-- A quest row: the name, the tag with the state word, then the reward line. A state word that does not fit
+-- beside the tag takes its own line. Returns the row's height.
+local function SetQuest(r, m, ready, w)
+    local memo = B.State.catalogMemo
+    local id, missing = m.rewards[1], 0
+    if ready then
+        for _, itemID in ipairs(m.rewards) do
+            if D.Ownership(itemID, memo) ~= "owned" then
+                missing = missing + 1
+                if missing == 1 then id = itemID end
+            end
+        end
+    end
+    r.itemID, r.model = id, m
+    W.SetTile(r.tile, { icon = D.ItemIcon(id), itemID = id }, W.QualityRGB(D.IconData(id, true, memo)))
+    r.name:SetText(m.title or NAMES[m.key])
+    r.name:SetTextColor(unpack(K.body))
+
+    local word, color, glyph
+    if m.state == "done" then
+        word, color, glyph = DONE[m.frequency], K.body, "check"
+    else
+        word, color, glyph = unpack(WORD[m.state])
+    end
+    local mark = glyph and B.Vis.Marker.Markup(glyph, color, R.check)
+    r.state:SetText(mark and (mark .. " " .. word) or word)
+    r.state:SetTextColor(unpack(color))
+    r:SetAlpha(m.state == "done" and R.dim or 1)
+    r.tag:SetText(Kind(m))
+
+    local lines = LINES[m.key]
+    if not ready then
+        r.sub:SetText(W.StateWords("counting"))
+    elseif missing > 0 then
+        r.sub:SetText(lines[1]:format(missing, #m.rewards))
+    else
+        r.sub:SetText(lines[2]:format(#m.rewards))
+    end
+
+    local room = w - (TILE + 3 * SP.m)
+    local stack = r.tag:GetUnboundedStringWidth() + SP.s + r.state:GetUnboundedStringWidth() > room
+    r.name:SetWidth(room)
+    r.sub:SetWidth(room)
+    local subH = W.TextHeight("body", r.sub:GetText(), room)
+    r.state:ClearAllPoints()
+    r.sub:ClearAllPoints()
+    if stack then
+        r.state:SetPoint("TOPLEFT", r.tag, "BOTTOMLEFT", 0, -R.gap)
+        r.sub:SetPoint("TOPLEFT", r.state, "BOTTOMLEFT", 0, -R.gap)
+    else
+        r.state:SetPoint("LEFT", r.tag, "RIGHT", SP.s, 0)
+        r.sub:SetPoint("TOPLEFT", r.tag, "BOTTOMLEFT", 0, -R.gap)
+    end
+    local body = W.TextHeight("body")
+    local h = 2 * R.pad + W.TextHeight("subheader") + 2 * R.gap + math.max(body, MARK) + subH
+    return math.max(h + (stack and R.gap + body or 0), TILE + 2 * R.pad)
+end
+
+local function BuildQuestRow(parent)
+    local r = CreateFrame("Button", nil, parent)
+    r:RegisterForClicks("LeftButtonUp")
+    local bg = r:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(unpack(K.card))
+    local hover = r:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(unpack(K.hoverRow))
+    r.tile = W.NewTile(r, TILE)
+    r.tile.icon:SetPoint("LEFT", SP.m, 0)
+    r.name, r.tag, r.state, r.sub = Text(r, "subheader"), Text(r, "meta"), Text(r, "body"), Text(r, "body", nil, true)
+    r.name:SetPoint("TOPLEFT", r, "TOPLEFT", TILE + 2 * SP.m, -R.pad)
+    r.tag:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -R.gap)
+    local function Click() if not W.Linked(r.itemID) then Open(r.itemID) end end
+    r:SetScript("OnClick", Click)
+    r:SetScript("OnEnter", ShowQuest)
+    r:SetScript("OnLeave", B.HideTooltip)
+    -- The tile hovers for its item and clicks as the row.
+    local hit = CreateFrame("Button", nil, r)
+    r.hit = hit
+    hit:SetAllPoints(r.tile.icon)
+    hit:SetScript("OnClick", Click)
+    hit:SetScript("OnEnter", function(self) B.ShowItemTooltip(self, r.itemID) end)
+    hit:SetScript("OnLeave", B.HideTooltip)
     return r
 end
 
@@ -230,6 +355,7 @@ local function BuildBlocks(parent)
     close:SetPoint("TOPRIGHT", 2, 2)
     close:SetScript("OnClick", function() CloseTip() Page.Draw() end)
     empty = W.NewEmptyState(parent)
+    note = Text(parent, "body", "", true)
     seeAll = W.NewButton(parent, "", function()
         CloseTip()
         B.Go({ kind = "catalog", key = "all", seed = { filters = { canGet = true }, sort = "best" } })
@@ -257,6 +383,10 @@ function Page:Build(parent)
     title:SetJustifyH("LEFT")
     title:SetText(L["What can I get now?"])
     lede = Text(main, "body", L["Decor this character can buy or earn today, best first."], true)
+    qtitle = S.Text(main, "header", "OVERLAY")
+    qtitle:SetJustifyH("LEFT")
+    qtitle:SetText(L["Decor quests"])
+    qlede = Text(main, "body", QLEDE, true)
     BuildBlocks(main)
     -- The cards run the whole window's width under the tree and this page, in their own scroll when too tall.
     local area = B.Window.area
@@ -391,16 +521,19 @@ local function DrawStrip()
     if strip:GetParent():IsShown() then B.Window.SetStrip(math.min(h, cap)) end
 end
 
-local function DrawEmpty(kind, d, button)
+local function DrawEmpty(kind, d, button, y, w)
     empty:Set(kind, d)
-    local h = W.TextHeight("subheader") + SP.xs + W.TextHeight("body", empty.text:GetText(), MEASURE_W)
-    Put(empty, button and h + W.TextHeight("body") + 2 * SP.s or h)
+    local h = W.TextHeight("subheader") + SP.xs + W.TextHeight("body", empty.text:GetText(), w)
+    h = button and h + W.TextHeight("body") + 2 * SP.s or h
+    Put(empty, 0, y, w, h)
+    return y + h + SP.s
 end
 
 function Page.Draw()
     if not main then return end
     if scroll:GetWidth() > 0 then main:SetWidth(scroll:GetWidth()) end
-    for _, f in ipairs({ tip, zone.btn, zone.more, empty, seeAll, rows[1], rows[2], rows[3] }) do f:Hide() end
+    for _, f in ipairs({ tip, zone.btn, zone.more, empty, seeAll, note, rows[1], rows[2], rows[3] }) do f:Hide() end
+    for _, f in ipairs(qrows) do f:Hide() end
     for _, f in ipairs(bars) do f:Hide() end
     DrawStrip()
     local ranked = CG.Rank()
@@ -412,9 +545,9 @@ function Page.Draw()
     local kept = fill and not ranked
     if fill and not kept then last = { total = CG.Walk().progress.total } end
     local state = fill and "ready" or D.ReadState()
-    at = 0
-    -- The title with the vendor buttons at its right, its row as tall as they are even when hidden so the rows
-    -- never move with the zone; then the lede with See all at its right.
+    local pageW = main:GetWidth() > 0 and main:GetWidth() or 2 * COL_W + GAP
+    local colW = (pageW - GAP) / 2
+    local rightX = colW + GAP
     if kept then
         zone.btn:SetShown(last.btn)
         zone.more:SetShown(last.more)
@@ -422,35 +555,55 @@ function Page.Draw()
         DrawZone(D.NearYou())
         last.btn, last.more = zone.btn:IsShown(), zone.more:IsShown()
     end
+    -- The left column's header: its title, the vendor buttons on a line of two buttons' height even when hidden
+    -- so the rows never move with the zone, the lede, and See all on a line of its own.
+    local titleH = W.TextHeight("header")
+    Put(title, 0, 0, colW, titleH)
     zone.more:Fit()
-    local titleH = math.max(W.TextHeight("header"), zone.more:GetHeight())
-    Put(title, titleH, true)
-    zone.more:SetPoint("TOPRIGHT", main, "TOPRIGHT", 0, -(titleH - zone.more:GetHeight()) / 2)
-    -- The lede leaves See all its room on every draw, at a four-digit count or the count shown if wider, so it
-    -- never wraps again when the button comes.
+    zone.more:SetWidth(math.min(zone.more:GetWidth(), colW))
+    local btnH, y = zone.more:GetHeight(), titleH + SP.xs
+    local moreX, moreY = 0, y
+    zone.btn:ClearAllPoints()
+    zone.more:ClearAllPoints()
+    if zone.btn:IsShown() then
+        zone.btn:Fit()
+        zone.btn:SetWidth(math.min(zone.btn:GetWidth(), colW))
+        zone.btn:SetPoint("TOPLEFT", main, "TOPLEFT", 0, -y)
+        moreX = zone.btn:GetWidth() + SP.s
+        -- Side by side if both fit, else More vendors here on the line below.
+        if moreX + zone.more:GetWidth() > colW then moreX, moreY = 0, y + btnH + SP.s end
+    end
+    zone.more:SetPoint("TOPLEFT", main, "TOPLEFT", moreX, -moreY)
+    y = y + 2 * btnH + SP.s + SP.xs
+    local ledeText = L["Decor this character can buy or earn today, best first."]
+    if select(2, D.ReadState()) then ledeText = ledeText .. DOT .. L["Collection not refreshed this session"] end
+    lede:SetText(ledeText)
+    local ledeH = W.TextHeight("body", ledeText, colW)
+    Put(lede, 0, y, colW, ledeH)
+    y = y + ledeH + SP.xs
     local seeText = L["See all you can get now (%d)"]
     seeAll:SetText(seeText:format(9999))
     seeAll:Fit()
     local seeW = seeAll:GetWidth()
-    if fill and fill.count > 0 then
-        seeAll:SetText(seeText:format(fill.count))
-        seeAll:Fit()
-        seeAll:Show()
-        seeW = math.max(seeW, seeAll:GetWidth())
-    end
-    seeW = seeW + SP.m
-    local ledeText = L["Decor this character can buy or earn today, best first."]
-    if select(2, D.ReadState()) then ledeText = ledeText .. DOT .. L["Collection not refreshed this session"] end
-    lede:SetText(ledeText)
-    local ledeW = (main:GetWidth() > 0 and math.min(MEASURE_W, main:GetWidth()) or MEASURE_W) - seeW
-    lede:SetWidth(ledeW)
-    local ledeH = math.max(W.TextHeight("body", ledeText, ledeW), seeAll:GetHeight())
-    seeAll:SetPoint("TOPRIGHT", main, "TOPRIGHT", 0, -at)
-    Put(lede, ledeH, true)
+    seeAll:SetText(seeText:format(fill and fill.count or 0))
+    seeAll:Fit()
+    seeAll:SetWidth(math.min(math.max(seeW, seeAll:GetWidth()), colW))
+    seeAll:ClearAllPoints()
+    seeAll:SetPoint("TOPLEFT", main, "TOPLEFT", 0, -y)
+    seeAll:SetShown(fill ~= nil and fill.count > 0)
+    y = y + seeAll:GetHeight()
+    -- The quest column's header sits level with the left one's.
+    Put(qtitle, rightX, 0, colW, titleH)
+    local qledeH = W.TextHeight("body", QLEDE, colW)
+    Put(qlede, rightX, titleH + SP.m, colW, qledeH)
+    at = math.max(y, titleH + SP.m + qledeH) + SP.s
     local saved = B.Saved()
     if tipForced or (saved and not saved.tipSeen) then
-        Put(tip, W.TextHeight("body", tip.text:GetText(), MEASURE_W - SP.xxl) + 2 * SP.s)
+        local tipH = W.TextHeight("body", tip.text:GetText(), pageW - (SP.m + SP.xl + SP.s)) + 2 * SP.s
+        Put(tip, 0, at, nil, tipH)
+        at = at + tipH + SP.s
     end
+    local top = at
     local list = {}
     if fill then
         if not kept then
@@ -473,28 +626,57 @@ function Page.Draw()
         end
         list = last.rows
         if fill.allCollected then
-            DrawEmpty("nothingMissing", { arg = last.total })
+            at = DrawEmpty("nothingMissing", { arg = last.total }, false, at, colW)
         elseif fill.count == 0 then
             local who = last.who
-            DrawEmpty("nothingNow", { arg = who, text = not who
+            at = DrawEmpty("nothingNow", { arg = who, text = not who
                     and L["Everything you're missing needs a reputation, achievement or quest first, or is sold only during an event."] or nil,
-                onMissing = function() B.Go({ kind = "catalog", key = "all", seed = { filters = { notCollected = true } } }) end }, true)
+                onMissing = function() B.Go({ kind = "catalog", key = "all", seed = { filters = { notCollected = true } } }) end },
+                true, at, colW)
         end
     elseif state == "notRead" then
-        DrawEmpty("notRead")
+        at = DrawEmpty("notRead", nil, false, at, colW)
     else
         -- Reading: three rows shaped as the ready ones, the first saying so.
-        for i = 1, 3 do list[i] = { why = i == 1 and L["Reading your collection"] or "" } end
+        for i = 1, 3 do list[i] = { name = i == 1 and L["Reading your collection"] or "" } end
     end
-    -- Only the rows that fit above the strip: the page never scrolls for them.
-    local height = math.max(TILE + 2 * R.pad, 2 * R.pad + 2 * R.gap + W.TextHeight("subheader") + 2 * W.TextHeight("body"))
+    -- Each column shows only the rows that fit above the strip: the page never scrolls for them.
+    local height = 2 * R.pad + 2 * R.gap + 2 * W.TextHeight("subheader") + rows[1].wp:GetHeight() + W.TextHeight("subheader")
     scroll.drawnH = scroll:GetHeight()
     local fit = math.floor((scroll.drawnH + SP.s - at) / (height + SP.s))
     for i = 1, math.min(#list, fit) do
-        SetRow(rows[i], list[i])
-        Put(rows[i], height)
+        SetRow(rows[i], list[i], colW)
+        Put(rows[i], 0, at, colW, height)
+        at = at + height + SP.s
     end
-    main:SetHeight(math.max(at - SP.s, 1))
+
+    -- The quest column: its rows, then the all-done or empty line when it fits, which drops first.
+    local quests, allDone = {}, true
+    for _, m in ipairs(HA.DecorQuests and HA.DecorQuests:Rows() or {}) do
+        if NAMES[m.key] and LINES[m.key] then
+            quests[#quests + 1] = m
+            allDone = allDone and m.state == "done"
+        end
+    end
+    local atQ, n = top, 0
+    for i, m in ipairs(quests) do
+        qrows[i] = qrows[i] or BuildQuestRow(main)
+        local h = SetQuest(qrows[i], m, state == "ready", colW)
+        if atQ + h > scroll.drawnH then break end
+        Put(qrows[i], rightX, atQ, colW, h)
+        atQ, n = atQ + h + SP.s, i
+    end
+    local line = (#quests == 0 and L["No decor quests to show right now."])
+        or (allDone and n == #quests and L["All of today's decor quests are done. New ones at the next reset."])
+    if line then
+        local noteH = W.TextHeight("body", line, colW)
+        if atQ + noteH <= scroll.drawnH then
+            note:SetText(line)
+            Put(note, rightX, atQ, colW, noteH)
+            atQ = atQ + noteH + SP.s
+        end
+    end
+    main:SetHeight(math.max(math.max(at, atQ) - SP.s, 1))
 end
 
 function Page:Show(route)
@@ -507,6 +689,7 @@ function Page:Save() end
 function Page:Hide()
     B.Window.SetStrip(nil)
     for _, r in ipairs(rows) do B.HideTooltipFor(r) end
+    for _, r in ipairs(qrows) do B.HideTooltipFor(r) B.HideTooltipFor(r.hit) end
 end
 
 Page.Refresh = Page.Draw

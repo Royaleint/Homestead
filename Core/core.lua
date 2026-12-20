@@ -412,6 +412,11 @@ function HousingAddon:OnEnable()
         HA.SourceManager:Initialize()
     end
 
+    -- Initialize DecorQuests: the Summary page's daily and weekly decor quest states
+    if HA.DecorQuests then
+        HA.DecorQuests:Initialize()
+    end
+
     -- Overlay:Initialize() had zero call sites — its
     -- Events:RegisterCallback("bags"/"merchant"/"all"/"OWNERSHIP_UPDATED")
     -- wiring never ran. Wired here, after CatalogStore/SourceManager (which
