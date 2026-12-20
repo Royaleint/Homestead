@@ -7,22 +7,10 @@ local L = HA.L
 local F = {}
 B.Facts = F
 
--- Whether the browser lists a vendor at all. Unlike the map pins it ignores display settings. Holiday vendors
--- are listed in any season and Endeavor vendors whichever theme is on.
-function F.BrowserListed(vendor)
-    if not vendor then return false end
-    return not HA.VendorData:IsVendorHiddenByNpcID(vendor.npcID) and not HA.VendorFilter.IsConfirmedNoDecor(vendor)
-end
-
 -- For an Endeavor vendor, whether the running theme is its own: true only when the game has reported the
 -- theme, false otherwise. nil for any other vendor.
 function F.EndeavorActive(vendor)
     return HA.VendorData:IsEndeavorVendorActive(vendor)
-end
-
--- Whether a listed vendor is selling now: a holiday vendor in its season, an Endeavor vendor while its theme runs.
-function F.OnSale(vendor)
-    return F.BrowserListed(vendor) and HA.VendorData:IsVendorSellingNow(vendor)
 end
 
 -- The position the browser points this character to for a vendor, the one its waypoint uses: mapID, and the
@@ -71,7 +59,7 @@ end
 -- A source's data type to its Sources type.
 F.SOURCE_TYPE = {
     vendor = "vendors", achievement = "achievements", quest = "quests", profession = "professions",
-    drop = "drops", event = "events", shop = "shop",
+    drop = "drops", event = "events", shop = "shop", talebound = "talebound",
 }
 
 -- The game's own hyperlink for the source types it describes, by Sources type.
@@ -97,7 +85,7 @@ function F.SourceKey(sourceType, data, itemID)
         return HA.SourceManager:GetDropGroupKey(data)
     elseif sourceType == "events" then
         return data.event
-    elseif sourceType == "shop" then
+    elseif sourceType == "shop" or sourceType == "talebound" then
         return itemID
     end
     return nil

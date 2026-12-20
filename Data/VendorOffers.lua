@@ -44,7 +44,7 @@
                 displayOrder     = <n>,  -- legacy item order; 999999 for scan-only extras
                 costBuild        = "<build>",  -- earliest live client build this cost is attributed to; informational, not read at runtime; remove or update it whenever you change this row's cost
             },
-            -- isUsable is merchant metadata; isPurchasable is the lock signal when present.
+            -- isUsable is merchant metadata. isPurchasable records whether the scanning character could buy this offer.
             ...
         }
 ]]
@@ -58,7 +58,6 @@ local GeneratedBase = {
   [1247] = {
     [256330] = {
       price = 8000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -67,7 +66,6 @@ local GeneratedBase = {
   [1465] = {
     [246422] = {
       price = 3000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -75,7 +73,6 @@ local GeneratedBase = {
   [2140] = {
     [257412] = {
       price = 1500000,
-      currencies = {},
       isUsable = false,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -84,7 +81,6 @@ local GeneratedBase = {
   [2483] = {
     [248808] = {
       price = 4500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -92,7 +88,6 @@ local GeneratedBase = {
   [3178] = {
     [257405] = {
       price = 2000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -100,7 +95,6 @@ local GeneratedBase = {
   [13217] = {
     [246424] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 1}},
       isUsable = true,
       displayOrder = 1,
@@ -110,13 +104,11 @@ local GeneratedBase = {
   [14624] = {
     [245333] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [246409] = {
       price = 7000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
@@ -124,13 +116,11 @@ local GeneratedBase = {
   [16528] = {
     [256049] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [257419] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
@@ -138,7 +128,6 @@ local GeneratedBase = {
   [23995] = {
     [256554] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -147,7 +136,6 @@ local GeneratedBase = {
   [25206] = {
     [258220] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 34597, amount = 20}},
       isUsable = true,
       displayOrder = 1,
@@ -157,7 +145,6 @@ local GeneratedBase = {
   [27391] = {
     [248622] = {
       price = 5000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -166,7 +153,6 @@ local GeneratedBase = {
   [28038] = {
     [248807] = {
       price = 5000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -175,14 +161,12 @@ local GeneratedBase = {
   [44114] = {
     [245624] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [256905] = {
       price = 1750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
@@ -191,7 +175,6 @@ local GeneratedBase = {
   [44337] = {
     [244777] = {
       price = 11000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -200,7 +183,6 @@ local GeneratedBase = {
   [45417] = {
     [248796] = {
       price = 30000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -208,7 +190,6 @@ local GeneratedBase = {
   [48258] = {
     [256903] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -217,14 +198,12 @@ local GeneratedBase = {
   [49386] = {
     [246108] = {
       price = 20000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [246425] = {
       price = 4000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
@@ -233,109 +212,91 @@ local GeneratedBase = {
   [49877] = {
     [248333] = {
       price = 1000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 1,
     },
     [248336] = {
       price = 1000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 2,
     },
     [248617] = {
       price = 1500000,
-      currencies = {},
       isUsable = false,
       displayOrder = 3,
     },
     [248618] = {
       price = 2000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 4,
     },
     [248619] = {
       price = 2500000,
-      currencies = {},
       isUsable = false,
       displayOrder = 5,
     },
     [248620] = {
       price = 1500000,
-      currencies = {},
       isUsable = false,
       displayOrder = 6,
     },
     [248621] = {
       price = 3000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 7,
     },
     [248662] = {
       price = 5000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 8,
     },
     [248665] = {
       price = 2500000,
-      currencies = {},
       isUsable = false,
       displayOrder = 9,
     },
     [248794] = {
       price = 500000,
-      currencies = {},
       isUsable = false,
       displayOrder = 10,
     },
     [248795] = {
       price = 750000,
-      currencies = {},
       isUsable = false,
       displayOrder = 11,
     },
     [248797] = {
       price = 500000,
-      currencies = {},
       isUsable = false,
       displayOrder = 12,
     },
     [248798] = {
       price = 2000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 13,
     },
     [248801] = {
       price = 1000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 14,
     },
     [248938] = {
       price = 1500000,
-      currencies = {},
       isUsable = false,
       displayOrder = 15,
     },
     [248939] = {
       price = 1000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 16,
     },
     [253168] = {
       price = 200000,
-      currencies = {},
       isUsable = false,
       displayOrder = 17,
     },
     [256673] = {
       price = 10000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 18,
     },
@@ -343,13 +304,11 @@ local GeneratedBase = {
   [50304] = {
     [245504] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [245505] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
@@ -357,25 +316,21 @@ local GeneratedBase = {
   [50307] = {
     [245518] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [245603] = {
       price = 3500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
     },
     [245605] = {
       price = 3000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
     [245620] = {
       price = 4500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
     },
@@ -383,31 +338,26 @@ local GeneratedBase = {
   [50309] = {
     [246426] = {
       price = 6000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
     },
     [246490] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
     [246491] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [252010] = {
       price = 4500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
     },
     [256333] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
     },
@@ -415,7 +365,6 @@ local GeneratedBase = {
   [50483] = {
     [243335] = {
       price = 2000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -423,21 +372,19 @@ local GeneratedBase = {
   [50488] = {
     [253168] = {
       price = 200000,
-      currencies = {},
       isUsable = false,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
   },
   [58414] = {
     [247730] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [247732] = {
       price = 5000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
@@ -445,31 +392,26 @@ local GeneratedBase = {
   [58706] = {
     [245508] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [247670] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
     [247734] = {
       price = 8000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
     },
     [247737] = {
       price = 3000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
     },
     [248663] = {
       price = 3000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
     },
@@ -477,7 +419,6 @@ local GeneratedBase = {
   [59698] = {
     [264349] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -485,35 +426,30 @@ local GeneratedBase = {
   [62088] = {
     [245332] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [257351] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [257354] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [257355] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [271971] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
@@ -522,13 +458,11 @@ local GeneratedBase = {
   [64001] = {
     [247729] = {
       price = 3000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [264362] = {
       price = 5000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
@@ -536,13 +470,11 @@ local GeneratedBase = {
   [64032] = {
     [247729] = {
       price = 3000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [264362] = {
       price = 5000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
@@ -550,42 +482,36 @@ local GeneratedBase = {
   [64605] = {
     [245512] = {
       price = 3000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [247662] = {
       price = 5000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [247663] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [247855] = {
       price = 3000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [247858] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [258147] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
@@ -594,20 +520,17 @@ local GeneratedBase = {
   [68363] = {
     [255840] = {
       price = 80000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [259071] = {
       price = 40000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [263026] = {
       price = 5000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
@@ -616,19 +539,16 @@ local GeneratedBase = {
   [68364] = {
     [255840] = {
       price = 80000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [259071] = {
       price = 40000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
     [263026] = {
       price = 5000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
     },
@@ -724,6 +644,7 @@ local GeneratedBase = {
       currencies = {{id = 824, amount = 250}},
       isUsable = true,
       displayOrder = 5,
+      costBuild = "12.1.5.70391",
     },
     [245443] = {
       price = 2000000,
@@ -735,7 +656,6 @@ local GeneratedBase = {
   [79812] = {
     [245437] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 113681, amount = 75}},
       isUsable = true,
       displayOrder = 1,
@@ -764,12 +684,14 @@ local GeneratedBase = {
       currencies = {{id = 823, amount = 350}},
       isUsable = true,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [251544] = {
       price = 5000000,
       currencies = {{id = 823, amount = 350}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
   },
   [85932] = {
@@ -836,18 +758,21 @@ local GeneratedBase = {
       currencies = {{id = 823, amount = 350}},
       isUsable = true,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [258746] = {
       price = 7500000,
       currencies = {{id = 823, amount = 450}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [258747] = {
       price = 3500000,
       currencies = {{id = 823, amount = 300}},
       isUsable = true,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
   },
   [85950] = {
@@ -921,18 +846,21 @@ local GeneratedBase = {
       currencies = {{id = 823, amount = 350}},
       isUsable = false,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [258746] = {
       price = 7500000,
       currencies = {{id = 823, amount = 450}},
       isUsable = false,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [258747] = {
       price = 3500000,
       currencies = {{id = 823, amount = 300}},
       isUsable = false,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
   },
   [86776] = {
@@ -1041,36 +969,6 @@ local GeneratedBase = {
       costBuild = "12.1.5.70688",
     },
   },
-  [87200] = {
-    [244321] = {
-      price = 0,
-      currencies = {{id = 824, amount = 100}},
-      isUsable = true,
-      displayOrder = 1,
-      costBuild = "12.0.7.68974",
-    },
-    [244322] = {
-      price = 0,
-      currencies = {{id = 824, amount = 100}},
-      isUsable = true,
-      displayOrder = 2,
-      costBuild = "12.0.7.68974",
-    },
-    [245444] = {
-      price = 0,
-      currencies = {{id = 824, amount = 150}},
-      isUsable = true,
-      displayOrder = 3,
-      costBuild = "12.1.5.70961",
-    },
-    [245445] = {
-      price = 0,
-      currencies = {{id = 824, amount = 150}},
-      isUsable = true,
-      displayOrder = 4,
-      costBuild = "12.0.7.68974",
-    },
-  },
   [87312] = {
     [239162] = {
       price = 500000,
@@ -1086,30 +984,35 @@ local GeneratedBase = {
       currencies = {{id = 823, amount = 350}},
       isUsable = true,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [258741] = {
       price = 4000000,
       currencies = {{id = 823, amount = 350}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [258745] = {
       price = 7500000,
       currencies = {{id = 823, amount = 450}},
       isUsable = true,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
     [258748] = {
       price = 10000000,
       currencies = {{id = 823, amount = 500}},
       isUsable = true,
       displayOrder = 4,
+      costBuild = "12.1.5.70391",
     },
     [258749] = {
       price = 6000000,
       currencies = {{id = 823, amount = 400}},
       isUsable = true,
       displayOrder = 5,
+      costBuild = "12.1.5.70391",
     },
   },
   [88126] = {
@@ -1208,35 +1111,35 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 300}},
       isUsable = true,
       displayOrder = 1,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [246850] = {
       price = 10000000,
       currencies = {{id = 1220, amount = 500}},
       isUsable = true,
       displayOrder = 2,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247844] = {
       price = 5000000,
       currencies = {{id = 1220, amount = 250}},
       isUsable = true,
       displayOrder = 3,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247845] = {
       price = 5000000,
       currencies = {{id = 1220, amount = 250}},
       isUsable = true,
       displayOrder = 4,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247847] = {
       price = 7000000,
       currencies = {{id = 1220, amount = 300}},
       isUsable = true,
       displayOrder = 5,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247908] = {
       price = 300000,
@@ -1250,21 +1153,21 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 7,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247921] = {
       price = 3000000,
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 8,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [247924] = {
       price = 7000000,
       currencies = {{id = 1220, amount = 300}},
       isUsable = true,
       displayOrder = 9,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
   },
   [100196] = {
@@ -1547,35 +1450,31 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 500}},
       isUsable = false,
       displayOrder = 1,
-      costBuild = "12.1.0.69299",
     },
     [238861] = {
       price = 5000000,
       currencies = {{id = 1220, amount = 250}},
       isUsable = false,
       displayOrder = 2,
-      costBuild = "12.1.0.69299",
     },
     [245261] = {
       price = 7000000,
       currencies = {{id = 1220, amount = 300}},
       isUsable = false,
       displayOrder = 3,
-      costBuild = "12.1.0.69299",
     },
     [251494] = {
       price = 0,
       currencies = {{id = 1220, amount = 150}},
       isUsable = false,
       displayOrder = 4,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [264168] = {
       price = 5000000,
       currencies = {{id = 1220, amount = 250}},
       isUsable = false,
       displayOrder = 5,
-      costBuild = "12.1.0.69299",
     },
   },
   [106902] = {
@@ -1614,12 +1513,14 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 6,
+      costBuild = "12.1.5.70391",
     },
     [245458] = {
       price = 3000000,
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 7,
+      costBuild = "12.1.5.70391",
     },
     [248985] = {
       price = 5000000,
@@ -1634,18 +1535,21 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [245409] = {
       price = 3000000,
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [245453] = {
       price = 3000000,
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
     [245456] = {
       price = 5000000,
@@ -1658,6 +1562,7 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 5,
+      costBuild = "12.1.5.70391",
     },
     [245460] = {
       price = 5000000,
@@ -1676,6 +1581,7 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 8,
+      costBuild = "12.1.5.70391",
     },
     [257397] = {
       price = 5000000,
@@ -1694,12 +1600,14 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 11,
+      costBuild = "12.1.5.70391",
     },
     [257722] = {
       price = 3000000,
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 12,
+      costBuild = "12.1.5.70391",
     },
     [257723] = {
       price = 5000000,
@@ -1726,18 +1634,21 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 150}},
       isUsable = false,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
     },
     [258221] = {
       price = 0,
       currencies = {{id = 1220, amount = 200}},
       isUsable = false,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [258223] = {
       price = 0,
       currencies = {{id = 1220, amount = 200}},
       isUsable = false,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
   },
   [109306] = {
@@ -2191,13 +2102,12 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 2,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
   },
   [112716] = {
     [246851] = {
       price = 150000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -2206,7 +2116,6 @@ local GeneratedBase = {
   [115805] = {
     [256331] = {
       price = 4500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -2214,13 +2123,11 @@ local GeneratedBase = {
   [127151] = {
     [245422] = {
       price = 8000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [251480] = {
       price = 3000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
@@ -2310,7 +2217,6 @@ local GeneratedBase = {
   [144129] = {
     [245291] = {
       price = 25000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -2318,21 +2224,18 @@ local GeneratedBase = {
   [145695] = {
     [255840] = {
       price = 80000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [259071] = {
       price = 40000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [263026] = {
       price = 5000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
@@ -2401,7 +2304,6 @@ local GeneratedBase = {
   [150716] = {
     [246479] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 166846, amount = 100}},
       isUsable = true,
       displayOrder = 1,
@@ -2409,63 +2311,62 @@ local GeneratedBase = {
     },
     [246480] = {
       price = 10000000,
-      currencies = {},
       itemCosts = {{itemID = 168327, amount = 2}, {itemID = 168832, amount = 2}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
     [246483] = {
       price = 5000000,
-      currencies = {},
       itemCosts = {{itemID = 166970, amount = 1}, {itemID = 168327, amount = 1}},
       isUsable = true,
       displayOrder = 3,
+      costBuild = "12.1.5.70391",
     },
     [246484] = {
       price = 1000000,
-      currencies = {},
       itemCosts = {{itemID = 166970, amount = 1}},
       isUsable = true,
       displayOrder = 4,
+      costBuild = "12.1.5.70391",
     },
     [246497] = {
       price = 1000000,
-      currencies = {},
       itemCosts = {{itemID = 166970, amount = 1}},
       isUsable = true,
       displayOrder = 5,
+      costBuild = "12.1.5.70391",
     },
     [246498] = {
       price = 1000000,
-      currencies = {},
       itemCosts = {{itemID = 166970, amount = 1}},
       isUsable = true,
       displayOrder = 6,
+      costBuild = "12.1.5.70391",
     },
     [246499] = {
       price = 1500000,
-      currencies = {},
       itemCosts = {{itemID = 166970, amount = 1}},
       isUsable = true,
       displayOrder = 7,
+      costBuild = "12.1.5.70391",
     },
     [246501] = {
       price = 2000000,
-      currencies = {},
       itemCosts = {{itemID = 168832, amount = 1}},
       isUsable = true,
       displayOrder = 8,
+      costBuild = "12.1.5.70391",
     },
     [246503] = {
       price = 1000000,
-      currencies = {},
       itemCosts = {{itemID = 169610, amount = 1}},
       isUsable = true,
       displayOrder = 9,
+      costBuild = "12.1.5.70391",
     },
     [246598] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 169610, amount = 1}},
       isUsable = true,
       displayOrder = 10,
@@ -2473,7 +2374,6 @@ local GeneratedBase = {
     },
     [246601] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 166846, amount = 10}},
       isUsable = true,
       displayOrder = 11,
@@ -2481,7 +2381,6 @@ local GeneratedBase = {
     },
     [246603] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 166846, amount = 50}},
       isUsable = true,
       displayOrder = 12,
@@ -2489,44 +2388,41 @@ local GeneratedBase = {
     },
     [246605] = {
       price = 1500000,
-      currencies = {},
       itemCosts = {{itemID = 168327, amount = 1}},
       isUsable = true,
       displayOrder = 13,
+      costBuild = "12.1.5.70391",
     },
     [246701] = {
       price = 2000000,
-      currencies = {},
       itemCosts = {{itemID = 169610, amount = 1}},
       isUsable = true,
       displayOrder = 14,
+      costBuild = "12.1.5.70391",
     },
     [246703] = {
       price = 3000000,
-      currencies = {},
       itemCosts = {{itemID = 169610, amount = 2}},
       isUsable = true,
       displayOrder = 15,
+      costBuild = "12.1.5.70391",
     },
   },
   [151941] = {
     [255840] = {
       price = 80000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [259071] = {
       price = 40000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [263026] = {
       price = 5000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
@@ -2719,21 +2615,18 @@ local GeneratedBase = {
   [196637] = {
     [249545] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [249547] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [249548] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
@@ -2747,7 +2640,6 @@ local GeneratedBase = {
     },
     [249824] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
       costBuild = "12.0.7.68974",
@@ -2773,7 +2665,6 @@ local GeneratedBase = {
   [210608] = {
     [255673] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 207026, amount = 250}},
       isUsable = true,
       displayOrder = 1,
@@ -2782,42 +2673,36 @@ local GeneratedBase = {
   [211065] = {
     [245515] = {
       price = 750000,
-      currencies = {},
       isUsable = false,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [245516] = {
       price = 750000,
-      currencies = {},
       isUsable = false,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [245520] = {
       price = 1500000,
-      currencies = {},
       isUsable = false,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [245604] = {
       price = 1000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [245617] = {
       price = 1000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [258301] = {
       price = 1250000,
-      currencies = {},
       isUsable = false,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
@@ -2893,42 +2778,36 @@ local GeneratedBase = {
   [216888] = {
     [245515] = {
       price = 750000,
-      currencies = {},
       isUsable = false,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [245516] = {
       price = 750000,
-      currencies = {},
       isUsable = false,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [245520] = {
       price = 1500000,
-      currencies = {},
       isUsable = false,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [245604] = {
       price = 1000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [245617] = {
       price = 1000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [258301] = {
       price = 1250000,
-      currencies = {},
       isUsable = false,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
@@ -3017,7 +2896,6 @@ local GeneratedBase = {
     },
     [253168] = {
       price = 200000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
@@ -3026,7 +2904,6 @@ local GeneratedBase = {
   [226205] = {
     [246707] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 225557, amount = 30}},
       isUsable = false,
       displayOrder = 1,
@@ -3036,7 +2913,6 @@ local GeneratedBase = {
   [226994] = {
     [245309] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 227673, amount = 15}},
       isUsable = true,
       displayOrder = 1,
@@ -3251,14 +3127,12 @@ local GeneratedBase = {
   [235621] = {
     [239213] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [245302] = {
       price = 77770000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
@@ -3504,35 +3378,30 @@ local GeneratedBase = {
   [240465] = {
     [245400] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [245401] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [245402] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [245403] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [245404] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
@@ -3712,7 +3581,6 @@ local GeneratedBase = {
   [241451] = {
     [263998] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -3720,7 +3588,6 @@ local GeneratedBase = {
   [241453] = {
     [264001] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -3960,7 +3827,6 @@ local GeneratedBase = {
   [243350] = {
     [264000] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -3968,7 +3834,6 @@ local GeneratedBase = {
   [243353] = {
     [264174] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -3976,7 +3841,6 @@ local GeneratedBase = {
   [243359] = {
     [263997] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -3984,7 +3848,6 @@ local GeneratedBase = {
   [243531] = {
     [264006] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -3992,7 +3855,6 @@ local GeneratedBase = {
   [243555] = {
     [264004] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -4374,7 +4236,6 @@ local GeneratedBase = {
   [248854] = {
     [244347] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4382,7 +4243,6 @@ local GeneratedBase = {
     },
     [245991] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4390,7 +4250,6 @@ local GeneratedBase = {
     },
     [245993] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4398,7 +4257,6 @@ local GeneratedBase = {
     },
     [252042] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4406,7 +4264,6 @@ local GeneratedBase = {
     },
     [253396] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4414,7 +4271,6 @@ local GeneratedBase = {
     },
     [253703] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4422,7 +4278,6 @@ local GeneratedBase = {
     },
     [255652] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4430,7 +4285,6 @@ local GeneratedBase = {
     },
     [255712] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4438,7 +4292,6 @@ local GeneratedBase = {
     },
     [256361] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4446,7 +4299,6 @@ local GeneratedBase = {
     },
     [256684] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4454,7 +4306,6 @@ local GeneratedBase = {
     },
     [258540] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4471,7 +4322,6 @@ local GeneratedBase = {
     },
     [263876] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4479,7 +4329,6 @@ local GeneratedBase = {
     },
     [267205] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4487,7 +4336,6 @@ local GeneratedBase = {
     },
     [267355] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4495,7 +4343,6 @@ local GeneratedBase = {
     },
     [267435] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4503,7 +4350,6 @@ local GeneratedBase = {
     },
     [268943] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4511,7 +4357,6 @@ local GeneratedBase = {
     },
     [272129] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4519,7 +4364,6 @@ local GeneratedBase = {
     },
     [272142] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4527,7 +4371,6 @@ local GeneratedBase = {
     },
     [278696] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -4535,7 +4378,6 @@ local GeneratedBase = {
     },
     [278701] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -5070,14 +4912,12 @@ local GeneratedBase = {
   [252043] = {
     [245411] = {
       price = 20000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [253251] = {
       price = 2000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
@@ -5086,7 +4926,6 @@ local GeneratedBase = {
   [252312] = {
     [245259] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -5100,14 +4939,12 @@ local GeneratedBase = {
     },
     [246487] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [246601] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 166846, amount = 10}},
       isUsable = true,
       displayOrder = 4,
@@ -5122,34 +4959,29 @@ local GeneratedBase = {
     },
     [247915] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
     },
     [248116] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
       costBuild = "12.0.7.68974",
     },
     [248934] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
     },
     [253168] = {
       price = 200000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
       costBuild = "12.0.7.68974",
     },
     [253173] = {
       price = 200000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
       costBuild = "12.0.7.68974",
@@ -5428,28 +5260,24 @@ local GeneratedBase = {
   [252520] = {
     [245518] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [245603] = {
       price = 3500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [245605] = {
       price = 3000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [245620] = {
       price = 4500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
@@ -5621,7 +5449,6 @@ local GeneratedBase = {
     },
     [269316] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
     },
@@ -5733,7 +5560,6 @@ local GeneratedBase = {
   [252915] = {
     [253602] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -5743,7 +5569,6 @@ local GeneratedBase = {
     },
     [253603] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -5753,7 +5578,6 @@ local GeneratedBase = {
     },
     [253604] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -5763,7 +5587,6 @@ local GeneratedBase = {
     },
     [253605] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -5773,7 +5596,6 @@ local GeneratedBase = {
     },
     [253607] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -5783,7 +5605,6 @@ local GeneratedBase = {
     },
     [253608] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -5793,7 +5614,6 @@ local GeneratedBase = {
     },
     [253614] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -5803,7 +5623,6 @@ local GeneratedBase = {
     },
     [253615] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -5813,7 +5632,6 @@ local GeneratedBase = {
     },
     [253616] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 9,
@@ -5823,7 +5641,6 @@ local GeneratedBase = {
     },
     [253617] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 10,
@@ -5833,7 +5650,6 @@ local GeneratedBase = {
     },
     [253618] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 11,
@@ -5843,7 +5659,6 @@ local GeneratedBase = {
     },
     [253619] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 12,
@@ -5853,7 +5668,6 @@ local GeneratedBase = {
     },
     [253620] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 13,
@@ -5865,7 +5679,6 @@ local GeneratedBase = {
   [252916] = {
     [244656] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = false,
       merchantSlot = 9,
@@ -5875,7 +5688,6 @@ local GeneratedBase = {
     },
     [253606] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -5885,7 +5697,6 @@ local GeneratedBase = {
     },
     [253609] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -5895,7 +5706,6 @@ local GeneratedBase = {
     },
     [253610] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -5905,7 +5715,6 @@ local GeneratedBase = {
     },
     [253611] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -5915,7 +5724,6 @@ local GeneratedBase = {
     },
     [253612] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -5925,7 +5733,6 @@ local GeneratedBase = {
     },
     [253613] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -5935,7 +5742,6 @@ local GeneratedBase = {
     },
     [253704] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -5945,7 +5751,6 @@ local GeneratedBase = {
     },
     [253705] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -6097,28 +5902,24 @@ local GeneratedBase = {
   [253227] = {
     [246108] = {
       price = 20000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [246425] = {
       price = 4000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [246427] = {
       price = 10000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [246428] = {
       price = 15000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
@@ -6127,14 +5928,12 @@ local GeneratedBase = {
   [253232] = {
     [246411] = {
       price = 7000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [246412] = {
       price = 4500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
@@ -6143,56 +5942,48 @@ local GeneratedBase = {
   [253235] = {
     [245426] = {
       price = 7000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [245427] = {
       price = 12000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [246426] = {
       price = 6000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [246490] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [246491] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [252010] = {
       price = 4500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
     },
     [256333] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
       costBuild = "12.0.7.68974",
     },
     [256425] = {
       price = 3500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
       costBuild = "12.0.7.68974",
@@ -6204,7 +5995,7 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 500}},
       isUsable = false,
       displayOrder = 1,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [238860] = {
       price = 0,
@@ -6218,21 +6009,21 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 250}},
       isUsable = false,
       displayOrder = 3,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [245261] = {
       price = 7000000,
       currencies = {{id = 1220, amount = 300}},
       isUsable = false,
       displayOrder = 4,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [245697] = {
       price = 0,
       currencies = {{id = 1220, amount = 300}},
       isUsable = true,
       displayOrder = 5,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [245700] = {
       price = 0,
@@ -6246,7 +6037,7 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 200}},
       isUsable = true,
       displayOrder = 7,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [245703] = {
       price = 0,
@@ -6267,14 +6058,14 @@ local GeneratedBase = {
       currencies = {{id = 1220, amount = 150}},
       isUsable = false,
       displayOrder = 10,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
     [264168] = {
       price = 5000000,
       currencies = {{id = 1220, amount = 250}},
       isUsable = false,
       displayOrder = 11,
-      costBuild = "12.1.0.69299",
+      costBuild = "12.1.5.70391",
     },
   },
   [253434] = {
@@ -6289,7 +6080,6 @@ local GeneratedBase = {
   [253596] = {
     [244347] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6297,7 +6087,6 @@ local GeneratedBase = {
     },
     [245991] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6305,7 +6094,6 @@ local GeneratedBase = {
     },
     [245993] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6313,7 +6101,6 @@ local GeneratedBase = {
     },
     [252042] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6321,7 +6108,6 @@ local GeneratedBase = {
     },
     [253396] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6329,7 +6115,6 @@ local GeneratedBase = {
     },
     [253703] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6337,7 +6122,6 @@ local GeneratedBase = {
     },
     [255652] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6345,7 +6129,6 @@ local GeneratedBase = {
     },
     [255712] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6353,7 +6136,6 @@ local GeneratedBase = {
     },
     [256361] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6361,7 +6143,6 @@ local GeneratedBase = {
     },
     [256684] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6369,7 +6150,6 @@ local GeneratedBase = {
     },
     [258540] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6386,7 +6166,6 @@ local GeneratedBase = {
     },
     [263876] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6394,7 +6173,6 @@ local GeneratedBase = {
     },
     [267205] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6402,7 +6180,6 @@ local GeneratedBase = {
     },
     [267355] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6410,7 +6187,6 @@ local GeneratedBase = {
     },
     [267435] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6418,7 +6194,6 @@ local GeneratedBase = {
     },
     [268943] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6426,7 +6201,6 @@ local GeneratedBase = {
     },
     [272129] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6434,7 +6208,6 @@ local GeneratedBase = {
     },
     [272142] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6442,7 +6215,6 @@ local GeneratedBase = {
     },
     [278696] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6450,7 +6222,6 @@ local GeneratedBase = {
     },
     [278701] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 274481, amount = 100}},
       gated = true,
       isUsable = true,
@@ -6530,7 +6301,6 @@ local GeneratedBase = {
     },
     [247763] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 2}},
       isUsable = true,
       displayOrder = 14,
@@ -6538,7 +6308,6 @@ local GeneratedBase = {
     },
     [247765] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 2}},
       isUsable = true,
       displayOrder = 15,
@@ -6546,7 +6315,6 @@ local GeneratedBase = {
     },
     [247766] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 2}},
       isUsable = true,
       displayOrder = 16,
@@ -6554,7 +6322,6 @@ local GeneratedBase = {
     },
     [247768] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 2}},
       isUsable = true,
       displayOrder = 17,
@@ -6562,7 +6329,6 @@ local GeneratedBase = {
     },
     [247769] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 2}},
       isUsable = true,
       displayOrder = 18,
@@ -6570,7 +6336,6 @@ local GeneratedBase = {
     },
     [247770] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 1}},
       isUsable = true,
       displayOrder = 13,
@@ -6671,7 +6436,6 @@ local GeneratedBase = {
     },
     [247763] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 2}},
       isUsable = false,
       displayOrder = 15,
@@ -6679,7 +6443,6 @@ local GeneratedBase = {
     },
     [247765] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 2}},
       isUsable = false,
       displayOrder = 16,
@@ -6687,7 +6450,6 @@ local GeneratedBase = {
     },
     [247766] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 2}},
       isUsable = false,
       displayOrder = 17,
@@ -6695,7 +6457,6 @@ local GeneratedBase = {
     },
     [247768] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 2}},
       isUsable = false,
       displayOrder = 18,
@@ -6703,7 +6464,6 @@ local GeneratedBase = {
     },
     [247769] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 2}},
       isUsable = false,
       displayOrder = 19,
@@ -6711,7 +6471,6 @@ local GeneratedBase = {
     },
     [247770] = {
       price = 0,
-      currencies = {},
       itemCosts = {{itemID = 137642, amount = 1}},
       isUsable = false,
       displayOrder = 14,
@@ -6757,7 +6516,6 @@ local GeneratedBase = {
       price = 0,
       currencies = {{id = 3316, amount = 250}},
       isUsable = true,
-      isPurchasable = false,
       merchantSlot = 9,
       hasExtendedCost = true,
       displayOrder = 3,
@@ -6886,6 +6644,7 @@ local GeneratedBase = {
       currencies = {{id = 1155, amount = 125}},
       isUsable = true,
       displayOrder = 2,
+      costBuild = "12.1.5.70391",
     },
   },
   [255114] = {
@@ -7123,7 +6882,6 @@ local GeneratedBase = {
   [255203] = {
     [235633] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -7133,7 +6891,6 @@ local GeneratedBase = {
     },
     [235675] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 58,
@@ -7143,7 +6900,6 @@ local GeneratedBase = {
     },
     [235677] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 65,
@@ -7153,7 +6909,6 @@ local GeneratedBase = {
     },
     [236675] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 41,
@@ -7163,7 +6918,6 @@ local GeneratedBase = {
     },
     [236676] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 40,
@@ -7173,7 +6927,6 @@ local GeneratedBase = {
     },
     [236677] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 42,
@@ -7183,7 +6936,6 @@ local GeneratedBase = {
     },
     [236678] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 39,
@@ -7193,7 +6945,6 @@ local GeneratedBase = {
     },
     [239075] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 64,
@@ -7203,7 +6954,6 @@ local GeneratedBase = {
     },
     [242255] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 38,
@@ -7213,7 +6963,6 @@ local GeneratedBase = {
     },
     [244530] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 47,
@@ -7223,7 +6972,6 @@ local GeneratedBase = {
     },
     [244531] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 46,
@@ -7233,7 +6981,6 @@ local GeneratedBase = {
     },
     [244664] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 59,
@@ -7243,7 +6990,6 @@ local GeneratedBase = {
     },
     [244665] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -7253,7 +6999,6 @@ local GeneratedBase = {
     },
     [244666] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 9,
@@ -7263,7 +7008,6 @@ local GeneratedBase = {
     },
     [245267] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -7273,7 +7017,6 @@ local GeneratedBase = {
     },
     [245268] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -7283,7 +7026,6 @@ local GeneratedBase = {
     },
     [245334] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 60,
@@ -7293,7 +7035,6 @@ local GeneratedBase = {
     },
     [245335] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 10,
@@ -7303,7 +7044,6 @@ local GeneratedBase = {
     },
     [245336] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 49,
@@ -7313,7 +7053,6 @@ local GeneratedBase = {
     },
     [245352] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 51,
@@ -7323,7 +7062,6 @@ local GeneratedBase = {
     },
     [245353] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 20,
@@ -7333,7 +7071,6 @@ local GeneratedBase = {
     },
     [245354] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 63,
@@ -7343,7 +7080,6 @@ local GeneratedBase = {
     },
     [245355] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 53,
@@ -7353,7 +7089,6 @@ local GeneratedBase = {
     },
     [245356] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 13,
@@ -7363,7 +7098,6 @@ local GeneratedBase = {
     },
     [245358] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 29,
@@ -7373,7 +7107,6 @@ local GeneratedBase = {
     },
     [245370] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 26,
@@ -7383,7 +7116,6 @@ local GeneratedBase = {
     },
     [245375] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 50,
@@ -7393,7 +7125,6 @@ local GeneratedBase = {
     },
     [245376] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 57,
@@ -7403,7 +7134,6 @@ local GeneratedBase = {
     },
     [245383] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -7413,7 +7143,6 @@ local GeneratedBase = {
     },
     [245384] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 55,
@@ -7423,7 +7152,6 @@ local GeneratedBase = {
     },
     [245392] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 54,
@@ -7433,7 +7161,6 @@ local GeneratedBase = {
     },
     [245393] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 23,
@@ -7443,7 +7170,6 @@ local GeneratedBase = {
     },
     [245394] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 21,
@@ -7453,7 +7179,6 @@ local GeneratedBase = {
     },
     [245395] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 22,
@@ -7463,7 +7188,6 @@ local GeneratedBase = {
     },
     [245547] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 61,
@@ -7473,7 +7197,6 @@ local GeneratedBase = {
     },
     [245548] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 15,
@@ -7483,7 +7206,6 @@ local GeneratedBase = {
     },
     [245556] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 16,
@@ -7493,7 +7215,6 @@ local GeneratedBase = {
     },
     [246101] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 31,
@@ -7503,7 +7224,6 @@ local GeneratedBase = {
     },
     [246103] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 30,
@@ -7513,7 +7233,6 @@ local GeneratedBase = {
     },
     [246106] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 62,
@@ -7523,7 +7242,6 @@ local GeneratedBase = {
     },
     [246243] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 37,
@@ -7533,7 +7251,6 @@ local GeneratedBase = {
     },
     [246245] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 44,
@@ -7543,7 +7260,6 @@ local GeneratedBase = {
     },
     [246246] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 43,
@@ -7553,7 +7269,6 @@ local GeneratedBase = {
     },
     [246247] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 45,
@@ -7563,7 +7278,6 @@ local GeneratedBase = {
     },
     [246248] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 36,
@@ -7573,7 +7287,6 @@ local GeneratedBase = {
     },
     [246502] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -7583,7 +7296,6 @@ local GeneratedBase = {
     },
     [246934] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 33,
@@ -7593,7 +7305,6 @@ local GeneratedBase = {
     },
     [246935] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 34,
@@ -7603,7 +7314,6 @@ local GeneratedBase = {
     },
     [250092] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 32,
@@ -7613,7 +7323,6 @@ local GeneratedBase = {
     },
     [252037] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -7623,7 +7332,6 @@ local GeneratedBase = {
     },
     [252038] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 52,
@@ -7633,7 +7341,6 @@ local GeneratedBase = {
     },
     [252417] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 24,
@@ -7643,7 +7350,6 @@ local GeneratedBase = {
     },
     [252659] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 12,
@@ -7653,7 +7359,6 @@ local GeneratedBase = {
     },
     [253589] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 28,
@@ -7663,7 +7368,6 @@ local GeneratedBase = {
     },
     [253592] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 56,
@@ -7673,7 +7377,6 @@ local GeneratedBase = {
     },
     [253593] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 48,
@@ -7683,7 +7386,6 @@ local GeneratedBase = {
     },
     [258570] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 25,
@@ -7693,7 +7395,6 @@ local GeneratedBase = {
     },
     [258670] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 11,
@@ -7703,7 +7404,6 @@ local GeneratedBase = {
     },
     [262962] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -7713,7 +7413,6 @@ local GeneratedBase = {
     },
     [266233] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 27,
@@ -7723,7 +7422,6 @@ local GeneratedBase = {
     },
     [266249] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 14,
@@ -7733,7 +7431,6 @@ local GeneratedBase = {
     },
     [266250] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 17,
@@ -7743,7 +7440,6 @@ local GeneratedBase = {
     },
     [268029] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 19,
@@ -7753,7 +7449,6 @@ local GeneratedBase = {
     },
     [268030] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 18,
@@ -7763,7 +7458,6 @@ local GeneratedBase = {
     },
     [272359] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 35,
@@ -7775,7 +7469,6 @@ local GeneratedBase = {
   [255213] = {
     [235523] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 55,
@@ -7785,7 +7478,6 @@ local GeneratedBase = {
     },
     [242951] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 57,
@@ -7795,7 +7487,6 @@ local GeneratedBase = {
     },
     [243334] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 38,
@@ -7805,7 +7496,6 @@ local GeneratedBase = {
     },
     [244667] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 39,
@@ -7815,7 +7505,6 @@ local GeneratedBase = {
     },
     [245357] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 22,
@@ -7825,7 +7514,6 @@ local GeneratedBase = {
     },
     [245359] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 26,
@@ -7835,7 +7523,6 @@ local GeneratedBase = {
     },
     [245360] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 42,
@@ -7845,7 +7532,6 @@ local GeneratedBase = {
     },
     [245365] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 9,
@@ -7855,7 +7541,6 @@ local GeneratedBase = {
     },
     [245366] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 44,
@@ -7865,7 +7550,6 @@ local GeneratedBase = {
     },
     [245367] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 45,
@@ -7875,7 +7559,6 @@ local GeneratedBase = {
     },
     [245368] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 46,
@@ -7885,7 +7568,6 @@ local GeneratedBase = {
     },
     [245372] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -7895,7 +7577,6 @@ local GeneratedBase = {
     },
     [245374] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 58,
@@ -7905,7 +7586,6 @@ local GeneratedBase = {
     },
     [245377] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 35,
@@ -7915,7 +7595,6 @@ local GeneratedBase = {
     },
     [245378] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 52,
@@ -7925,7 +7604,6 @@ local GeneratedBase = {
     },
     [245379] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 51,
@@ -7935,7 +7613,6 @@ local GeneratedBase = {
     },
     [245380] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 49,
@@ -7945,7 +7622,6 @@ local GeneratedBase = {
     },
     [245382] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 48,
@@ -7955,7 +7631,6 @@ local GeneratedBase = {
     },
     [245385] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 64,
@@ -7965,7 +7640,6 @@ local GeneratedBase = {
     },
     [245386] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 60,
@@ -7975,7 +7649,6 @@ local GeneratedBase = {
     },
     [245551] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 69,
@@ -7985,7 +7658,6 @@ local GeneratedBase = {
     },
     [245656] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 68,
@@ -7995,7 +7667,6 @@ local GeneratedBase = {
     },
     [245657] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 43,
@@ -8005,7 +7676,6 @@ local GeneratedBase = {
     },
     [245662] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -8015,7 +7685,6 @@ local GeneratedBase = {
     },
     [246102] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 24,
@@ -8025,7 +7694,6 @@ local GeneratedBase = {
     },
     [246104] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -8035,7 +7703,6 @@ local GeneratedBase = {
     },
     [246105] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 53,
@@ -8045,7 +7712,6 @@ local GeneratedBase = {
     },
     [246106] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 67,
@@ -8055,7 +7721,6 @@ local GeneratedBase = {
     },
     [246107] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 27,
@@ -8065,7 +7730,6 @@ local GeneratedBase = {
     },
     [246109] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 33,
@@ -8075,7 +7739,6 @@ local GeneratedBase = {
     },
     [246219] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 63,
@@ -8085,7 +7748,6 @@ local GeneratedBase = {
     },
     [246588] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 59,
@@ -8095,7 +7757,6 @@ local GeneratedBase = {
     },
     [246742] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 62,
@@ -8105,7 +7766,6 @@ local GeneratedBase = {
     },
     [246803] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -8115,7 +7775,6 @@ local GeneratedBase = {
     },
     [246870] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 10,
@@ -8125,7 +7784,6 @@ local GeneratedBase = {
     },
     [246871] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 23,
@@ -8135,7 +7793,6 @@ local GeneratedBase = {
     },
     [246872] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -8145,7 +7802,6 @@ local GeneratedBase = {
     },
     [246874] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 47,
@@ -8155,7 +7811,6 @@ local GeneratedBase = {
     },
     [246875] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 20,
@@ -8165,7 +7820,6 @@ local GeneratedBase = {
     },
     [246876] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 16,
@@ -8175,7 +7829,6 @@ local GeneratedBase = {
     },
     [246877] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 50,
@@ -8185,7 +7838,6 @@ local GeneratedBase = {
     },
     [248400] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 18,
@@ -8195,7 +7847,6 @@ local GeneratedBase = {
     },
     [249822] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 21,
@@ -8205,7 +7856,6 @@ local GeneratedBase = {
     },
     [249823] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 17,
@@ -8215,7 +7865,6 @@ local GeneratedBase = {
     },
     [250095] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 40,
@@ -8225,7 +7874,6 @@ local GeneratedBase = {
     },
     [250249] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 14,
@@ -8235,7 +7883,6 @@ local GeneratedBase = {
     },
     [250250] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 41,
@@ -8245,7 +7892,6 @@ local GeneratedBase = {
     },
     [250251] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 61,
@@ -8255,7 +7901,6 @@ local GeneratedBase = {
     },
     [250252] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 25,
@@ -8265,7 +7910,6 @@ local GeneratedBase = {
     },
     [252004] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 65,
@@ -8275,7 +7919,6 @@ local GeneratedBase = {
     },
     [252005] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 66,
@@ -8285,7 +7928,6 @@ local GeneratedBase = {
     },
     [252006] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 11,
@@ -8295,7 +7937,6 @@ local GeneratedBase = {
     },
     [252007] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 28,
@@ -8305,7 +7946,6 @@ local GeneratedBase = {
     },
     [252407] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 13,
@@ -8315,7 +7955,6 @@ local GeneratedBase = {
     },
     [252408] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 29,
@@ -8325,7 +7964,6 @@ local GeneratedBase = {
     },
     [252409] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 31,
@@ -8335,7 +7973,6 @@ local GeneratedBase = {
     },
     [252410] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 12,
@@ -8345,7 +7982,6 @@ local GeneratedBase = {
     },
     [252412] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 32,
@@ -8355,7 +7991,6 @@ local GeneratedBase = {
     },
     [252414] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -8365,7 +8000,6 @@ local GeneratedBase = {
     },
     [252416] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 30,
@@ -8375,7 +8009,6 @@ local GeneratedBase = {
     },
     [253018] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 19,
@@ -8385,7 +8018,6 @@ local GeneratedBase = {
     },
     [253590] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -8395,7 +8027,6 @@ local GeneratedBase = {
     },
     [253707] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 34,
@@ -8405,7 +8036,6 @@ local GeneratedBase = {
     },
     [258565] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 37,
@@ -8415,7 +8045,6 @@ local GeneratedBase = {
     },
     [258566] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -8425,7 +8054,6 @@ local GeneratedBase = {
     },
     [258818] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 36,
@@ -8435,7 +8063,6 @@ local GeneratedBase = {
     },
     [258819] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 56,
@@ -8445,7 +8072,6 @@ local GeneratedBase = {
     },
     [263025] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 54,
@@ -8455,7 +8081,6 @@ local GeneratedBase = {
     },
     [267084] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 15,
@@ -8467,7 +8092,6 @@ local GeneratedBase = {
   [255216] = {
     [235994] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 37,
@@ -8477,7 +8101,6 @@ local GeneratedBase = {
     },
     [241617] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 17,
@@ -8487,7 +8110,6 @@ local GeneratedBase = {
     },
     [241618] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 20,
@@ -8497,7 +8119,6 @@ local GeneratedBase = {
     },
     [241620] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 26,
@@ -8507,7 +8128,6 @@ local GeneratedBase = {
     },
     [241621] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 50,
@@ -8517,7 +8137,6 @@ local GeneratedBase = {
     },
     [241622] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 39,
@@ -8527,7 +8146,6 @@ local GeneratedBase = {
     },
     [243242] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 11,
@@ -8537,7 +8155,6 @@ local GeneratedBase = {
     },
     [243243] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 40,
@@ -8547,19 +8164,16 @@ local GeneratedBase = {
     },
     [243337] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
     },
     [243338] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
     },
     [243495] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 19,
@@ -8569,7 +8183,6 @@ local GeneratedBase = {
     },
     [244781] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 25,
@@ -8579,7 +8192,6 @@ local GeneratedBase = {
     },
     [245575] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -8589,7 +8201,6 @@ local GeneratedBase = {
     },
     [245576] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -8599,7 +8210,6 @@ local GeneratedBase = {
     },
     [245578] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -8609,7 +8219,6 @@ local GeneratedBase = {
     },
     [245579] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -8619,7 +8228,6 @@ local GeneratedBase = {
     },
     [245581] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 47,
@@ -8629,7 +8237,6 @@ local GeneratedBase = {
     },
     [245582] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 44,
@@ -8639,7 +8246,6 @@ local GeneratedBase = {
     },
     [245583] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 45,
@@ -8649,7 +8255,6 @@ local GeneratedBase = {
     },
     [245649] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 43,
@@ -8659,7 +8264,6 @@ local GeneratedBase = {
     },
     [246249] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 42,
@@ -8669,7 +8273,6 @@ local GeneratedBase = {
     },
     [246250] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 46,
@@ -8679,7 +8282,6 @@ local GeneratedBase = {
     },
     [246251] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 49,
@@ -8689,7 +8291,6 @@ local GeneratedBase = {
     },
     [246252] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 41,
@@ -8699,7 +8300,6 @@ local GeneratedBase = {
     },
     [246253] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 48,
@@ -8709,7 +8309,6 @@ local GeneratedBase = {
     },
     [246254] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -8719,7 +8318,6 @@ local GeneratedBase = {
     },
     [246255] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -8729,7 +8327,6 @@ local GeneratedBase = {
     },
     [246256] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 9,
@@ -8739,7 +8336,6 @@ local GeneratedBase = {
     },
     [246257] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -8749,7 +8345,6 @@ local GeneratedBase = {
     },
     [246258] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -8759,7 +8354,6 @@ local GeneratedBase = {
     },
     [246431] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 24,
@@ -8769,7 +8363,6 @@ local GeneratedBase = {
     },
     [246691] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 34,
@@ -8779,7 +8372,6 @@ local GeneratedBase = {
     },
     [246711] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 21,
@@ -8789,7 +8381,6 @@ local GeneratedBase = {
     },
     [246961] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 22,
@@ -8799,7 +8390,6 @@ local GeneratedBase = {
     },
     [247501] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 12,
@@ -8809,7 +8399,6 @@ local GeneratedBase = {
     },
     [248760] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 36,
@@ -8819,7 +8408,6 @@ local GeneratedBase = {
     },
     [249558] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 27,
@@ -8829,7 +8417,6 @@ local GeneratedBase = {
     },
     [251981] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 14,
@@ -8839,7 +8426,6 @@ local GeneratedBase = {
     },
     [251982] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 32,
@@ -8849,7 +8435,6 @@ local GeneratedBase = {
     },
     [253180] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 13,
@@ -8859,7 +8444,6 @@ local GeneratedBase = {
     },
     [253181] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 31,
@@ -8869,7 +8453,6 @@ local GeneratedBase = {
     },
     [253441] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 33,
@@ -8879,7 +8462,6 @@ local GeneratedBase = {
     },
     [253479] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 51,
@@ -8889,7 +8471,6 @@ local GeneratedBase = {
     },
     [253490] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 15,
@@ -8899,7 +8480,6 @@ local GeneratedBase = {
     },
     [253493] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 10,
@@ -8909,7 +8489,6 @@ local GeneratedBase = {
     },
     [255650] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 23,
@@ -8919,7 +8498,6 @@ local GeneratedBase = {
     },
     [257690] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 18,
@@ -8929,7 +8507,6 @@ local GeneratedBase = {
     },
     [264169] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 35,
@@ -8939,7 +8516,6 @@ local GeneratedBase = {
     },
     [264352] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 30,
@@ -8949,7 +8525,6 @@ local GeneratedBase = {
     },
     [264353] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 29,
@@ -8959,7 +8534,6 @@ local GeneratedBase = {
     },
     [265653] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 16,
@@ -8969,7 +8543,6 @@ local GeneratedBase = {
     },
     [265654] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 28,
@@ -8979,7 +8552,6 @@ local GeneratedBase = {
     },
     [267075] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 38,
@@ -8991,7 +8563,6 @@ local GeneratedBase = {
   [255218] = {
     [241623] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -9001,7 +8572,6 @@ local GeneratedBase = {
     },
     [243088] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 14,
@@ -9011,7 +8581,6 @@ local GeneratedBase = {
     },
     [244118] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 13,
@@ -9021,7 +8590,6 @@ local GeneratedBase = {
     },
     [244169] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -9031,7 +8599,6 @@ local GeneratedBase = {
     },
     [244780] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -9041,7 +8608,6 @@ local GeneratedBase = {
     },
     [244782] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -9051,7 +8617,6 @@ local GeneratedBase = {
     },
     [247502] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 10,
@@ -9061,7 +8626,6 @@ local GeneratedBase = {
     },
     [248658] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 9,
@@ -9071,7 +8635,6 @@ local GeneratedBase = {
     },
     [253437] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -9081,7 +8644,6 @@ local GeneratedBase = {
     },
     [253439] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -9091,7 +8653,6 @@ local GeneratedBase = {
     },
     [253495] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 11,
@@ -9101,7 +8662,6 @@ local GeneratedBase = {
     },
     [257691] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 12,
@@ -9111,7 +8671,6 @@ local GeneratedBase = {
     },
     [257692] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -9121,7 +8680,6 @@ local GeneratedBase = {
     },
     [267202] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -9133,7 +8691,6 @@ local GeneratedBase = {
   [255221] = {
     [245298] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 35,
@@ -9143,7 +8700,6 @@ local GeneratedBase = {
     },
     [245299] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 29,
@@ -9153,7 +8709,6 @@ local GeneratedBase = {
     },
     [245300] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -9163,7 +8718,6 @@ local GeneratedBase = {
     },
     [245327] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -9173,7 +8727,6 @@ local GeneratedBase = {
     },
     [245328] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 31,
@@ -9183,7 +8736,6 @@ local GeneratedBase = {
     },
     [245329] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 32,
@@ -9193,7 +8745,6 @@ local GeneratedBase = {
     },
     [245369] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 24,
@@ -9203,7 +8754,6 @@ local GeneratedBase = {
     },
     [245371] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -9213,7 +8763,6 @@ local GeneratedBase = {
     },
     [245658] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 15,
@@ -9223,7 +8772,6 @@ local GeneratedBase = {
     },
     [245659] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 12,
@@ -9233,7 +8781,6 @@ local GeneratedBase = {
     },
     [245660] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 14,
@@ -9243,7 +8790,6 @@ local GeneratedBase = {
     },
     [245661] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 13,
@@ -9253,7 +8799,6 @@ local GeneratedBase = {
     },
     [248337] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 43,
@@ -9263,7 +8808,6 @@ local GeneratedBase = {
     },
     [248338] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 37,
@@ -9273,7 +8817,6 @@ local GeneratedBase = {
     },
     [248339] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 42,
@@ -9283,7 +8826,6 @@ local GeneratedBase = {
     },
     [248635] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 19,
@@ -9293,7 +8835,6 @@ local GeneratedBase = {
     },
     [248639] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 26,
@@ -9303,7 +8844,6 @@ local GeneratedBase = {
     },
     [248640] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -9313,7 +8853,6 @@ local GeneratedBase = {
     },
     [248641] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -9323,7 +8862,6 @@ local GeneratedBase = {
     },
     [248642] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -9333,7 +8871,6 @@ local GeneratedBase = {
     },
     [248643] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 9,
@@ -9343,7 +8880,6 @@ local GeneratedBase = {
     },
     [248644] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 33,
@@ -9353,7 +8889,6 @@ local GeneratedBase = {
     },
     [248645] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 28,
@@ -9363,7 +8898,6 @@ local GeneratedBase = {
     },
     [248646] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 30,
@@ -9373,7 +8907,6 @@ local GeneratedBase = {
     },
     [248647] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 22,
@@ -9383,7 +8916,6 @@ local GeneratedBase = {
     },
     [248648] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -9393,7 +8925,6 @@ local GeneratedBase = {
     },
     [248649] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 36,
@@ -9403,7 +8934,6 @@ local GeneratedBase = {
     },
     [248802] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 16,
@@ -9413,7 +8943,6 @@ local GeneratedBase = {
     },
     [248803] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 17,
@@ -9423,7 +8952,6 @@ local GeneratedBase = {
     },
     [248811] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 18,
@@ -9433,7 +8961,6 @@ local GeneratedBase = {
     },
     [255644] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 10,
@@ -9443,7 +8970,6 @@ local GeneratedBase = {
     },
     [255646] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 20,
@@ -9453,7 +8979,6 @@ local GeneratedBase = {
     },
     [258658] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 11,
@@ -9463,7 +8988,6 @@ local GeneratedBase = {
     },
     [258659] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 21,
@@ -9473,7 +8997,6 @@ local GeneratedBase = {
     },
     [266239] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 27,
@@ -9483,7 +9006,6 @@ local GeneratedBase = {
     },
     [266240] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 23,
@@ -9493,7 +9015,6 @@ local GeneratedBase = {
     },
     [266241] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -9503,7 +9024,6 @@ local GeneratedBase = {
     },
     [266242] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 25,
@@ -9513,7 +9033,6 @@ local GeneratedBase = {
     },
     [266243] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 34,
@@ -9523,7 +9042,6 @@ local GeneratedBase = {
     },
     [266244] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 41,
@@ -9533,7 +9051,6 @@ local GeneratedBase = {
     },
     [266245] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 40,
@@ -9543,7 +9060,6 @@ local GeneratedBase = {
     },
     [266443] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 39,
@@ -9553,7 +9069,6 @@ local GeneratedBase = {
     },
     [266444] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 38,
@@ -9565,7 +9080,6 @@ local GeneratedBase = {
   [255222] = {
     [236653] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 33,
@@ -9575,7 +9089,6 @@ local GeneratedBase = {
     },
     [236654] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 32,
@@ -9585,7 +9098,6 @@ local GeneratedBase = {
     },
     [236655] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 34,
@@ -9595,7 +9107,6 @@ local GeneratedBase = {
     },
     [236666] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 38,
@@ -9605,7 +9116,6 @@ local GeneratedBase = {
     },
     [236667] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 41,
@@ -9615,7 +9125,6 @@ local GeneratedBase = {
     },
     [244533] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 13,
@@ -9625,7 +9134,6 @@ local GeneratedBase = {
     },
     [244534] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 14,
@@ -9635,7 +9143,6 @@ local GeneratedBase = {
     },
     [244661] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 73,
@@ -9645,7 +9152,6 @@ local GeneratedBase = {
     },
     [244662] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -9655,7 +9161,6 @@ local GeneratedBase = {
     },
     [244663] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 20,
@@ -9665,13 +9170,12 @@ local GeneratedBase = {
     },
     [244778] = {
       price = 200,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
+      costBuild = "12.1.5.70391",
     },
     [245264] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 63,
@@ -9681,7 +9185,6 @@ local GeneratedBase = {
     },
     [245265] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 72,
@@ -9691,7 +9194,6 @@ local GeneratedBase = {
     },
     [245266] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 17,
@@ -9701,7 +9203,6 @@ local GeneratedBase = {
     },
     [245393] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 46,
@@ -9711,7 +9212,6 @@ local GeneratedBase = {
     },
     [245394] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 44,
@@ -9721,7 +9221,6 @@ local GeneratedBase = {
     },
     [245395] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 45,
@@ -9731,7 +9230,6 @@ local GeneratedBase = {
     },
     [245398] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 77,
@@ -9741,7 +9239,6 @@ local GeneratedBase = {
     },
     [245532] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 31,
@@ -9751,7 +9248,6 @@ local GeneratedBase = {
     },
     [245545] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 36,
@@ -9761,7 +9257,6 @@ local GeneratedBase = {
     },
     [245555] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 42,
@@ -9771,7 +9266,6 @@ local GeneratedBase = {
     },
     [245680] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 30,
@@ -9781,7 +9275,6 @@ local GeneratedBase = {
     },
     [246036] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 9,
@@ -9791,7 +9284,6 @@ local GeneratedBase = {
     },
     [246037] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 15,
@@ -9801,7 +9293,6 @@ local GeneratedBase = {
     },
     [246038] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 71,
@@ -9811,7 +9302,6 @@ local GeneratedBase = {
     },
     [246223] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -9821,7 +9311,6 @@ local GeneratedBase = {
     },
     [246224] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 19,
@@ -9831,7 +9320,6 @@ local GeneratedBase = {
     },
     [246225] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 65,
@@ -9841,7 +9329,6 @@ local GeneratedBase = {
     },
     [246259] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 29,
@@ -9851,7 +9338,6 @@ local GeneratedBase = {
     },
     [246260] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 39,
@@ -9861,7 +9347,6 @@ local GeneratedBase = {
     },
     [246261] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 35,
@@ -9871,7 +9356,6 @@ local GeneratedBase = {
     },
     [246262] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 40,
@@ -9881,7 +9365,6 @@ local GeneratedBase = {
     },
     [246263] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 27,
@@ -9891,7 +9374,6 @@ local GeneratedBase = {
     },
     [246587] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 64,
@@ -9901,7 +9383,6 @@ local GeneratedBase = {
     },
     [246607] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -9911,7 +9392,6 @@ local GeneratedBase = {
     },
     [246608] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 23,
@@ -9921,7 +9401,6 @@ local GeneratedBase = {
     },
     [246609] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 37,
@@ -9931,7 +9410,6 @@ local GeneratedBase = {
     },
     [246610] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 57,
@@ -9941,7 +9419,6 @@ local GeneratedBase = {
     },
     [246613] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 22,
@@ -9951,7 +9428,6 @@ local GeneratedBase = {
     },
     [246614] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 48,
@@ -9961,7 +9437,6 @@ local GeneratedBase = {
     },
     [246687] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 75,
@@ -9971,7 +9446,6 @@ local GeneratedBase = {
     },
     [246869] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 60,
@@ -9981,7 +9455,6 @@ local GeneratedBase = {
     },
     [246879] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 78,
@@ -9991,7 +9464,6 @@ local GeneratedBase = {
     },
     [247221] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 66,
@@ -10001,7 +9473,6 @@ local GeneratedBase = {
     },
     [248246] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 58,
@@ -10011,7 +9482,6 @@ local GeneratedBase = {
     },
     [250093] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 81,
@@ -10021,7 +9491,6 @@ local GeneratedBase = {
     },
     [250094] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -10031,7 +9500,6 @@ local GeneratedBase = {
     },
     [250691] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 82,
@@ -10041,7 +9509,6 @@ local GeneratedBase = {
     },
     [250692] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 47,
@@ -10051,7 +9518,6 @@ local GeneratedBase = {
     },
     [250913] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 68,
@@ -10061,7 +9527,6 @@ local GeneratedBase = {
     },
     [250920] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 11,
@@ -10071,7 +9536,6 @@ local GeneratedBase = {
     },
     [251639] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -10081,7 +9545,6 @@ local GeneratedBase = {
     },
     [251973] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -10091,7 +9554,6 @@ local GeneratedBase = {
     },
     [251974] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 76,
@@ -10101,7 +9563,6 @@ local GeneratedBase = {
     },
     [251975] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 80,
@@ -10111,7 +9572,6 @@ local GeneratedBase = {
     },
     [251976] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 84,
@@ -10121,7 +9581,6 @@ local GeneratedBase = {
     },
     [252657] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 74,
@@ -10131,7 +9590,6 @@ local GeneratedBase = {
     },
     [254316] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 67,
@@ -10141,7 +9599,6 @@ local GeneratedBase = {
     },
     [254395] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 56,
@@ -10151,7 +9608,6 @@ local GeneratedBase = {
     },
     [254396] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 53,
@@ -10161,7 +9617,6 @@ local GeneratedBase = {
     },
     [254397] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 61,
@@ -10171,7 +9626,6 @@ local GeneratedBase = {
     },
     [254398] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 50,
@@ -10181,7 +9635,6 @@ local GeneratedBase = {
     },
     [254399] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 54,
@@ -10191,7 +9644,6 @@ local GeneratedBase = {
     },
     [254560] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 69,
@@ -10201,7 +9653,6 @@ local GeneratedBase = {
     },
     [254678] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 52,
@@ -10211,7 +9662,6 @@ local GeneratedBase = {
     },
     [255706] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 51,
@@ -10221,7 +9671,6 @@ local GeneratedBase = {
     },
     [255707] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 25,
@@ -10231,7 +9680,6 @@ local GeneratedBase = {
     },
     [256050] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 55,
@@ -10241,7 +9689,6 @@ local GeneratedBase = {
     },
     [256329] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 59,
@@ -10251,7 +9698,6 @@ local GeneratedBase = {
     },
     [257389] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 16,
@@ -10261,7 +9707,6 @@ local GeneratedBase = {
     },
     [258148] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 28,
@@ -10271,7 +9716,6 @@ local GeneratedBase = {
     },
     [258664] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 83,
@@ -10281,7 +9725,6 @@ local GeneratedBase = {
     },
     [258665] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 70,
@@ -10291,7 +9734,6 @@ local GeneratedBase = {
     },
     [259464] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 62,
@@ -10301,7 +9743,6 @@ local GeneratedBase = {
     },
     [259465] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 26,
@@ -10311,7 +9752,6 @@ local GeneratedBase = {
     },
     [259466] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 18,
@@ -10321,7 +9761,6 @@ local GeneratedBase = {
     },
     [259467] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 79,
@@ -10331,7 +9770,6 @@ local GeneratedBase = {
     },
     [259468] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 43,
@@ -10341,7 +9779,6 @@ local GeneratedBase = {
     },
     [259469] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -10351,7 +9788,6 @@ local GeneratedBase = {
     },
     [259470] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 21,
@@ -10361,7 +9797,6 @@ local GeneratedBase = {
     },
     [265924] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 10,
@@ -10371,7 +9806,6 @@ local GeneratedBase = {
     },
     [265925] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 49,
@@ -10381,7 +9815,6 @@ local GeneratedBase = {
     },
     [265926] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 24,
@@ -10391,7 +9824,6 @@ local GeneratedBase = {
     },
     [267088] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 12,
@@ -10403,7 +9835,6 @@ local GeneratedBase = {
   [255228] = {
     [244532] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 34,
@@ -10413,7 +9844,6 @@ local GeneratedBase = {
     },
     [244535] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 43,
@@ -10423,7 +9853,6 @@ local GeneratedBase = {
     },
     [245533] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 33,
@@ -10433,7 +9862,6 @@ local GeneratedBase = {
     },
     [245546] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -10443,7 +9871,6 @@ local GeneratedBase = {
     },
     [246217] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 36,
@@ -10453,7 +9880,6 @@ local GeneratedBase = {
     },
     [246218] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -10463,7 +9889,6 @@ local GeneratedBase = {
     },
     [246220] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -10473,7 +9898,6 @@ local GeneratedBase = {
     },
     [246241] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 40,
@@ -10483,7 +9907,6 @@ local GeneratedBase = {
     },
     [246611] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 26,
@@ -10493,7 +9916,6 @@ local GeneratedBase = {
     },
     [246612] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 9,
@@ -10503,7 +9925,6 @@ local GeneratedBase = {
     },
     [246615] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 15,
@@ -10513,7 +9934,6 @@ local GeneratedBase = {
     },
     [246616] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 14,
@@ -10523,7 +9943,6 @@ local GeneratedBase = {
     },
     [246868] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 46,
@@ -10533,7 +9952,6 @@ local GeneratedBase = {
     },
     [246880] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -10543,7 +9961,6 @@ local GeneratedBase = {
     },
     [246881] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 13,
@@ -10553,7 +9970,6 @@ local GeneratedBase = {
     },
     [246882] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 10,
@@ -10563,7 +9979,6 @@ local GeneratedBase = {
     },
     [246883] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -10573,7 +9988,6 @@ local GeneratedBase = {
     },
     [246884] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 12,
@@ -10583,7 +9997,6 @@ local GeneratedBase = {
     },
     [249550] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 48,
@@ -10593,7 +10006,6 @@ local GeneratedBase = {
     },
     [251011] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 16,
@@ -10603,7 +10015,6 @@ local GeneratedBase = {
     },
     [251012] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 17,
@@ -10613,7 +10024,6 @@ local GeneratedBase = {
     },
     [251545] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 21,
@@ -10623,7 +10033,6 @@ local GeneratedBase = {
     },
     [251637] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 44,
@@ -10633,7 +10042,6 @@ local GeneratedBase = {
     },
     [251638] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -10643,7 +10051,6 @@ local GeneratedBase = {
     },
     [252008] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 32,
@@ -10653,7 +10060,6 @@ local GeneratedBase = {
     },
     [253019] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 18,
@@ -10663,7 +10069,6 @@ local GeneratedBase = {
     },
     [254893] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -10673,7 +10078,6 @@ local GeneratedBase = {
     },
     [255708] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 37,
@@ -10683,7 +10087,6 @@ local GeneratedBase = {
     },
     [255709] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 31,
@@ -10693,7 +10096,6 @@ local GeneratedBase = {
     },
     [256357] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 27,
@@ -10703,7 +10105,6 @@ local GeneratedBase = {
     },
     [257099] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 22,
@@ -10713,7 +10114,6 @@ local GeneratedBase = {
     },
     [258300] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 39,
@@ -10723,7 +10123,6 @@ local GeneratedBase = {
     },
     [258307] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 24,
@@ -10733,7 +10132,6 @@ local GeneratedBase = {
     },
     [258663] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 28,
@@ -10743,7 +10141,6 @@ local GeneratedBase = {
     },
     [260486] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -10753,7 +10150,6 @@ local GeneratedBase = {
     },
     [260487] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 23,
@@ -10763,7 +10159,6 @@ local GeneratedBase = {
     },
     [260488] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 38,
@@ -10773,7 +10168,6 @@ local GeneratedBase = {
     },
     [263031] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 45,
@@ -10783,7 +10177,6 @@ local GeneratedBase = {
     },
     [263032] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 25,
@@ -10793,7 +10186,6 @@ local GeneratedBase = {
     },
     [263581] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 30,
@@ -10803,7 +10195,6 @@ local GeneratedBase = {
     },
     [263582] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 29,
@@ -10813,7 +10204,6 @@ local GeneratedBase = {
     },
     [263583] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 41,
@@ -10823,7 +10213,6 @@ local GeneratedBase = {
     },
     [263584] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 20,
@@ -10833,7 +10222,6 @@ local GeneratedBase = {
     },
     [267083] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 19,
@@ -10843,7 +10231,6 @@ local GeneratedBase = {
     },
     [267616] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 11,
@@ -10853,7 +10240,6 @@ local GeneratedBase = {
     },
     [268026] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 35,
@@ -10863,7 +10249,6 @@ local GeneratedBase = {
     },
     [268027] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 47,
@@ -10873,7 +10258,6 @@ local GeneratedBase = {
     },
     [268028] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 42,
@@ -10885,7 +10269,6 @@ local GeneratedBase = {
   [255230] = {
     [248337] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 32,
@@ -10895,7 +10278,6 @@ local GeneratedBase = {
     },
     [248338] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 26,
@@ -10905,7 +10287,6 @@ local GeneratedBase = {
     },
     [248339] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 31,
@@ -10915,7 +10296,6 @@ local GeneratedBase = {
     },
     [248625] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 16,
@@ -10925,7 +10305,6 @@ local GeneratedBase = {
     },
     [248626] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 12,
@@ -10935,7 +10314,6 @@ local GeneratedBase = {
     },
     [248627] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 17,
@@ -10945,7 +10323,6 @@ local GeneratedBase = {
     },
     [248628] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 15,
@@ -10955,7 +10332,6 @@ local GeneratedBase = {
     },
     [248629] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -10965,7 +10341,6 @@ local GeneratedBase = {
     },
     [248630] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -10975,7 +10350,6 @@ local GeneratedBase = {
     },
     [248631] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -10985,7 +10359,6 @@ local GeneratedBase = {
     },
     [248632] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -10995,7 +10368,6 @@ local GeneratedBase = {
     },
     [248633] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -11005,7 +10377,6 @@ local GeneratedBase = {
     },
     [248634] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 9,
@@ -11015,7 +10386,6 @@ local GeneratedBase = {
     },
     [248636] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 14,
@@ -11025,7 +10395,6 @@ local GeneratedBase = {
     },
     [248637] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 25,
@@ -11035,7 +10404,6 @@ local GeneratedBase = {
     },
     [248638] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -11045,7 +10413,6 @@ local GeneratedBase = {
     },
     [248650] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 13,
@@ -11055,7 +10422,6 @@ local GeneratedBase = {
     },
     [257359] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 21,
@@ -11065,7 +10431,6 @@ local GeneratedBase = {
     },
     [257388] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 22,
@@ -11075,7 +10440,6 @@ local GeneratedBase = {
     },
     [257390] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 23,
@@ -11085,7 +10449,6 @@ local GeneratedBase = {
     },
     [257392] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 24,
@@ -11095,7 +10458,6 @@ local GeneratedBase = {
     },
     [260701] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 18,
@@ -11105,7 +10467,6 @@ local GeneratedBase = {
     },
     [260702] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -11115,7 +10476,6 @@ local GeneratedBase = {
     },
     [266234] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 20,
@@ -11125,7 +10485,6 @@ local GeneratedBase = {
     },
     [266235] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 11,
@@ -11135,7 +10494,6 @@ local GeneratedBase = {
     },
     [266236] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 10,
@@ -11145,7 +10503,6 @@ local GeneratedBase = {
     },
     [266237] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 19,
@@ -11155,7 +10512,6 @@ local GeneratedBase = {
     },
     [266238] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -11165,7 +10521,6 @@ local GeneratedBase = {
     },
     [266244] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 30,
@@ -11175,7 +10530,6 @@ local GeneratedBase = {
     },
     [266245] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 29,
@@ -11185,7 +10539,6 @@ local GeneratedBase = {
     },
     [266443] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 28,
@@ -11195,7 +10548,6 @@ local GeneratedBase = {
     },
     [266444] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 27,
@@ -11207,581 +10559,498 @@ local GeneratedBase = {
   [255278] = {
     [236653] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [236654] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [236655] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [236666] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [236667] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [244533] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
     },
     [244534] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
       costBuild = "12.0.7.68974",
     },
     [244661] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
       costBuild = "12.0.7.68974",
     },
     [244662] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
       costBuild = "12.0.7.68974",
     },
     [244663] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
       costBuild = "12.0.7.68974",
     },
     [245264] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
       costBuild = "12.0.7.68974",
     },
     [245265] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
       costBuild = "12.0.7.68974",
     },
     [245266] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 13,
       costBuild = "12.0.7.68974",
     },
     [245393] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 14,
       costBuild = "12.0.7.68974",
     },
     [245394] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 15,
       costBuild = "12.0.7.68974",
     },
     [245395] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 16,
       costBuild = "12.0.7.68974",
     },
     [245398] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 17,
       costBuild = "12.0.7.68974",
     },
     [245532] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 18,
       costBuild = "12.0.7.68974",
     },
     [245545] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 19,
       costBuild = "12.0.7.68974",
     },
     [245555] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 20,
       costBuild = "12.0.7.68974",
     },
     [245680] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 21,
       costBuild = "12.0.7.68974",
     },
     [246036] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 22,
       costBuild = "12.0.7.68974",
     },
     [246037] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 23,
       costBuild = "12.0.7.68974",
     },
     [246038] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 24,
       costBuild = "12.0.7.68974",
     },
     [246223] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 25,
       costBuild = "12.0.7.68974",
     },
     [246224] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 26,
       costBuild = "12.0.7.68974",
     },
     [246225] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 27,
       costBuild = "12.0.7.68974",
     },
     [246259] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 28,
       costBuild = "12.0.7.68974",
     },
     [246260] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 29,
       costBuild = "12.0.7.68974",
     },
     [246261] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 30,
       costBuild = "12.0.7.68974",
     },
     [246262] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 31,
       costBuild = "12.0.7.68974",
     },
     [246263] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 32,
       costBuild = "12.0.7.68974",
     },
     [246587] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 33,
       costBuild = "12.0.7.68974",
     },
     [246607] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 34,
       costBuild = "12.0.7.68974",
     },
     [246608] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 35,
       costBuild = "12.0.7.68974",
     },
     [246609] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 36,
       costBuild = "12.0.7.68974",
     },
     [246610] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 37,
       costBuild = "12.0.7.68974",
     },
     [246613] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 38,
       costBuild = "12.0.7.68974",
     },
     [246614] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 39,
       costBuild = "12.0.7.68974",
     },
     [246687] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 40,
       costBuild = "12.0.7.68974",
     },
     [246869] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 41,
       costBuild = "12.0.7.68974",
     },
     [246879] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 42,
       costBuild = "12.0.7.68974",
     },
     [247221] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 43,
       costBuild = "12.0.7.68974",
     },
     [248246] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 44,
       costBuild = "12.0.7.68974",
     },
     [250093] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 45,
       costBuild = "12.0.7.68974",
     },
     [250094] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 46,
       costBuild = "12.0.7.68974",
     },
     [250691] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 60,
       costBuild = "12.0.7.68974",
     },
     [250692] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 61,
       costBuild = "12.0.7.68974",
     },
     [250913] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 47,
       costBuild = "12.0.7.68974",
     },
     [250920] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 48,
       costBuild = "12.0.7.68974",
     },
     [251639] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 49,
       costBuild = "12.0.7.68974",
     },
     [251973] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 50,
       costBuild = "12.0.7.68974",
     },
     [251974] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 51,
       costBuild = "12.0.7.68974",
     },
     [251975] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 52,
       costBuild = "12.0.7.68974",
     },
     [251976] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 53,
       costBuild = "12.0.7.68974",
     },
     [252657] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 54,
       costBuild = "12.0.7.68974",
     },
     [254316] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 55,
       costBuild = "12.0.7.68974",
     },
     [254395] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 62,
       costBuild = "12.0.7.68974",
     },
     [254396] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 63,
       costBuild = "12.0.7.68974",
     },
     [254397] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 64,
       costBuild = "12.0.7.68974",
     },
     [254398] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 65,
       costBuild = "12.0.7.68974",
     },
     [254399] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 66,
       costBuild = "12.0.7.68974",
     },
     [254560] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 56,
       costBuild = "12.0.7.68974",
     },
     [254678] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 67,
       costBuild = "12.0.7.68974",
     },
     [255706] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 68,
       costBuild = "12.0.7.68974",
     },
     [255707] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 69,
       costBuild = "12.0.7.68974",
     },
     [256050] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 57,
       costBuild = "12.0.7.68974",
     },
     [256329] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 70,
       costBuild = "12.0.7.68974",
     },
     [257389] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 58,
       costBuild = "12.0.7.68974",
     },
     [258148] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 59,
       costBuild = "12.0.7.68974",
     },
     [258664] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 71,
       costBuild = "12.0.7.68974",
     },
     [258665] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 72,
       costBuild = "12.0.7.68974",
     },
     [259464] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 73,
       costBuild = "12.0.7.68974",
     },
     [259465] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 74,
       costBuild = "12.0.7.68974",
     },
     [259466] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 75,
       costBuild = "12.0.7.68974",
     },
     [259467] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 76,
       costBuild = "12.0.7.68974",
     },
     [259468] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 77,
       costBuild = "12.0.7.68974",
     },
     [259469] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 78,
       costBuild = "12.0.7.68974",
     },
     [259470] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 79,
       costBuild = "12.0.7.68974",
     },
     [265924] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 80,
       costBuild = "12.0.7.68974",
     },
     [265925] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 81,
       costBuild = "12.0.7.68974",
     },
     [265926] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 82,
       costBuild = "12.0.7.68974",
     },
     [267088] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 83,
       costBuild = "12.0.7.68974",
@@ -11790,336 +11059,288 @@ local GeneratedBase = {
   [255297] = {
     [244532] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [244535] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [245533] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [245546] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [246217] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [246218] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
     },
     [246220] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
       costBuild = "12.0.7.68974",
     },
     [246241] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
       costBuild = "12.0.7.68974",
     },
     [246611] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
       costBuild = "12.0.7.68974",
     },
     [246612] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
       costBuild = "12.0.7.68974",
     },
     [246615] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
       costBuild = "12.0.7.68974",
     },
     [246616] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
       costBuild = "12.0.7.68974",
     },
     [246868] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 13,
       costBuild = "12.0.7.68974",
     },
     [246880] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 14,
       costBuild = "12.0.7.68974",
     },
     [246881] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 15,
       costBuild = "12.0.7.68974",
     },
     [246882] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 16,
       costBuild = "12.0.7.68974",
     },
     [246883] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 17,
       costBuild = "12.0.7.68974",
     },
     [246884] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 18,
       costBuild = "12.0.7.68974",
     },
     [249550] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 19,
       costBuild = "12.0.7.68974",
     },
     [251011] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 27,
       costBuild = "12.0.7.68974",
     },
     [251012] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 28,
       costBuild = "12.0.7.68974",
     },
     [251545] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 20,
       costBuild = "12.0.7.68974",
     },
     [251637] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 21,
       costBuild = "12.0.7.68974",
     },
     [251638] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 22,
       costBuild = "12.0.7.68974",
     },
     [252008] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 29,
       costBuild = "12.0.7.68974",
     },
     [253019] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 30,
       costBuild = "12.0.7.68974",
     },
     [254893] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 23,
       costBuild = "12.0.7.68974",
     },
     [255708] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 24,
       costBuild = "12.0.7.68974",
     },
     [255709] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 31,
       costBuild = "12.0.7.68974",
     },
     [256357] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 25,
       costBuild = "12.0.7.68974",
     },
     [257099] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 26,
       costBuild = "12.0.7.68974",
     },
     [258300] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 32,
       costBuild = "12.0.7.68974",
     },
     [258307] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 33,
       costBuild = "12.0.7.68974",
     },
     [258663] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 34,
       costBuild = "12.0.7.68974",
     },
     [260486] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 35,
       costBuild = "12.0.7.68974",
     },
     [260487] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 36,
       costBuild = "12.0.7.68974",
     },
     [260488] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 37,
       costBuild = "12.0.7.68974",
     },
     [263031] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 38,
       costBuild = "12.0.7.68974",
     },
     [263032] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 39,
       costBuild = "12.0.7.68974",
     },
     [263581] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 40,
       costBuild = "12.0.7.68974",
     },
     [263582] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 41,
       costBuild = "12.0.7.68974",
     },
     [263583] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 42,
       costBuild = "12.0.7.68974",
     },
     [263584] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 43,
       costBuild = "12.0.7.68974",
     },
     [267083] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 44,
       costBuild = "12.0.7.68974",
     },
     [267616] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 45,
       costBuild = "12.0.7.68974",
     },
     [268026] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 46,
       costBuild = "12.0.7.68974",
     },
     [268027] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 47,
       costBuild = "12.0.7.68974",
     },
     [268028] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 48,
       costBuild = "12.0.7.68974",
@@ -12128,369 +11349,316 @@ local GeneratedBase = {
   [255298] = {
     [235994] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [241617] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [241618] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [241620] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [241621] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [241622] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
     },
     [243242] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
       costBuild = "12.0.7.68974",
     },
     [243243] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
       costBuild = "12.0.7.68974",
     },
     [243337] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
     },
     [243338] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
     },
     [243495] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
       costBuild = "12.0.7.68974",
     },
     [244781] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
       costBuild = "12.0.7.68974",
     },
     [245575] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
       costBuild = "12.0.7.68974",
     },
     [245576] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
       costBuild = "12.0.7.68974",
     },
     [245578] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 13,
       costBuild = "12.0.7.68974",
     },
     [245579] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 14,
       costBuild = "12.0.7.68974",
     },
     [245581] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 15,
       costBuild = "12.0.7.68974",
     },
     [245582] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 16,
       costBuild = "12.0.7.68974",
     },
     [245583] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 17,
       costBuild = "12.0.7.68974",
     },
     [245649] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 18,
       costBuild = "12.0.7.68974",
     },
     [246249] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 19,
       costBuild = "12.0.7.68974",
     },
     [246250] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 20,
       costBuild = "12.0.7.68974",
     },
     [246251] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 21,
       costBuild = "12.0.7.68974",
     },
     [246252] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 22,
       costBuild = "12.0.7.68974",
     },
     [246253] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 23,
       costBuild = "12.0.7.68974",
     },
     [246254] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 24,
       costBuild = "12.0.7.68974",
     },
     [246255] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 25,
       costBuild = "12.0.7.68974",
     },
     [246256] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 26,
       costBuild = "12.0.7.68974",
     },
     [246257] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 27,
       costBuild = "12.0.7.68974",
     },
     [246258] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 28,
       costBuild = "12.0.7.68974",
     },
     [246431] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 29,
       costBuild = "12.0.7.68974",
     },
     [246691] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 30,
       costBuild = "12.0.7.68974",
     },
     [246711] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 31,
       costBuild = "12.0.7.68974",
     },
     [246961] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 32,
       costBuild = "12.0.7.68974",
     },
     [247501] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 33,
       costBuild = "12.0.7.68974",
     },
     [248760] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 34,
       costBuild = "12.0.7.68974",
     },
     [249558] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 35,
       costBuild = "12.0.7.68974",
     },
     [251981] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 36,
       costBuild = "12.0.7.68974",
     },
     [251982] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 37,
       costBuild = "12.0.7.68974",
     },
     [253180] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 38,
       costBuild = "12.0.7.68974",
     },
     [253181] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 39,
       costBuild = "12.0.7.68974",
     },
     [253441] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 40,
       costBuild = "12.0.7.68974",
     },
     [253479] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 41,
       costBuild = "12.0.7.68974",
     },
     [253490] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 42,
       costBuild = "12.0.7.68974",
     },
     [253493] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 43,
       costBuild = "12.0.7.68974",
     },
     [255650] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 44,
       costBuild = "12.0.7.68974",
     },
     [257690] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 45,
       costBuild = "12.0.7.68974",
     },
     [264169] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 46,
       costBuild = "12.0.7.68974",
     },
     [264352] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 47,
       costBuild = "12.0.7.68974",
     },
     [264353] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 48,
       costBuild = "12.0.7.68974",
     },
     [265653] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 49,
       costBuild = "12.0.7.68974",
     },
     [265654] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 50,
       costBuild = "12.0.7.68974",
     },
     [267075] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 51,
       costBuild = "12.0.7.68974",
@@ -12499,98 +11667,84 @@ local GeneratedBase = {
   [255299] = {
     [241623] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [243088] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [244118] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [244169] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [244780] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [244782] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
     },
     [247502] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
       costBuild = "12.0.7.68974",
     },
     [248658] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
       costBuild = "12.0.7.68974",
     },
     [253437] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
       costBuild = "12.0.7.68974",
     },
     [253439] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
       costBuild = "12.0.7.68974",
     },
     [253495] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
       costBuild = "12.0.7.68974",
     },
     [257691] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
       costBuild = "12.0.7.68974",
     },
     [257692] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 13,
       costBuild = "12.0.7.68974",
     },
     [267202] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 14,
       costBuild = "12.0.7.68974",
@@ -12599,224 +11753,192 @@ local GeneratedBase = {
   [255301] = {
     [248337] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [248338] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [248339] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [248625] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [248626] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [248627] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
     },
     [248628] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
       costBuild = "12.0.7.68974",
     },
     [248629] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
       costBuild = "12.0.7.68974",
     },
     [248630] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
       costBuild = "12.0.7.68974",
     },
     [248631] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
       costBuild = "12.0.7.68974",
     },
     [248632] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
       costBuild = "12.0.7.68974",
     },
     [248633] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
       costBuild = "12.0.7.68974",
     },
     [248634] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 13,
       costBuild = "12.0.7.68974",
     },
     [248636] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 14,
       costBuild = "12.0.7.68974",
     },
     [248637] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 15,
       costBuild = "12.0.7.68974",
     },
     [248638] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 16,
       costBuild = "12.0.7.68974",
     },
     [248650] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 17,
       costBuild = "12.0.7.68974",
     },
     [257359] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 18,
       costBuild = "12.0.7.68974",
     },
     [257388] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 19,
       costBuild = "12.0.7.68974",
     },
     [257390] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 20,
       costBuild = "12.0.7.68974",
     },
     [257392] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 21,
       costBuild = "12.0.7.68974",
     },
     [260701] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 22,
       costBuild = "12.0.7.68974",
     },
     [260702] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 23,
       costBuild = "12.0.7.68974",
     },
     [266234] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 24,
       costBuild = "12.0.7.68974",
     },
     [266235] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 25,
       costBuild = "12.0.7.68974",
     },
     [266236] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 26,
       costBuild = "12.0.7.68974",
     },
     [266237] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 27,
       costBuild = "12.0.7.68974",
     },
     [266238] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 28,
       costBuild = "12.0.7.68974",
     },
     [266244] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 29,
       costBuild = "12.0.7.68974",
     },
     [266245] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 30,
       costBuild = "12.0.7.68974",
     },
     [266443] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 31,
       costBuild = "12.0.7.68974",
     },
     [266444] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 32,
       costBuild = "12.0.7.68974",
@@ -12825,252 +11947,216 @@ local GeneratedBase = {
   [255319] = {
     [245298] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 34,
       costBuild = "12.0.7.68974",
     },
     [245299] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 35,
       costBuild = "12.0.7.68974",
     },
     [245300] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 36,
       costBuild = "12.0.7.68974",
     },
     [245327] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [245328] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [245329] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [245369] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [245371] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [245658] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
     },
     [245659] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
       costBuild = "12.0.7.68974",
     },
     [245660] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
       costBuild = "12.0.7.68974",
     },
     [245661] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
       costBuild = "12.0.7.68974",
     },
     [248635] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
       costBuild = "12.0.7.68974",
     },
     [248639] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
       costBuild = "12.0.7.68974",
     },
     [248640] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
       costBuild = "12.0.7.68974",
     },
     [248641] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 13,
       costBuild = "12.0.7.68974",
     },
     [248642] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 14,
       costBuild = "12.0.7.68974",
     },
     [248643] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 15,
       costBuild = "12.0.7.68974",
     },
     [248644] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 16,
       costBuild = "12.0.7.68974",
     },
     [248645] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 17,
       costBuild = "12.0.7.68974",
     },
     [248646] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 18,
       costBuild = "12.0.7.68974",
     },
     [248647] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 19,
       costBuild = "12.0.7.68974",
     },
     [248648] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 20,
       costBuild = "12.0.7.68974",
     },
     [248649] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 21,
       costBuild = "12.0.7.68974",
     },
     [248802] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 22,
       costBuild = "12.0.7.68974",
     },
     [248803] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 23,
       costBuild = "12.0.7.68974",
     },
     [248811] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 24,
       costBuild = "12.0.7.68974",
     },
     [255644] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 25,
       costBuild = "12.0.7.68974",
     },
     [255646] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 26,
       costBuild = "12.0.7.68974",
     },
     [258658] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 27,
       costBuild = "12.0.7.68974",
     },
     [258659] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 28,
       costBuild = "12.0.7.68974",
     },
     [266239] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 29,
       costBuild = "12.0.7.68974",
     },
     [266240] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 30,
       costBuild = "12.0.7.68974",
     },
     [266241] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 31,
       costBuild = "12.0.7.68974",
     },
     [266242] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 32,
       costBuild = "12.0.7.68974",
     },
     [266243] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 33,
       costBuild = "12.0.7.68974",
@@ -13079,461 +12165,396 @@ local GeneratedBase = {
   [255325] = {
     [235633] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [235675] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [235677] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [236675] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [236676] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [236677] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
     },
     [236678] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
       costBuild = "12.0.7.68974",
     },
     [239075] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
       costBuild = "12.0.7.68974",
     },
     [242255] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
       costBuild = "12.0.7.68974",
     },
     [244530] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
       costBuild = "12.0.7.68974",
     },
     [244531] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
       costBuild = "12.0.7.68974",
     },
     [244664] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
       costBuild = "12.0.7.68974",
     },
     [244665] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 13,
       costBuild = "12.0.7.68974",
     },
     [244666] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 14,
       costBuild = "12.0.7.68974",
     },
     [244778] = {
       price = 200,
-      currencies = {},
       isUsable = true,
       displayOrder = 15,
+      costBuild = "12.1.5.70391",
     },
     [245267] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 16,
       costBuild = "12.0.7.68974",
     },
     [245268] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 17,
       costBuild = "12.0.7.68974",
     },
     [245334] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 18,
       costBuild = "12.0.7.68974",
     },
     [245335] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 19,
       costBuild = "12.0.7.68974",
     },
     [245336] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 20,
       costBuild = "12.0.7.68974",
     },
     [245352] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 21,
       costBuild = "12.0.7.68974",
     },
     [245353] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 22,
       costBuild = "12.0.7.68974",
     },
     [245354] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 23,
       costBuild = "12.0.7.68974",
     },
     [245355] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 24,
       costBuild = "12.0.7.68974",
     },
     [245356] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 25,
       costBuild = "12.0.7.68974",
     },
     [245358] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 26,
       costBuild = "12.0.7.68974",
     },
     [245370] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 27,
       costBuild = "12.0.7.68974",
     },
     [245375] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 28,
       costBuild = "12.0.7.68974",
     },
     [245376] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 29,
       costBuild = "12.0.7.68974",
     },
     [245383] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 30,
       costBuild = "12.0.7.68974",
     },
     [245384] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 31,
       costBuild = "12.0.7.68974",
     },
     [245392] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 32,
       costBuild = "12.0.7.68974",
     },
     [245393] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 33,
       costBuild = "12.0.7.68974",
     },
     [245394] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 34,
       costBuild = "12.0.7.68974",
     },
     [245395] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 35,
       costBuild = "12.0.7.68974",
     },
     [245547] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 36,
       costBuild = "12.0.7.68974",
     },
     [245548] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 37,
       costBuild = "12.0.7.68974",
     },
     [245556] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 38,
       costBuild = "12.0.7.68974",
     },
     [246101] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 39,
       costBuild = "12.0.7.68974",
     },
     [246103] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 40,
       costBuild = "12.0.7.68974",
     },
     [246106] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 41,
       costBuild = "12.0.7.68974",
     },
     [246243] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 42,
       costBuild = "12.0.7.68974",
     },
     [246245] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 43,
       costBuild = "12.0.7.68974",
     },
     [246246] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 44,
       costBuild = "12.0.7.68974",
     },
     [246247] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 45,
       costBuild = "12.0.7.68974",
     },
     [246248] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 46,
       costBuild = "12.0.7.68974",
     },
     [246502] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 47,
       costBuild = "12.0.7.68974",
     },
     [246934] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 54,
       costBuild = "12.0.7.68974",
     },
     [246935] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 55,
       costBuild = "12.0.7.68974",
     },
     [250092] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 56,
       costBuild = "12.0.7.68974",
     },
     [252037] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 57,
       costBuild = "12.0.7.68974",
     },
     [252038] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 58,
       costBuild = "12.0.7.68974",
     },
     [252417] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 48,
       costBuild = "12.0.7.68974",
     },
     [252659] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 49,
       costBuild = "12.0.7.68974",
     },
     [253589] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 50,
       costBuild = "12.0.7.68974",
     },
     [253592] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 51,
       costBuild = "12.0.7.68974",
     },
     [253593] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 52,
       costBuild = "12.0.7.68974",
     },
     [258570] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 59,
       costBuild = "12.0.7.68974",
     },
     [258670] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 53,
       costBuild = "12.0.7.68974",
     },
     [262962] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 60,
       costBuild = "12.0.7.68974",
     },
     [266233] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 61,
       costBuild = "12.0.7.68974",
     },
     [266249] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 62,
       costBuild = "12.0.7.68974",
     },
     [266250] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 63,
       costBuild = "12.0.7.68974",
     },
     [268029] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 64,
       costBuild = "12.0.7.68974",
     },
     [268030] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 65,
       costBuild = "12.0.7.68974",
     },
     [272359] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 66,
       costBuild = "12.0.7.68974",
@@ -13542,483 +12563,414 @@ local GeneratedBase = {
   [255326] = {
     [235523] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [242951] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [243334] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [244667] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [245357] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [245359] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
     },
     [245360] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
       costBuild = "12.0.7.68974",
     },
     [245365] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
       costBuild = "12.0.7.68974",
     },
     [245366] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
       costBuild = "12.0.7.68974",
     },
     [245367] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
       costBuild = "12.0.7.68974",
     },
     [245368] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
       costBuild = "12.0.7.68974",
     },
     [245372] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
       costBuild = "12.0.7.68974",
     },
     [245374] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 13,
       costBuild = "12.0.7.68974",
     },
     [245377] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 14,
       costBuild = "12.0.7.68974",
     },
     [245378] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 15,
       costBuild = "12.0.7.68974",
     },
     [245379] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 16,
       costBuild = "12.0.7.68974",
     },
     [245380] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 17,
       costBuild = "12.0.7.68974",
     },
     [245382] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 18,
       costBuild = "12.0.7.68974",
     },
     [245385] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 19,
       costBuild = "12.0.7.68974",
     },
     [245386] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 20,
       costBuild = "12.0.7.68974",
     },
     [245551] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 21,
       costBuild = "12.0.7.68974",
     },
     [245656] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 22,
       costBuild = "12.0.7.68974",
     },
     [245657] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 23,
       costBuild = "12.0.7.68974",
     },
     [245662] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 24,
       costBuild = "12.0.7.68974",
     },
     [246102] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 25,
       costBuild = "12.0.7.68974",
     },
     [246104] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 26,
       costBuild = "12.0.7.68974",
     },
     [246105] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 27,
       costBuild = "12.0.7.68974",
     },
     [246106] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 28,
       costBuild = "12.0.7.68974",
     },
     [246107] = {
       price = 1250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 29,
       costBuild = "12.0.7.68974",
     },
     [246109] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 30,
       costBuild = "12.0.7.68974",
     },
     [246219] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 31,
       costBuild = "12.0.7.68974",
     },
     [246588] = {
       price = 1500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 32,
       costBuild = "12.0.7.68974",
     },
     [246742] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 33,
       costBuild = "12.0.7.68974",
     },
     [246803] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 36,
       costBuild = "12.0.7.68974",
     },
     [246870] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 37,
       costBuild = "12.0.7.68974",
     },
     [246871] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 38,
       costBuild = "12.0.7.68974",
     },
     [246872] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 39,
       costBuild = "12.0.7.68974",
     },
     [246874] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 40,
       costBuild = "12.0.7.68974",
     },
     [246875] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 41,
       costBuild = "12.0.7.68974",
     },
     [246876] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 42,
       costBuild = "12.0.7.68974",
     },
     [246877] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 43,
       costBuild = "12.0.7.68974",
     },
     [248400] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 44,
       costBuild = "12.0.7.68974",
     },
     [249822] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 45,
       costBuild = "12.0.7.68974",
     },
     [249823] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 46,
       costBuild = "12.0.7.68974",
     },
     [250095] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 47,
       costBuild = "12.0.7.68974",
     },
     [250249] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 48,
       costBuild = "12.0.7.68974",
     },
     [250250] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       displayOrder = 49,
       costBuild = "12.0.7.68974",
     },
     [250251] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 50,
       costBuild = "12.0.7.68974",
     },
     [250252] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 51,
       costBuild = "12.0.7.68974",
     },
     [252004] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 52,
       costBuild = "12.0.7.68974",
     },
     [252005] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 53,
       costBuild = "12.0.7.68974",
     },
     [252006] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 54,
       costBuild = "12.0.7.68974",
     },
     [252007] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 55,
       costBuild = "12.0.7.68974",
     },
     [252407] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 56,
       costBuild = "12.0.7.68974",
     },
     [252408] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 57,
       costBuild = "12.0.7.68974",
     },
     [252409] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 58,
       costBuild = "12.0.7.68974",
     },
     [252410] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 59,
       costBuild = "12.0.7.68974",
     },
     [252412] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 60,
       costBuild = "12.0.7.68974",
     },
     [252414] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 61,
       costBuild = "12.0.7.68974",
     },
     [252416] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 62,
       costBuild = "12.0.7.68974",
     },
     [253018] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 63,
       costBuild = "12.0.7.68974",
     },
     [253590] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 34,
       costBuild = "12.0.7.68974",
     },
     [253707] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 64,
       costBuild = "12.0.7.68974",
     },
     [258565] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 65,
       costBuild = "12.0.7.68974",
     },
     [258566] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 66,
       costBuild = "12.0.7.68974",
     },
     [258818] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 67,
       costBuild = "12.0.7.68974",
     },
     [258819] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 68,
       costBuild = "12.0.7.68974",
     },
     [263025] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 35,
       costBuild = "12.0.7.68974",
     },
     [267084] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 69,
       costBuild = "12.0.7.68974",
@@ -14099,7 +13051,6 @@ local GeneratedBase = {
   [256009] = {
     [264173] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -14111,7 +13062,6 @@ local GeneratedBase = {
   [256026] = {
     [264003] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -14119,42 +13069,36 @@ local GeneratedBase = {
   [256071] = {
     [239177] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [239179] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [246845] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [246847] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [246848] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [246860] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
@@ -14163,42 +13107,36 @@ local GeneratedBase = {
   [256119] = {
     [239177] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
     },
     [239179] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
       costBuild = "12.0.7.68974",
     },
     [246845] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
       costBuild = "12.0.7.68974",
     },
     [246847] = {
       price = 20000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 4,
       costBuild = "12.0.7.68974",
     },
     [246848] = {
       price = 20000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 5,
       costBuild = "12.0.7.68974",
     },
     [246860] = {
       price = 20000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
       costBuild = "12.0.7.68974",
@@ -14272,7 +13210,6 @@ local GeneratedBase = {
   [256750] = {
     [245400] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -14282,7 +13219,6 @@ local GeneratedBase = {
     },
     [245401] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -14292,7 +13228,6 @@ local GeneratedBase = {
     },
     [245402] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -14302,7 +13237,6 @@ local GeneratedBase = {
     },
     [245403] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -14312,7 +13246,6 @@ local GeneratedBase = {
     },
     [245404] = {
       price = 100000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -14354,7 +13287,6 @@ local GeneratedBase = {
   [256826] = {
     [258222] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -14363,7 +13295,6 @@ local GeneratedBase = {
   [256828] = {
     [244668] = {
       price = 150000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 5,
@@ -14373,7 +13304,6 @@ local GeneratedBase = {
     },
     [245939] = {
       price = 150000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 7,
@@ -14383,7 +13313,6 @@ local GeneratedBase = {
     },
     [246414] = {
       price = 150000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 6,
@@ -14393,7 +13322,6 @@ local GeneratedBase = {
     },
     [248809] = {
       price = 150000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 8,
@@ -14403,7 +13331,6 @@ local GeneratedBase = {
     },
     [252666] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 2,
@@ -14413,7 +13340,6 @@ local GeneratedBase = {
     },
     [252667] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 3,
@@ -14423,7 +13349,6 @@ local GeneratedBase = {
     },
     [252668] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 1,
@@ -14433,7 +13358,6 @@ local GeneratedBase = {
     },
     [252669] = {
       price = 50000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 4,
@@ -14443,7 +13367,6 @@ local GeneratedBase = {
     },
     [259055] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 9,
@@ -14453,7 +13376,6 @@ local GeneratedBase = {
     },
     [259056] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 11,
@@ -14463,7 +13385,6 @@ local GeneratedBase = {
     },
     [259057] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 25,
@@ -14473,7 +13394,6 @@ local GeneratedBase = {
     },
     [259058] = {
       price = 10000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 24,
@@ -14483,7 +13403,6 @@ local GeneratedBase = {
     },
     [259059] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 12,
@@ -14493,7 +13412,6 @@ local GeneratedBase = {
     },
     [259060] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 17,
@@ -14503,7 +13421,6 @@ local GeneratedBase = {
     },
     [259061] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 16,
@@ -14513,7 +13430,6 @@ local GeneratedBase = {
     },
     [259062] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 15,
@@ -14523,7 +13439,6 @@ local GeneratedBase = {
     },
     [259063] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 14,
@@ -14533,7 +13448,6 @@ local GeneratedBase = {
     },
     [259064] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 13,
@@ -14543,7 +13457,6 @@ local GeneratedBase = {
     },
     [259065] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 18,
@@ -14553,7 +13466,6 @@ local GeneratedBase = {
     },
     [259066] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 23,
@@ -14563,7 +13475,6 @@ local GeneratedBase = {
     },
     [259067] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 22,
@@ -14573,7 +13484,6 @@ local GeneratedBase = {
     },
     [259068] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 21,
@@ -14583,7 +13493,6 @@ local GeneratedBase = {
     },
     [259069] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 20,
@@ -14593,7 +13502,6 @@ local GeneratedBase = {
     },
     [259070] = {
       price = 2500000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 19,
@@ -14603,7 +13511,6 @@ local GeneratedBase = {
     },
     [260785] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       isPurchasable = true,
       merchantSlot = 10,
@@ -14618,78 +13525,87 @@ local GeneratedBase = {
       currencies = {{id = 823, amount = 300}},
       isUsable = true,
       displayOrder = 1,
+      costBuild = "12.1.5.70391",
+    },
+  },
+  [257168] = {
+    [247776] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 5}},
+      isUsable = true,
+      displayOrder = 1,
+    },
+    [279455] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 5}},
+      isUsable = true,
+      displayOrder = 2,
+    },
+    [279458] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 5}},
+      isUsable = true,
+      displayOrder = 3,
     },
   },
   [257257] = {
     [280142] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [280144] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
     [280146] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
     },
     [280148] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
     },
     [280150] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
     },
     [280152] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
     },
     [280154] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
     },
     [280156] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
     },
     [280158] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
     },
     [280160] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
     },
     [280162] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
     },
     [280164] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
     },
@@ -14999,73 +13915,61 @@ local GeneratedBase = {
   [257332] = {
     [280142] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [280144] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
     [280146] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
     },
     [280148] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
     },
     [280150] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
     },
     [280152] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
     },
     [280154] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
     },
     [280156] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
     },
     [280158] = {
       price = 250000,
-      currencies = {},
       isUsable = true,
       displayOrder = 9,
     },
     [280160] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 10,
     },
     [280162] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 11,
     },
     [280164] = {
       price = 750000,
-      currencies = {},
       isUsable = true,
       displayOrder = 12,
     },
@@ -15276,7 +14180,6 @@ local GeneratedBase = {
   [257914] = {
     [263999] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -15690,7 +14593,6 @@ local GeneratedBase = {
   [258480] = {
     [264005] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -15698,7 +14600,6 @@ local GeneratedBase = {
   [258507] = {
     [264002] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -15706,7 +14607,6 @@ local GeneratedBase = {
   [258540] = {
     [264172] = {
       price = 50000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -16107,122 +15007,197 @@ local GeneratedBase = {
       costBuild = "12.0.7.68974",
     },
   },
+  [260485] = {
+    [255649] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
+      isUsable = true,
+      displayOrder = 1,
+    },
+    [263317] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 2,
+    },
+    [263708] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
+      isUsable = true,
+      displayOrder = 3,
+    },
+    [274505] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 30}},
+      isUsable = true,
+      displayOrder = 4,
+    },
+    [274518] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 20}},
+      isUsable = true,
+      displayOrder = 5,
+    },
+    [274521] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
+      isUsable = true,
+      displayOrder = 6,
+    },
+    [274523] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
+      isUsable = true,
+      displayOrder = 7,
+    },
+    [274525] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 8,
+    },
+    [274527] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 2}},
+      isUsable = true,
+      displayOrder = 9,
+    },
+    [274529] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
+      isUsable = true,
+      displayOrder = 10,
+    },
+    [274531] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 11,
+    },
+    [274533] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
+      isUsable = true,
+      displayOrder = 12,
+    },
+    [274535] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 30}},
+      isUsable = true,
+      displayOrder = 13,
+    },
+    [274537] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 30}},
+      isUsable = true,
+      displayOrder = 14,
+    },
+    [274539] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 30}},
+      isUsable = true,
+      displayOrder = 15,
+    },
+  },
   [261231] = {
     [259055] = {
       price = 10000000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 2,
     },
     [259056] = {
       price = 10000000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 3,
     },
     [259057] = {
       price = 10000000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 4,
     },
     [259058] = {
       price = 10000000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 5,
     },
     [259059] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 6,
     },
     [259060] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 7,
     },
     [259061] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 8,
     },
     [259062] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 9,
     },
     [259063] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 10,
     },
     [259064] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 11,
     },
     [259065] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 12,
     },
     [259066] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 13,
     },
     [259067] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 14,
     },
     [259068] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 15,
     },
     [259069] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 16,
     },
     [259070] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 17,
     },
     [260785] = {
       price = 15000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
       costBuild = "12.0.7.68974",
@@ -16231,119 +15206,102 @@ local GeneratedBase = {
   [261262] = {
     [259055] = {
       price = 10000000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 2,
     },
     [259056] = {
       price = 10000000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 3,
     },
     [259057] = {
       price = 10000000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 4,
     },
     [259058] = {
       price = 10000000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 5,
     },
     [259059] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 6,
     },
     [259060] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 7,
     },
     [259061] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 8,
     },
     [259062] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 9,
     },
     [259063] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 10,
     },
     [259064] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 11,
     },
     [259065] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 12,
     },
     [259066] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 13,
     },
     [259067] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 14,
     },
     [259068] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 15,
     },
     [259069] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 16,
     },
     [259070] = {
       price = 2500000,
-      currencies = {},
       gated = true,
       isUsable = true,
       displayOrder = 17,
     },
     [260785] = {
       price = 15000000,
-      currencies = {},
       isUsable = false,
       displayOrder = 1,
     },
@@ -16351,15 +15309,21 @@ local GeneratedBase = {
   [262726] = {
     [278696] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [278701] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
+    },
+  },
+  [263258] = {
+    [248404] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 1,
     },
   },
   [264056] = {
@@ -16484,6 +15448,98 @@ local GeneratedBase = {
       costBuild = "12.1.0.69299",
     },
   },
+  [265551] = {
+    [276626] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 1,
+    },
+    [276650] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 2,
+    },
+    [276652] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 3,
+    },
+    [276654] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 5}},
+      isUsable = true,
+      displayOrder = 4,
+    },
+    [276656] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 5,
+    },
+    [276658] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 6,
+    },
+    [276661] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
+      isUsable = true,
+      displayOrder = 7,
+    },
+    [276663] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 8,
+    },
+    [276665] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 9,
+    },
+    [276667] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 10,
+    },
+    [276669] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 5}},
+      isUsable = true,
+      displayOrder = 11,
+    },
+    [276671] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 5}},
+      isUsable = true,
+      displayOrder = 12,
+    },
+    [276673] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 5}},
+      isUsable = true,
+      displayOrder = 13,
+    },
+    [276675] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 5}},
+      isUsable = true,
+      displayOrder = 14,
+    },
+    [276677] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 15,
+    },
+  },
   [265581] = {
     [267211] = {
       price = 0,
@@ -16549,7 +15605,6 @@ local GeneratedBase = {
   [267794] = {
     [263880] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
     },
@@ -16561,43 +15616,36 @@ local GeneratedBase = {
     },
     [277121] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [277138] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
     [277142] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
     },
     [277144] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
     },
     [277149] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
     },
     [277160] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
     },
     [277163] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
     },
@@ -16605,7 +15653,6 @@ local GeneratedBase = {
   [267795] = {
     [263880] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 8,
     },
@@ -16617,45 +15664,130 @@ local GeneratedBase = {
     },
     [277121] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
     [277138] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 2,
     },
     [277142] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 3,
     },
     [277144] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 4,
     },
     [277149] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 5,
     },
     [277160] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 6,
     },
     [277163] = {
       price = 500000,
-      currencies = {},
       isUsable = true,
       displayOrder = 7,
+    },
+  },
+  [268106] = {
+    [280215] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 20}},
+      isUsable = true,
+      displayOrder = 1,
+    },
+    [280221] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 2,
+    },
+    [280223] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 25}},
+      isUsable = true,
+      displayOrder = 3,
+    },
+    [280225] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 25}},
+      isUsable = true,
+      displayOrder = 4,
+    },
+    [280227] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 25}},
+      isUsable = true,
+      displayOrder = 5,
+    },
+    [280230] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 20}},
+      isUsable = true,
+      displayOrder = 6,
+    },
+    [280232] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
+      isUsable = true,
+      displayOrder = 7,
+    },
+    [280234] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
+      isUsable = true,
+      displayOrder = 8,
+    },
+    [280236] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 30}},
+      isUsable = true,
+      displayOrder = 9,
+    },
+    [280238] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 10,
+    },
+    [280240] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 20}},
+      isUsable = true,
+      displayOrder = 11,
+    },
+    [280242] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
+      isUsable = true,
+      displayOrder = 12,
+    },
+    [280244] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 5}},
+      isUsable = true,
+      displayOrder = 13,
+    },
+    [280846] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 30}},
+      isUsable = true,
+      displayOrder = 15,
+    },
+    [280873] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 5}},
+      isUsable = true,
+      displayOrder = 14,
     },
   },
   [268228] = {
@@ -16836,96 +15968,107 @@ local GeneratedBase = {
       displayOrder = 14,
     },
   },
-  [271165] = {
-    [280142] = {
-      price = 250000,
-      currencies = {},
+  [271173] = {
+    [280246] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 30}},
       isUsable = true,
       displayOrder = 1,
-      costBuild = "12.1.5.70961",
     },
-    [280144] = {
-      price = 1000000,
-      currencies = {},
+    [280249] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
       isUsable = true,
       displayOrder = 2,
-      costBuild = "12.1.5.70961",
     },
-    [280146] = {
-      price = 250000,
-      currencies = {},
+    [280251] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
       isUsable = true,
       displayOrder = 3,
-      costBuild = "12.1.5.70961",
     },
-    [280148] = {
-      price = 1000000,
-      currencies = {},
+    [280253] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 20}},
       isUsable = true,
       displayOrder = 4,
-      costBuild = "12.1.5.70961",
     },
-    [280150] = {
-      price = 500000,
-      currencies = {},
+    [280255] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
       isUsable = true,
       displayOrder = 5,
-      costBuild = "12.1.5.70961",
     },
-    [280152] = {
-      price = 250000,
-      currencies = {},
+    [280257] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 15}},
       isUsable = true,
       displayOrder = 6,
-      costBuild = "12.1.5.70961",
     },
-    [280154] = {
-      price = 250000,
-      currencies = {},
+    [280259] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 20}},
       isUsable = true,
       displayOrder = 7,
-      costBuild = "12.1.5.70961",
     },
-    [280156] = {
-      price = 500000,
-      currencies = {},
+    [280261] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 25}},
       isUsable = true,
       displayOrder = 8,
-      costBuild = "12.1.5.70961",
     },
-    [280158] = {
-      price = 250000,
-      currencies = {},
+    [280263] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 20}},
       isUsable = true,
       displayOrder = 9,
-      costBuild = "12.1.5.70961",
     },
-    [280160] = {
-      price = 1000000,
-      currencies = {},
+    [280265] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 25}},
       isUsable = true,
       displayOrder = 10,
-      costBuild = "12.1.5.70961",
     },
-    [280162] = {
-      price = 750000,
-      currencies = {},
+    [280267] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 30}},
       isUsable = true,
       displayOrder = 11,
-      costBuild = "12.1.5.70961",
     },
-    [280164] = {
-      price = 750000,
-      currencies = {},
+    [280269] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
       isUsable = true,
       displayOrder = 12,
-      costBuild = "12.1.5.70961",
+    },
+    [280271] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 13,
+    },
+    [280273] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 14,
+    },
+    [280275] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 10}},
+      isUsable = true,
+      displayOrder = 15,
+    },
+    [280513] = {
+      price = 0,
+      currencies = {{id = 3363, amount = 20}},
+      isUsable = true,
+      displayOrder = 16,
     },
   },
   [271366] = {
     [280335] = {
       price = 1000000,
-      currencies = {},
       isUsable = true,
       displayOrder = 1,
     },
@@ -17125,6 +16268,23 @@ local ManualOverrides = {
     [236861] = {
         [246857] = { price = 99999999999 },
     },
+    [240407] = { -- Naynar
+        [263039] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 10, costBuild = "12.1.5.70391" },
+        [263195] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 11, costBuild = "12.1.5.70391" },
+        [263194] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 12, costBuild = "12.1.5.70391" },
+    },
+    [86683] = { -- Tai'tasi
+        [244321] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 1 },
+        [244322] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 2 },
+        [245444] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 3 },
+        [245445] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 4 },
+    },
+    [86778] = { -- Pyxni Pennypocket
+        [244321] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 1 },
+        [244322] = { price = 0, currencies = {{id = 824, amount = 100}}, displayOrder = 2 },
+        [245444] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 3 },
+        [245445] = { price = 0, currencies = {{id = 824, amount = 150}}, displayOrder = 4 },
+    },
     -- Valdrakken Sconce was tombstoned off Provisioner Aristta,
     -- whose listing was wrong, but nothing was added to its real home -- which left Ironus
     -- Coldsteel with items = {} while keeping his VendorIdentity row, so he pinned on the
@@ -17139,8 +16299,8 @@ local ManualOverrides = {
         [248105] = { price = 0, currencies = {{id = 2003, amount = 150}}, isUsable = true, displayOrder = 1 }, -- Valdrakken Sconce
     },
     [255301] = { -- Botanist Boh'an (Razorwind Shores)
-        [266443] = { price = 750000, currencies = {}, isUsable = true, costBuild = "12.0.7.68974" }, -- Granite Cobblestone Long Path
-        [266444] = { price = 500000, currencies = {}, isUsable = true, costBuild = "12.0.7.68974" }, -- Granite Cobblestone Path
+        [266443] = { price = 750000, isUsable = true, costBuild = "12.0.7.68974" }, -- Granite Cobblestone Long Path
+        [266444] = { price = 500000, isUsable = true, costBuild = "12.0.7.68974" }, -- Granite Cobblestone Path
     },
     -- Prices captured from the 2026-07-10 scans for rows GeneratedBase
     -- carried at price 0 (never captured). Wilkinson's is the BASE price: his
@@ -17149,11 +16309,11 @@ local ManualOverrides = {
     -- raw scanned prices — no sibling baseline to derive a discount from
     -- (Brawler's Guild vendor; treat as base until a second scan disagrees).
     [44114] = { -- Wilkinson (Raven Hill, Duskwood)
-        [256905] = { price = 1750000, currencies = {}, isUsable = true, costBuild = "12.0.7.68974" }, -- Small Gilnean Table
+        [256905] = { price = 1750000, isUsable = true, costBuild = "12.0.7.68974" }, -- Small Gilnean Table
     },
     [68363] = { -- Quackenbush (Bizmo's Brawlpub, Deeprun Tram)
-        [259071] = { price = 40000000, currencies = {}, isUsable = true, costBuild = "12.0.7.68974" }, -- Brawler's Guild Punching Bag
-        [263026] = { price = 5000000, currencies = {}, isUsable = true, costBuild = "12.0.7.68974" }, -- Brawler's Barricade
+        [259071] = { price = 40000000, isUsable = true, costBuild = "12.0.7.68974" }, -- Brawler's Guild Punching Bag
+        [263026] = { price = 5000000, isUsable = true, costBuild = "12.0.7.68974" }, -- Brawler's Barricade
     },
     -- Batch 2 (store-base pricing rule, 2026-07-10): gold prices
     -- normalized to BASE where a compound rep-discount fingerprint pins the base
@@ -17161,19 +16321,15 @@ local ManualOverrides = {
     -- with d in {0.80, 0.95} and a round base. Currency amounts are never
     -- discounted and are carried through unchanged.
     [1247] = { -- Innkeeper Belm (Thunderbrew Distillery, Dun Morogh)
-        [256330] = { price = 8000000, currencies = {}, isUsable = true, costBuild = "12.0.7.68974" }, -- Kharanos Stone Bed
+        [256330] = { price = 8000000, isUsable = true, costBuild = "12.0.7.68974" }, -- Kharanos Stone Bed
     },
-    -- 2026-08-13: the generated row once carried an entry-error price of 500000000 copper
-    -- (50,000 gold). Corrected here and in the generated row for 264003 only: a
-    -- second Blizzard-lineage path (the item's buy price in the client's game data;
-    -- not independent of the first) plus the
-    -- client's own catalog sourceText agree on both the price (50,000
-    -- copper) and the vendor (Irodalmin) for this item specifically.
+    -- 2026-08-13: Irodalmin's (256026) generated row for 264003 once carried an entry-error
+    -- price of 500000000 copper (50,000 gold). The generated row now carries the corrected
+    -- 50,000 copper, so 264003 needs no override here. A second Blizzard-lineage path (the
+    -- item's buy price in the client's game data; not independent of the first) plus the
+    -- client's own catalog sourceText agree on both the price and the vendor for this item.
     -- 264004 is not priced here: the game data puts it under Lelorian (243555), who carries
     -- it at 50,000 copper, and the stale Irodalmin row is suppressed by a tombstone below.
-    [256026] = { -- Irodalmin (Silvermoon City, profession achievement vendor)
-        [264003] = { price = 50000, currencies = {}, isUsable = true, displayOrder = 1 }, -- Midnight Herbalist's Shop Sign
-    },
     [97140] = { -- First Arcanist Thalyssra (Shal'Aran, Suramar)
         [247908] = { price = 300000, currencies = {{id = 1220, amount = 50}}, isUsable = true, costBuild = "12.0.7.68974" }, -- Nightborne Lantern
     },
@@ -17186,18 +16342,19 @@ local ManualOverrides = {
     -- 250 -> 500 Voidlight Marl correction. The seed and generated rows now carry the
     -- corrected values too.
     [257332] = { -- Devin Slatesmith
-        [280142] = { price = 250000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = false, displayOrder = 1 }, -- Small Wooden Floor Tile (was 0/none)
-        [280144] = { price = 1000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 2, hasExtendedCost = false, displayOrder = 2 }, -- Large Wooden Floor Tile (was 0/none)
-        [280146] = { price = 250000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 6, hasExtendedCost = false, displayOrder = 3 }, -- Small Triangular Wooden Tile (was 0/none)
-        [280148] = { price = 1000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 1, hasExtendedCost = false, displayOrder = 4 }, -- Large Triangular Wooden Tile (was 0/none)
-        [280150] = { price = 500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 10, hasExtendedCost = false, displayOrder = 5 }, -- Tall Round Wooden Column (was 0/none)
-        [280152] = { price = 250000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 4, hasExtendedCost = false, displayOrder = 6 }, -- Short Round Wooden Column (was 0/none)
-        [280154] = { price = 250000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 5, hasExtendedCost = false, displayOrder = 7 }, -- Short Square Wooden Column (was 0/none)
-        [280156] = { price = 500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 11, hasExtendedCost = false, displayOrder = 8 }, -- Tall Square Wooden Column (was 0/none)
-        [280158] = { price = 250000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 8, hasExtendedCost = false, displayOrder = 9 }, -- Small Wooden Wall Tile (was 0/none)
-        [280160] = { price = 1000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = false, displayOrder = 10 }, -- Large Wooden Wall Tile (was 0/none)
-        [280162] = { price = 750000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 12, hasExtendedCost = false, displayOrder = 11 }, -- Wide Wooden Staircase (was 0/none)
-        [280164] = { price = 750000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = false, displayOrder = 12 }, -- Spiral Wooden Stairs (was 0/none)
+        [280142] = { price = 250000, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = false, displayOrder = 1 }, -- Small Wooden Floor Tile (was 0/none)
+        [280144] = { price = 1000000, isUsable = true, isPurchasable = true, merchantSlot = 2, hasExtendedCost = false, displayOrder = 2 }, -- Large Wooden Floor Tile (was 0/none)
+        [280146] = { price = 250000, isUsable = true, isPurchasable = true, merchantSlot = 6, hasExtendedCost = false, displayOrder = 3 }, -- Small Triangular Wooden Tile (was 0/none)
+        [280148] = { price = 1000000, isUsable = true, isPurchasable = true, merchantSlot = 1, hasExtendedCost = false, displayOrder = 4 }, -- Large Triangular Wooden Tile (was 0/none)
+        [280150] = { price = 500000, isUsable = true, isPurchasable = true, merchantSlot = 10, hasExtendedCost = false, displayOrder = 5 }, -- Tall Round Wooden Column (was 0/none)
+        [280152] = { price = 250000, isUsable = true, isPurchasable = true, merchantSlot = 4, hasExtendedCost = false, displayOrder = 6 }, -- Short Round Wooden Column (was 0/none)
+        [280154] = { price = 250000, isUsable = true, isPurchasable = true, merchantSlot = 5, hasExtendedCost = false, displayOrder = 7 }, -- Short Square Wooden Column (was 0/none)
+        [280156] = { price = 500000, isUsable = true, isPurchasable = true, merchantSlot = 11, hasExtendedCost = false, displayOrder = 8 }, -- Tall Square Wooden Column (was 0/none)
+        [280158] = { price = 250000, isUsable = true, isPurchasable = true, merchantSlot = 8, hasExtendedCost = false, displayOrder = 9 }, -- Small Wooden Wall Tile (was 0/none)
+        [280160] = { price = 1000000, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = false, displayOrder = 10 }, -- Large Wooden Wall Tile (was 0/none)
+        [280162] = { price = 750000, isUsable = true, isPurchasable = true, merchantSlot = 12, hasExtendedCost = false, displayOrder = 11 }, -- Wide Wooden Staircase (was 0/none)
+        [280164] = { price = 750000, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = false, displayOrder = 12 }, -- Spiral Wooden Stairs (was 0/none)
+        [287521] = { price = 750000, isUsable = true }, -- Counterspiral Wooden Stairs
     },
     [258181] = { -- Construct Ali'a
         [265681] = { price = 0, currencies = {{id = 3392, amount = 600}}, isUsable = true, isPurchasable = false, merchantSlot = 18, hasExtendedCost = true, displayOrder = 1 }, -- Preyseeker's Magister Effigy (was 0/c3392:1200)
@@ -17234,13 +16391,13 @@ local ManualOverrides = {
         [265799] = { price = 0, currencies = {{id = 3392, amount = 400}}, isUsable = true, isPurchasable = false, merchantSlot = 13, hasExtendedCost = true, displayOrder = 32 }, -- Preyseeker's Farstrider Bust (was 0/c3392:800)
     },
     [267794] = { -- Agratha
-        [277121] = { price = 500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = false, displayOrder = 1 }, -- Cozy Bird Nest (was 0/none)
-        [277138] = { price = 500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 8, hasExtendedCost = false, displayOrder = 2 }, -- Silvermoon Dragonhawk Incubator (was 0/none)
-        [277142] = { price = 500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = false, displayOrder = 3 }, -- Westfall Pet Cage (was 0/none)
-        [277144] = { price = 500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 5, hasExtendedCost = false, displayOrder = 4 }, -- Crossroads Pet Cage (was 0/none)
-        [277149] = { price = 500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 6, hasExtendedCost = false, displayOrder = 5 }, -- Crude Pet Cage (was 0/none)
-        [277160] = { price = 500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 4, hasExtendedCost = false, displayOrder = 6 }, -- Cozy Lightbloom Lilypad (was 0/none)
-        [277163] = { price = 500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = false, displayOrder = 7 }, -- Loyal Companion's Plinth (was 0/none)
+        [277121] = { price = 500000, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = false, displayOrder = 1 }, -- Cozy Bird Nest (was 0/none)
+        [277138] = { price = 500000, isUsable = true, isPurchasable = true, merchantSlot = 8, hasExtendedCost = false, displayOrder = 2 }, -- Silvermoon Dragonhawk Incubator (was 0/none)
+        [277142] = { price = 500000, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = false, displayOrder = 3 }, -- Westfall Pet Cage (was 0/none)
+        [277144] = { price = 500000, isUsable = true, isPurchasable = true, merchantSlot = 5, hasExtendedCost = false, displayOrder = 4 }, -- Crossroads Pet Cage (was 0/none)
+        [277149] = { price = 500000, isUsable = true, isPurchasable = true, merchantSlot = 6, hasExtendedCost = false, displayOrder = 5 }, -- Crude Pet Cage (was 0/none)
+        [277160] = { price = 500000, isUsable = true, isPurchasable = true, merchantSlot = 4, hasExtendedCost = false, displayOrder = 6 }, -- Cozy Lightbloom Lilypad (was 0/none)
+        [277163] = { price = 500000, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = false, displayOrder = 7 }, -- Loyal Companion's Plinth (was 0/none)
     },
     [268228] = { -- Jan'sari the Watchful
         [267377] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, isPurchasable = false, merchantSlot = 43, hasExtendedCost = true, displayOrder = 1 }, -- Ula'tek Ritual Monolith (was 0/none)
@@ -17266,13 +16423,9 @@ local ManualOverrides = {
         [280218] = { price = 0, currencies = {{id = 3316, amount = 150}}, isUsable = true, isPurchasable = false, merchantSlot = 8, hasExtendedCost = true, displayOrder = 8 }, -- Tortollan Scholar Satchel (was 0/none)
     },
     [242399] = { -- Telemancer Astrandis (264007 added from the 2026-09-27 live 12.1.0.69933 capture)
-        [263994] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = true, merchantSlot = 5, hasExtendedCost = true, displayOrder = 1 }, -- (was c3316:250)
-        [263995] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = false, merchantSlot = 10, hasExtendedCost = true, displayOrder = 2 }, -- (was c3316:250)
-        [263996] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = true, merchantSlot = 4, hasExtendedCost = true, displayOrder = 3 }, -- (was c3316:250)
-        [264007] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = false, merchantSlot = 9, hasExtendedCost = true, displayOrder = 4, costBuild = "12.1.0.69299" }, -- Corewarden's Spoils (was c3316:250)
-        [264008] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = false, merchantSlot = 8, hasExtendedCost = true, displayOrder = 5 }, -- (was c3316:250)
-        [264170] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = true, displayOrder = 6 }, -- (was c3316:250)
-        [264175] = { price = 0, currencies = {{id = 3316, amount = 500}}, isUsable = true, isPurchasable = true, merchantSlot = 6, hasExtendedCost = true, displayOrder = 7 }, -- (was c3316:250)
+        [244349] = { price = 0, currencies = {{id = 3316, amount = 150}}, isUsable = true, displayOrder = 12 },
+        [264486] = { price = 0, currencies = {{id = 3316, amount = 300}}, isUsable = true, displayOrder = 13 },
+        [284357] = { price = 0, currencies = {{id = 3316, amount = 600}}, isUsable = true, displayOrder = 14 },
     },
     -- 2026-08-15: 12.1 rebalanced TWW-era CURRENCY prices downward. These 40
     -- rows are corrected from two live 12.1.0.69299 scans, 12 vendors in total
@@ -17315,6 +16468,8 @@ local ManualOverrides = {
     },
     [219318] = { -- Jorid (1)
         [246867] = { price = 0, currencies = {{id = 2815, amount = 500}}, isUsable = true, isPurchasable = false, merchantSlot = 1, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Tome of Earthen Directives (was g=0 c2815:750)
+        [281399] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true }, -- Ancient Uldaman Tome
+        [281401] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true }, -- Broken Uldaman Statue
     },
     [223728] = { -- Auditor Balwurz (4)
         [245295] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 13, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Literature of Dornogal (was g=0 c2815:1000)
@@ -17323,7 +16478,7 @@ local ManualOverrides = {
         [245561] = { price = 0, currencies = {{id = 2815, amount = 200}}, isUsable = true, isPurchasable = true, merchantSlot = 6, hasExtendedCost = true, displayOrder = 4, costBuild = "12.1.0.69299" }, -- Ornate Ochre Window (was g=0 c2815:650)
     },
     [226205] = { -- Cendvin (1)
-        [246707] = { price = 0, currencies = {}, itemCosts = {{itemID = 225557, amount = 30}}, isUsable = true, isPurchasable = true, merchantSlot = 1, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Decorative Cinder Honeypot (was g=0 i225557:75)
+        [246707] = { price = 0, itemCosts = {{itemID = 225557, amount = 30}}, isUsable = true, isPurchasable = true, merchantSlot = 1, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Decorative Cinder Honeypot (was g=0 i225557:75)
     },
     [235252] = { -- Om'sirik (12)
         [247751] = { price = 0, currencies = {{id = 2815, amount = 500}}, isUsable = true, isPurchasable = false, merchantSlot = 33, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Deactivated K'areshi Warp Cannon (was g=0 c2815:2000)
@@ -17355,6 +16510,7 @@ local ManualOverrides = {
         [253037] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, isPurchasable = false, merchantSlot = 3, hasExtendedCost = true, displayOrder = 5, costBuild = "12.1.0.69299" }, -- Dornogal Brazier (was g=0 c2815:600)
         [253038] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 2, hasExtendedCost = true, displayOrder = 6, costBuild = "12.1.0.69299" }, -- Dornogal Hanging Lantern (was g=0 c2815:500)
         [253163] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = true, displayOrder = 7, costBuild = "12.1.0.69299" }, -- Fallside Storage Tent (was g=0 c2815:900)
+        [268727] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true }, -- Boulder Springs Chaise
     },
     [221390] = { -- Waxmonger Squick (1)
         [253162] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 10, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Earthen Chain Wall Shelf (was g=0 c2815:600)
@@ -17419,65 +16575,65 @@ local ManualOverrides = {
     -- item that moment), and an absent field means unknown while a false would read as a
     -- lock signal. The other rows scanned true and keep it.
     [50304] = { -- Captain Donald Adams (2)
-        [245504] = { price = 1500000, currencies = {}, isUsable = true, merchantSlot = 1, hasExtendedCost = false, displayOrder = 1 }, -- Lordaeron Fence
-        [245505] = { price = 1000000, currencies = {}, isUsable = true, merchantSlot = 2, hasExtendedCost = false, displayOrder = 2 }, -- Lordaeron Fencepost
+        [245504] = { price = 1500000, isUsable = true, merchantSlot = 1, hasExtendedCost = false, displayOrder = 1 }, -- Lordaeron Fence
+        [245505] = { price = 1000000, isUsable = true, merchantSlot = 2, hasExtendedCost = false, displayOrder = 2 }, -- Lordaeron Fencepost
     },
     [115805] = { -- Hoddruc Bladebender (1)
-        [256331] = { price = 4500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 1, hasExtendedCost = false, displayOrder = 1 }, -- Shadowforge Lamppost
+        [256331] = { price = 4500000, isUsable = true, isPurchasable = true, merchantSlot = 1, hasExtendedCost = false, displayOrder = 1 }, -- Shadowforge Lamppost
     },
     [261231] = { -- Tuuran
-        [268337] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268338] = { price = 5000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268339] = { price = 20000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268340] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268722] = { price = 5000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [274731] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [274734] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [274736] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [281107] = { price = 5000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [259055] = { price = 10000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = false, displayOrder = 2 }, -- Hatred's Wolfpelt Rug
-        [259056] = { price = 10000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 5, hasExtendedCost = false, displayOrder = 3 }, -- Prime Evil's Chest
-        [259057] = { price = 10000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 20, hasExtendedCost = false, displayOrder = 4 }, -- Sanctuary's Chess Match
-        [259058] = { price = 10000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 19, hasExtendedCost = false, displayOrder = 5 }, -- Sanctuary's Chess Board
-        [259059] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = false, displayOrder = 6 }, -- Sanctuary Chess Dark Bishop
-        [259060] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 12, hasExtendedCost = false, displayOrder = 7 }, -- Sanctuary Chess Dark Rook
-        [259061] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 11, hasExtendedCost = false, displayOrder = 8 }, -- Sanctuary Chess Dark Queen
-        [259062] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 10, hasExtendedCost = false, displayOrder = 9 }, -- Sanctuary Chess Dark Pawn
-        [259063] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = false, displayOrder = 10 }, -- Sanctuary Chess Dark Knight
-        [259064] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 8, hasExtendedCost = false, displayOrder = 11 }, -- Sanctuary Chess Dark King
-        [259065] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 13, hasExtendedCost = false, displayOrder = 12 }, -- Sanctuary Chess Light Bishop
-        [259066] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 18, hasExtendedCost = false, displayOrder = 13 }, -- Sanctuary Chess Light Rook
-        [259067] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 17, hasExtendedCost = false, displayOrder = 14 }, -- Sanctuary Chess Light Queen
-        [259068] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 16, hasExtendedCost = false, displayOrder = 15 }, -- Sanctuary Chess Light Pawn
-        [259069] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 15, hasExtendedCost = false, displayOrder = 16 }, -- Sanctuary Chess Light Knight
-        [259070] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 14, hasExtendedCost = false, displayOrder = 17 }, -- Sanctuary Chess Light King
+        [268337] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268338] = { price = 5000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268339] = { price = 20000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268340] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268722] = { price = 5000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [274731] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [274734] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [274736] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [281107] = { price = 5000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [259055] = { price = 10000000, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = false, displayOrder = 2 }, -- Hatred's Wolfpelt Rug
+        [259056] = { price = 10000000, isUsable = true, isPurchasable = true, merchantSlot = 5, hasExtendedCost = false, displayOrder = 3 }, -- Prime Evil's Chest
+        [259057] = { price = 10000000, isUsable = true, isPurchasable = true, merchantSlot = 20, hasExtendedCost = false, displayOrder = 4 }, -- Sanctuary's Chess Match
+        [259058] = { price = 10000000, isUsable = true, isPurchasable = true, merchantSlot = 19, hasExtendedCost = false, displayOrder = 5 }, -- Sanctuary's Chess Board
+        [259059] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = false, displayOrder = 6 }, -- Sanctuary Chess Dark Bishop
+        [259060] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 12, hasExtendedCost = false, displayOrder = 7 }, -- Sanctuary Chess Dark Rook
+        [259061] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 11, hasExtendedCost = false, displayOrder = 8 }, -- Sanctuary Chess Dark Queen
+        [259062] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 10, hasExtendedCost = false, displayOrder = 9 }, -- Sanctuary Chess Dark Pawn
+        [259063] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = false, displayOrder = 10 }, -- Sanctuary Chess Dark Knight
+        [259064] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 8, hasExtendedCost = false, displayOrder = 11 }, -- Sanctuary Chess Dark King
+        [259065] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 13, hasExtendedCost = false, displayOrder = 12 }, -- Sanctuary Chess Light Bishop
+        [259066] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 18, hasExtendedCost = false, displayOrder = 13 }, -- Sanctuary Chess Light Rook
+        [259067] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 17, hasExtendedCost = false, displayOrder = 14 }, -- Sanctuary Chess Light Queen
+        [259068] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 16, hasExtendedCost = false, displayOrder = 15 }, -- Sanctuary Chess Light Pawn
+        [259069] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 15, hasExtendedCost = false, displayOrder = 16 }, -- Sanctuary Chess Light Knight
+        [259070] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 14, hasExtendedCost = false, displayOrder = 17 }, -- Sanctuary Chess Light King
     },
     [261262] = { -- Gabbi
-        [268337] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268338] = { price = 5000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268339] = { price = 20000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268340] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268722] = { price = 5000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [274731] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [274734] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [274736] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [281107] = { price = 5000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [259055] = { price = 10000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = false, displayOrder = 2 }, -- Hatred's Wolfpelt Rug
-        [259056] = { price = 10000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 5, hasExtendedCost = false, displayOrder = 3 }, -- Prime Evil's Chest
-        [259057] = { price = 10000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 20, hasExtendedCost = false, displayOrder = 4 }, -- Sanctuary's Chess Match
-        [259058] = { price = 10000000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 19, hasExtendedCost = false, displayOrder = 5 }, -- Sanctuary's Chess Board
-        [259059] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = false, displayOrder = 6 }, -- Sanctuary Chess Dark Bishop
-        [259060] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 12, hasExtendedCost = false, displayOrder = 7 }, -- Sanctuary Chess Dark Rook
-        [259061] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 11, hasExtendedCost = false, displayOrder = 8 }, -- Sanctuary Chess Dark Queen
-        [259062] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 10, hasExtendedCost = false, displayOrder = 9 }, -- Sanctuary Chess Dark Pawn
-        [259063] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = false, displayOrder = 10 }, -- Sanctuary Chess Dark Knight
-        [259064] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 8, hasExtendedCost = false, displayOrder = 11 }, -- Sanctuary Chess Dark King
-        [259065] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 13, hasExtendedCost = false, displayOrder = 12 }, -- Sanctuary Chess Light Bishop
-        [259066] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 18, hasExtendedCost = false, displayOrder = 13 }, -- Sanctuary Chess Light Rook
-        [259067] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 17, hasExtendedCost = false, displayOrder = 14 }, -- Sanctuary Chess Light Queen
-        [259068] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 16, hasExtendedCost = false, displayOrder = 15 }, -- Sanctuary Chess Light Pawn
-        [259069] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 15, hasExtendedCost = false, displayOrder = 16 }, -- Sanctuary Chess Light Knight
-        [259070] = { price = 2500000, currencies = {}, isUsable = true, isPurchasable = true, merchantSlot = 14, hasExtendedCost = false, displayOrder = 17 }, -- Sanctuary Chess Light King
+        [268337] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268338] = { price = 5000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268339] = { price = 20000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268340] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268722] = { price = 5000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [274731] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [274734] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [274736] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [281107] = { price = 5000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [259055] = { price = 10000000, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = false, displayOrder = 2 }, -- Hatred's Wolfpelt Rug
+        [259056] = { price = 10000000, isUsable = true, isPurchasable = true, merchantSlot = 5, hasExtendedCost = false, displayOrder = 3 }, -- Prime Evil's Chest
+        [259057] = { price = 10000000, isUsable = true, isPurchasable = true, merchantSlot = 20, hasExtendedCost = false, displayOrder = 4 }, -- Sanctuary's Chess Match
+        [259058] = { price = 10000000, isUsable = true, isPurchasable = true, merchantSlot = 19, hasExtendedCost = false, displayOrder = 5 }, -- Sanctuary's Chess Board
+        [259059] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = false, displayOrder = 6 }, -- Sanctuary Chess Dark Bishop
+        [259060] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 12, hasExtendedCost = false, displayOrder = 7 }, -- Sanctuary Chess Dark Rook
+        [259061] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 11, hasExtendedCost = false, displayOrder = 8 }, -- Sanctuary Chess Dark Queen
+        [259062] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 10, hasExtendedCost = false, displayOrder = 9 }, -- Sanctuary Chess Dark Pawn
+        [259063] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = false, displayOrder = 10 }, -- Sanctuary Chess Dark Knight
+        [259064] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 8, hasExtendedCost = false, displayOrder = 11 }, -- Sanctuary Chess Dark King
+        [259065] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 13, hasExtendedCost = false, displayOrder = 12 }, -- Sanctuary Chess Light Bishop
+        [259066] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 18, hasExtendedCost = false, displayOrder = 13 }, -- Sanctuary Chess Light Rook
+        [259067] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 17, hasExtendedCost = false, displayOrder = 14 }, -- Sanctuary Chess Light Queen
+        [259068] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 16, hasExtendedCost = false, displayOrder = 15 }, -- Sanctuary Chess Light Pawn
+        [259069] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 15, hasExtendedCost = false, displayOrder = 16 }, -- Sanctuary Chess Light Knight
+        [259070] = { price = 2500000, isUsable = true, isPurchasable = true, merchantSlot = 14, hasExtendedCost = false, displayOrder = 17 }, -- Sanctuary Chess Light King
     },
     -- 2026-08-30 catalog-text export: the Disguised Decor
     -- Duel Vendor (Silvermoon City, Falconwing Square) no longer sells any of these 12
@@ -17512,14 +16668,6 @@ local ManualOverrides = {
     -- 2026-08-23; three earlier scan vintages agree with the old values, confirming real
     -- movement, not a parsing artifact. See each row's trailing comment below.
     [264056] = { -- Disguised Decor Duel Vendor (Silvermoon City, Falconwing Square)
-        [268457] = { price = 0, currencies = {{id = 3316, amount = 400}}, isUsable = true, isPurchasable = true, merchantSlot = 5, hasExtendedCost = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Sin'dorei Tiffin-Style Lamp
-        [269613] = { price = 0, currencies = {{id = 3316, amount = 350}}, isUsable = true, isPurchasable = true, merchantSlot = 3, hasExtendedCost = true, displayOrder = 2, costBuild = "12.1.0.69299" }, -- Sin'dorei Covered Cookpot
-        [269614] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 2, hasExtendedCost = true, displayOrder = 3, costBuild = "12.1.0.69299" }, -- Sin'dorei Open Cookpot
-        [269636] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, isPurchasable = true, merchantSlot = 1, hasExtendedCost = true, displayOrder = 4, costBuild = "12.1.0.69299" }, -- Sin'dorei Cookpot Lid
-        [269641] = { price = 0, currencies = {{id = 3316, amount = 400}}, isUsable = true, isPurchasable = true, merchantSlot = 6, hasExtendedCost = true, displayOrder = 5, costBuild = "12.1.0.69299" }, -- Sin'dorei Display Case
-        [271162] = { price = 0, currencies = {{id = 3316, amount = 750}}, isUsable = true, isPurchasable = true, merchantSlot = 4, hasExtendedCost = true, displayOrder = 6, costBuild = "12.1.0.69299" }, -- Sin'dorei Garden Swing
-        [272441] = { price = 0, currencies = {{id = 3316, amount = 200}}, isUsable = true, isPurchasable = true, merchantSlot = 8, hasExtendedCost = true, displayOrder = 7, costBuild = "12.1.0.69299" }, -- Small Lumber Pile
-        [272442] = { price = 0, currencies = {{id = 3316, amount = 300}}, isUsable = true, isPurchasable = true, merchantSlot = 7, hasExtendedCost = true, displayOrder = 8, costBuild = "12.1.0.69299" }, -- Empty Wooden Toolbox
         [272443] = { price = 0, currencies = {{id = 3316, amount = 300}}, isUsable = true, isPurchasable = true, merchantSlot = 9, hasExtendedCost = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Suramar Arcfruit Bowl
         [272444] = { price = 0, currencies = {{id = 3316, amount = 200}}, isUsable = true, isPurchasable = true, merchantSlot = 10, hasExtendedCost = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Small Decorative Dornogal Opal (merchantSlot corrected 11->10 per 2026-08-23 scan)
         [272445] = { price = 0, currencies = {{id = 3316, amount = 200}}, isUsable = true, isPurchasable = true, merchantSlot = 11, hasExtendedCost = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Decorative Dornogal Opal (merchantSlot corrected 10->11 per 2026-08-23 scan)
@@ -17528,61 +16676,15 @@ local ManualOverrides = {
     -- Live merchant capture, client 12.1.0.69404, 2026-08-23; currency only, gold
     -- untouched.
     [85932] = { -- Vindicator Nuurem (Stormshield)
-        [245423] = { price = 0, currencies = {{id = 824, amount = 150}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Spherical Draenic Topiary (was g=0 c824:250)
-        [251476] = { price = 0, currencies = {{id = 824, amount = 350}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" }, -- Embroidered Embaari Tent (was g=0 c824:1000)
-        [251479] = { price = 0, currencies = {{id = 824, amount = 350}}, isUsable = true, displayOrder = 3, costBuild = "12.1.0.69299" }, -- Shadowmoon Greenhouse (was g=0 c824:1500)
-        [251481] = { price = 0, currencies = {{id = 824, amount = 250}}, isUsable = true, displayOrder = 4, costBuild = "12.1.0.69299" }, -- Elodor Armory Rack (was g=0 c824:500)
-        [251483] = { price = 0, currencies = {{id = 824, amount = 150}}, isUsable = true, displayOrder = 5, costBuild = "12.1.0.69299" }, -- Draenethyst Lantern (was g=0 c824:250)
-        [251484] = { price = 0, currencies = {{id = 824, amount = 350}}, isUsable = true, displayOrder = 6, costBuild = "12.1.0.69299" }, -- "Dawning Hope" Mosaic (was g=0 c824:1000)
-        [251493] = { price = 0, currencies = {{id = 824, amount = 250}}, isUsable = true, displayOrder = 7, costBuild = "12.1.0.69299" }, -- Small Karabor Fountain (was g=0 c824:500)
-        [251551] = { price = 0, currencies = {{id = 824, amount = 350}}, isUsable = true, displayOrder = 8, costBuild = "12.1.0.69299" }, -- Grand Draenethyst Lamp (was g=0 c824:1500)
         [285179] = { price = 0, currencies = {{id = 824, amount = 350}}, isUsable = true },
-    },
-    [85950] = { -- Trader Caerel (Stormshield)
-        [245425] = { price = 3000000, currencies = {{id = 823, amount = 250}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Hanging Draenethyst Light (was g=3000000 c823:500)
-        [251330] = { price = 1000000, currencies = {{id = 823, amount = 150}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" }, -- Draenic Fencepost (was g=1000000 c823:300)
-        [251477] = { price = 5000000, currencies = {{id = 824, amount = 400}}, isUsable = true, displayOrder = 3, costBuild = "12.1.0.69299" }, -- Draenic Wooden Table (was g=5000000 c824:1000)
-        [251478] = { price = 5000000, currencies = {{id = 823, amount = 350}}, isUsable = true, displayOrder = 4, costBuild = "12.1.0.69299" }, -- Square Draenic Table (was g=5000000 c823:1000)
-        [251548] = { price = 3000000, currencies = {{id = 823, amount = 250}}, isUsable = true, displayOrder = 5, costBuild = "12.1.0.69299" }, -- Draenic Fence (was g=3000000 c823:500)
-        [251549] = { price = 0, currencies = {{id = 824, amount = 500}}, isUsable = true, displayOrder = 6, costBuild = "12.1.0.69299" }, -- Emblem of the Naaru's Blessing (was g=0 c824:2000)
-        [251640] = { price = 5000000, currencies = {{id = 823, amount = 350}}, isUsable = true, displayOrder = 7, costBuild = "12.1.0.69299" }, -- Draenic Forge (was g=5000000 c823:1000)
-        [251653] = { price = 5000000, currencies = {{id = 824, amount = 400}}, isUsable = true, displayOrder = 8, costBuild = "12.1.0.69299" }, -- Draenethyst Lamppost (was g=5000000 c824:1000)
-        [251654] = { price = 8000000, currencies = {{id = 823, amount = 500}}, isUsable = true, displayOrder = 9, costBuild = "12.1.0.69299" }, -- Large Karabor Fountain (was g=8000000 c823:2000)
     },
     -- Live merchant capture, client 12.1.0.69933, 2026-09-27. Undermine
     -- Resonance Crystal (2815) prices all read lower than shipped, the same 12.1
     -- currency rebalance noted above.
-    [251911] = { -- Stacks Topskimmer (Undermine)
-        [243312] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Undermine Rectangular Table (was g=0 c2815:700)
-        [243321] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" }, -- Cartel Head's Schmancy Desk (was g=0 c2815:800)
-        [245303] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 3, costBuild = "12.1.0.69299" }, -- Rocket-Unpowered Rocket (was g=0 c2815:800)
-        [245306] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 4, costBuild = "12.1.0.69299" }, -- Cozy Four-Pipe Bed (was g=0 c2815:900)
-        [245308] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 5, costBuild = "12.1.0.69299" }, -- "Elegant" Lawn Flamingo (was g=0 c2815:750)
-        [245310] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 6, costBuild = "12.1.0.69299" }, -- Reinforced Goblin Umbrella (was g=0 c2815:800)
-        [245314] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 7, costBuild = "12.1.0.69299" }, -- Undermine Round Table (was g=0 c2815:650)
-        [245318] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 8, costBuild = "12.1.0.69299" }, -- Undermine Fence (was g=0 c2815:450)
-        [245319] = { price = 0, currencies = {{id = 2815, amount = 200}}, isUsable = true, displayOrder = 9, costBuild = "12.1.0.69299" }, -- Undermine Fencepost (was g=0 c2815:350)
-        [245324] = { price = 0, currencies = {{id = 2815, amount = 450}}, isUsable = true, displayOrder = 10, costBuild = "12.1.0.69299" }, -- Rocket-Powered Fountain (was g=0 c2815:1500)
-        [245325] = { price = 0, currencies = {{id = 2815, amount = 400}}, isUsable = true, displayOrder = 11, costBuild = "12.1.0.69299" }, -- Undermine Market Stall (was g=0 c2815:1000)
-        [260700] = { price = 0, currencies = {{id = 2815, amount = 150}}, isUsable = true, displayOrder = 12, costBuild = "12.1.0.69299" }, -- Gob-chanical Trash Heap (was g=0 c2815:300)
-    },
-    [231409] = { -- Smaks Topskimmer (Undermine)
-        [243312] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Undermine Rectangular Table (was g=0 c2815:700)
-        [245314] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" }, -- Undermine Round Table (was g=0 c2815:650)
-        [245318] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 3, costBuild = "12.1.0.69299" }, -- Undermine Fence (was g=0 c2815:450)
-        [245319] = { price = 0, currencies = {{id = 2815, amount = 200}}, isUsable = true, displayOrder = 4, costBuild = "12.1.0.69299" }, -- Undermine Fencepost (was g=0 c2815:350)
-    },
-    [231396] = { -- Sitch Lowdown (Undermine)
-        [245307] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = false, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Undermine Bookcase (was g=0 c2815:800)
-        [256327] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" }, -- Open Rust-Plated Storage Crate (was g=0 c2815:450)
-    },
-    [239333] = { -- Street Food Vendor (Undermine)
-        [256328] = { price = 0, currencies = {{id = 2815, amount = 200}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" }, -- Leftover Undermine Takeout (was g=0 c2815:350)
-    },
     -- 284223 is stored at its base price, 250 gold, the price the game client lists
     -- for it; a reputation-discounted price seen at the vendor is not stored.
     [49877] = { -- Captain Lancy Revshon (Stormwind)
-        [284223] = { price = 2500000, currencies = {}, isUsable = true },
+        [284223] = { price = 2500000, isUsable = true },
     },
     -- Offers the same capture shows that shipped data did not carry.
     [252873] = { -- Morta Gage (Arcantina)
@@ -17590,15 +16692,15 @@ local ManualOverrides = {
         [278694] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Stormstout Hanging Lantern (new row)
     },
     [256828] = { -- Dennia Silvertongue (Silvermoon City)
-        [268337] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268338] = { price = 5000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268339] = { price = 20000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268340] = { price = 50000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [268722] = { price = 5000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [281107] = { price = 5000000, currencies = {}, isUsable = true, costBuild = "12.1.5.70961" },
-        [274731] = { price = 50000000, currencies = {}, isUsable = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Prized Orb of Azeroth (new row)
-        [274734] = { price = 50000000, currencies = {}, isUsable = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Framed Horde Pride (new row)
-        [274736] = { price = 50000000, currencies = {}, isUsable = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Framed Alliance Pride (new row)
+        [268337] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268338] = { price = 5000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268339] = { price = 20000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268340] = { price = 50000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [268722] = { price = 5000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [281107] = { price = 5000000, isUsable = true, costBuild = "12.1.5.70961" },
+        [274731] = { price = 50000000, isUsable = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Prized Orb of Azeroth (new row)
+        [274734] = { price = 50000000, isUsable = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Framed Horde Pride (new row)
+        [274736] = { price = 50000000, isUsable = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Framed Alliance Pride (new row)
     },
     [272751] = { -- Skull of Er'inye (Vaults of Atal'Utek)
         [253455] = { price = 0, currencies = {{id = 3448, amount = 500}}, isUsable = true, displayOrder = 999999, costBuild = "12.1.0.69299" }, -- Unearthed Amani Sarcophagus Lid (new row)
@@ -17607,24 +16709,6 @@ local ManualOverrides = {
     },
     -- Order Resources, Veiled Argunite, War Resources, Honor and Elemental Overflow
     -- costs corrected to the live 12.1.0 values (checked in game, 2026-10-08).
-    [93550] = { -- Quartermaster Ozorg (Acherus: The Ebon Hold)
-        [250112] = { price = 0, currencies = {{id = 1220, amount = 350}}, displayOrder = 1, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:1500)
-        [250113] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
-        [250114] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 3, isUsable = true },
-        [250115] = { price = 0, currencies = {{id = 1220, amount = 350}}, costBuild = "12.1.0.69933", displayOrder = 4, isUsable = true },
-        [250123] = { price = 0, currencies = {{id = 1220, amount = 500}}, displayOrder = 5, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:2500)
-        [250124] = { price = 0, currencies = {{id = 1220, amount = 250}}, costBuild = "12.1.0.69933", displayOrder = 6, isUsable = true },
-        [260584] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
-    },
-    [100196] = { -- Eadric the Pure (Light's Hope Chapel)
-        [250230] = { price = 0, currencies = {{id = 1220, amount = 500}}, displayOrder = 1, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:2500)
-        [250231] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
-        [250232] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 3, isUsable = true },
-        [250233] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 4, isUsable = true },
-        [250234] = { price = 0, currencies = {{id = 1220, amount = 350}}, costBuild = "12.1.0.69933", displayOrder = 5, isUsable = true },
-        [250235] = { price = 0, currencies = {{id = 1220, amount = 250}}, costBuild = "12.1.0.69933", displayOrder = 6, isUsable = true },
-        [250236] = { price = 0, currencies = {{id = 1220, amount = 350}}, displayOrder = 7, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:1500)
-    },
     [103693] = { -- Outfitter Reynolds (Trueshot Lodge)
         [245549] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
         [248011] = { price = 0, currencies = {{id = 1220, amount = 350}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
@@ -17633,25 +16717,6 @@ local ManualOverrides = {
         [250126] = { price = 0, currencies = {{id = 1220, amount = 350}}, displayOrder = 5, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:1500)
         [250127] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 6, isUsable = true },
         [250128] = { price = 0, currencies = {{id = 1220, amount = 250}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
-    },
-    [105333] = { -- Val'zuun (Dalaran)
-        [250307] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 2000}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = false },
-        [250402] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 4000}}, displayOrder = 2, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:12000,c1508:50)
-        [250403] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 6000}}, displayOrder = 3, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:18000,c1508:50)
-        [250404] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 1000}}, displayOrder = 4, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:3000,c1508:50)
-        [250405] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 1000}}, displayOrder = 5, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:3000,c1508:50)
-        [250406] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 6000}}, displayOrder = 6, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:18000,c1508:50)
-        [250407] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 1000}}, displayOrder = 7, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:3000,c1508:50)
-        [250622] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 1000}}, displayOrder = 8, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:3000,c1508:50)
-        [250689] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 2000}}, costBuild = "12.1.0.69933", displayOrder = 9, isUsable = false },
-        [250690] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 1000}}, displayOrder = 10, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:3000,c1508:50)
-        [250693] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 6000}}, displayOrder = 11, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:18000,c1508:50)
-        [251778] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 6000}}, displayOrder = 12, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:18000,c1508:50)
-        [251779] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 6000}}, displayOrder = 13, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:18000,c1508:50)
-        [252753] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 1000}}, displayOrder = 14, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:3000,c1508:50)
-        [256677] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 1000}}, displayOrder = 15, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:3000,c1508:50)
-        [256678] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 500}}, displayOrder = 16, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:1500,c1508:50)
-        [258299] = { price = 0, currencies = {{id = 1508, amount = 50}, {id = 1220, amount = 4000}}, displayOrder = 17, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:12000,c1508:50)
     },
     [105986] = { -- Kelsey Steelspark (Dalaran)
         [250783] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
@@ -17662,9 +16727,6 @@ local ManualOverrides = {
         [250788] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 6, isUsable = true },
         [260776] = { price = 0, currencies = {{id = 1220, amount = 350}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
     },
-    [109306] = { -- Myria Glenbrook (Val'sharah)
-        [245258] = { price = 0, currencies = {{id = 1220, amount = 250}}, displayOrder = 1, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1220:800)
-    },
     [112318] = { -- Flamesmith Lanying (The Maelstrom)
         [250914] = { price = 0, currencies = {{id = 1220, amount = 500}}, displayOrder = 1, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:2500)
         [250915] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
@@ -17673,24 +16735,6 @@ local ManualOverrides = {
         [251014] = { price = 0, currencies = {{id = 1220, amount = 350}}, displayOrder = 5, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:1500)
         [251015] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 6, isUsable = true },
         [257403] = { price = 0, currencies = {{id = 1220, amount = 350}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
-    },
-    [112323] = { -- Amurra Thistledew (The Dreamgrove)
-        [245550] = { price = 0, currencies = {{id = 1220, amount = 150}}, displayOrder = 1, isUsable = true, costBuild = "12.1.0.69299" }, -- (was c1220:500)
-        [246216] = { price = 0, currencies = {{id = 1220, amount = 150}}, displayOrder = 2, isUsable = true, costBuild = "12.1.0.69299" }, -- (was c1220:500)
-        [250111] = { price = 0, currencies = {{id = 1220, amount = 400}}, displayOrder = 3, isUsable = true, costBuild = "12.1.0.69299" }, -- (was c1220:2000)
-        [250133] = { price = 0, currencies = {{id = 1220, amount = 250}}, displayOrder = 4, isUsable = true, costBuild = "12.1.0.69299" }, -- (was c1220:1000)
-        [250134] = { price = 0, currencies = {{id = 1220, amount = 500}}, displayOrder = 5, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:2500)
-        [251013] = { price = 0, currencies = {{id = 1220, amount = 350}}, displayOrder = 6, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:1500)
-        [260581] = { price = 0, currencies = {{id = 1220, amount = 350}}, displayOrder = 7, isUsable = true, costBuild = "12.1.0.69299" }, -- (was c1220:1200)
-    },
-    [112338] = { -- Caydori Brightstar (The Wandering Isle)
-        [248935] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
-        [248936] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
-        [248942] = { price = 0, currencies = {{id = 1220, amount = 350}}, displayOrder = 3, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:1500)
-        [248958] = { price = 0, currencies = {{id = 1220, amount = 350}}, costBuild = "12.1.0.69933", displayOrder = 4, isUsable = true },
-        [256679] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 5, isUsable = true },
-        [262619] = { price = 0, currencies = {{id = 1220, amount = 500}}, displayOrder = 6, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:2500)
-        [267372] = { price = 0, currencies = {{id = 1220, amount = 250}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
     },
     [112392] = { -- Quartermaster Durnolf (Skyhold)
         [249458] = { price = 0, currencies = {{id = 1220, amount = 500}}, displayOrder = 1, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:2500)
@@ -17721,7 +16765,6 @@ local ManualOverrides = {
         [256675] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
     },
     [112434] = { -- Gigi Gigavoid (Dreadscar Rift)
-        [248940] = { price = 0, currencies = {{id = 1220, amount = 500}}, displayOrder = 1, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:2500)
         [248943] = { price = 0, currencies = {{id = 1220, amount = 250}}, costBuild = "12.1.0.69933", displayOrder = 3, isUsable = true },
         [248959] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 4, isUsable = true },
         [248960] = { price = 0, currencies = {{id = 1220, amount = 350}}, costBuild = "12.1.0.69933", displayOrder = 5, isUsable = true },
@@ -17729,132 +16772,29 @@ local ManualOverrides = {
         [256907] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
         [264242] = { price = 0, currencies = {{id = 1220, amount = 350}}, displayOrder = 8, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:1500)
     },
-    [112440] = { -- Jackson Watkins (Hall of the Guardian)
-        [245429] = { price = 0, currencies = {{id = 1220, amount = 350}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
-        [250130] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
-        [250131] = { price = 0, currencies = {{id = 1220, amount = 350}}, displayOrder = 3, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:1500)
-        [250132] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 4, isUsable = true },
-        [250239] = { price = 0, currencies = {{id = 1220, amount = 250}}, costBuild = "12.1.0.69933", displayOrder = 5, isUsable = true },
-        [250306] = { price = 0, currencies = {{id = 1220, amount = 500}}, displayOrder = 6, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:2500)
-        [256674] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
-    },
-    [240852] = { -- Lars Bronsmaelt (Hallowfall)
-        [245293] = { price = 0, currencies = {{id = 2815, amount = 400}}, displayOrder = 1, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c2815:1200)
-    },
-    [252326] = { -- T'lama (Dazar'alor)
-        [243130] = { price = 0, currencies = {{id = 1560, amount = 150}}, costBuild = "12.1.0.69299", displayOrder = 2, isUsable = true },
-        [244325] = { price = 0, currencies = {{id = 1560, amount = 200}}, costBuild = "12.1.0.69299", displayOrder = 3, isUsable = true },
-        [245417] = { price = 0, currencies = {{id = 1560, amount = 200}}, costBuild = "12.1.0.69299", displayOrder = 6, isUsable = true },
-        [245485] = { price = 0, currencies = {{id = 1560, amount = 300}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
-        [245487] = { price = 0, currencies = {{id = 1560, amount = 200}}, costBuild = "12.1.0.69299", displayOrder = 9, isUsable = true },
-        [245490] = { price = 0, currencies = {{id = 1560, amount = 200}}, costBuild = "12.1.0.69299", displayOrder = 11, isUsable = true },
-        [245491] = { price = 0, currencies = {{id = 1560, amount = 200}}, costBuild = "12.1.0.69299", displayOrder = 12, isUsable = true },
-        [245493] = { price = 0, currencies = {{id = 1560, amount = 150}}, costBuild = "12.1.0.69299", displayOrder = 13, isUsable = true },
-        [245494] = { price = 0, currencies = {{id = 1560, amount = 150}}, costBuild = "12.1.0.69299", displayOrder = 14, isUsable = true },
-        [245497] = { price = 0, currencies = {{id = 1560, amount = 200}}, costBuild = "12.1.0.69299", displayOrder = 15, isUsable = true },
-        [245522] = { price = 0, currencies = {{id = 1560, amount = 400}}, displayOrder = 17, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1560:1200)
-        [256919] = { price = 0, currencies = {{id = 1560, amount = 150}}, costBuild = "12.1.0.69299", displayOrder = 18, isUsable = true },
-        [257399] = { price = 0, currencies = {{id = 1560, amount = 150}}, costBuild = "12.1.0.69299", displayOrder = 19, isUsable = true },
-    },
-    [253387] = { -- Selfira Ambergrove (Val'sharah)
-        [238860] = { price = 0, currencies = {{id = 1220, amount = 300}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
-        [245700] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 6, isUsable = true },
-        [245703] = { price = 0, currencies = {{id = 1220, amount = 250}}, displayOrder = 8, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1220:750)
-        [245739] = { price = 0, currencies = {{id = 1220, amount = 200}}, costBuild = "12.1.0.69933", displayOrder = 9, isUsable = true },
-    },
-    [254603] = { -- Riica (Stormwind)
-        [247740] = { price = 0, currencies = {{id = 1792, amount = 1000}}, costBuild = "12.1.0.69933", displayOrder = 11, isUsable = true },
-        [247741] = { price = 0, currencies = {{id = 1792, amount = 500}}, costBuild = "12.1.0.69933", displayOrder = 9, isUsable = true },
-        [247744] = { price = 0, currencies = {{id = 1792, amount = 500}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = true },
-        [247746] = { price = 0, currencies = {{id = 1792, amount = 400}}, displayOrder = 6, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1792:800)
-        [247750] = { price = 0, currencies = {{id = 1792, amount = 1250}}, costBuild = "12.1.0.69933", displayOrder = 12, isUsable = true },
-        [247756] = { price = 0, currencies = {{id = 1792, amount = 500}}, costBuild = "12.1.0.69933", displayOrder = 8, isUsable = true },
-        [247758] = { price = 0, currencies = {{id = 1792, amount = 600}}, displayOrder = 10, isUsable = true, costBuild = "12.1.0.69933" }, -- (was c1792:1200)
-        [247761] = { price = 0, currencies = {{id = 1792, amount = 200}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
-        [247762] = { price = 0, currencies = {{id = 1792, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
-        [247763] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 2}}, costBuild = "12.1.0.69933", displayOrder = 14, isUsable = true },
-        [247765] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 2}}, costBuild = "12.1.0.69933", displayOrder = 15, isUsable = true },
-        [247766] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 2}}, costBuild = "12.1.0.69933", displayOrder = 16, isUsable = true },
-        [247768] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 2}}, costBuild = "12.1.0.69933", displayOrder = 17, isUsable = true },
-        [247769] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 2}}, costBuild = "12.1.0.69933", displayOrder = 18, isUsable = true },
-        [247770] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 1}}, costBuild = "12.1.0.69933", displayOrder = 13, isUsable = true },
-        [253170] = { price = 0, currencies = {{id = 1792, amount = 350}}, costBuild = "12.1.0.69299", displayOrder = 5, isUsable = true },
-        [256896] = { price = 0, currencies = {{id = 1792, amount = 250}}, costBuild = "12.1.0.69299", displayOrder = 3, isUsable = true },
-    },
-    [254606] = { -- Joruh (Orgrimmar)
-        [247727] = { price = 0, currencies = {{id = 1792, amount = 1500}}, displayOrder = 13, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1792:5000)
-        [247740] = { price = 0, currencies = {{id = 1792, amount = 1000}}, costBuild = "12.1.0.69933", displayOrder = 11, isUsable = false },
-        [247741] = { price = 0, currencies = {{id = 1792, amount = 500}}, costBuild = "12.1.0.69933", displayOrder = 9, isUsable = false },
-        [247745] = { price = 0, currencies = {{id = 1792, amount = 500}}, costBuild = "12.1.0.69933", displayOrder = 7, isUsable = false },
-        [247747] = { price = 0, currencies = {{id = 1792, amount = 400}}, displayOrder = 6, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1792:800)
-        [247750] = { price = 0, currencies = {{id = 1792, amount = 1250}}, costBuild = "12.1.0.69933", displayOrder = 12, isUsable = false },
-        [247756] = { price = 0, currencies = {{id = 1792, amount = 500}}, costBuild = "12.1.0.69933", displayOrder = 8, isUsable = false },
-        [247760] = { price = 0, currencies = {{id = 1792, amount = 600}}, displayOrder = 10, isUsable = false, costBuild = "12.1.0.69933" }, -- (was c1792:1200)
-        [247761] = { price = 0, currencies = {{id = 1792, amount = 200}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = false },
-        [247762] = { price = 0, currencies = {{id = 1792, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = false },
-        [247763] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 2}}, costBuild = "12.1.0.69933", displayOrder = 15, isUsable = false },
-        [247765] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 2}}, costBuild = "12.1.0.69933", displayOrder = 16, isUsable = false },
-        [247766] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 2}}, costBuild = "12.1.0.69933", displayOrder = 17, isUsable = false },
-        [247768] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 2}}, costBuild = "12.1.0.69933", displayOrder = 18, isUsable = false },
-        [247769] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 2}}, costBuild = "12.1.0.69933", displayOrder = 19, isUsable = false },
-        [247770] = { price = 0, currencies = {}, itemCosts = {{itemID = 137642, amount = 1}}, costBuild = "12.1.0.69933", displayOrder = 14, isUsable = false },
-    },
-    [112634] = {
-        [238863] = { price = 0, currencies = {{id = 1220, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
-    },
     [252313] = {
-    },
-    [252316] = {
-        [252392] = { price = 0, currencies = {{id = 1560, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
-        [252405] = { price = 0, currencies = {{id = 1560, amount = 150}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
-    },
-    [252345] = {
-        [245271] = { price = 0, currencies = {{id = 1560, amount = 300}}, displayOrder = 1, isUsable = true },
-        [252386] = { price = 0, currencies = {{id = 1560, amount = 200}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
-        [252400] = { price = 0, currencies = {{id = 1560, amount = 200}}, displayOrder = 3, isUsable = true },
-        [252403] = { price = 0, currencies = {{id = 1560, amount = 200}}, displayOrder = 4, isUsable = true },
-        [252406] = { price = 0, currencies = {{id = 1560, amount = 200}}, costBuild = "12.1.0.69933", displayOrder = 5, isUsable = true },
-        [252653] = { price = 0, currencies = {{id = 1560, amount = 200}}, displayOrder = 6, isUsable = true },
-        [252654] = { price = 0, currencies = {{id = 1560, amount = 150}}, displayOrder = 7, isUsable = true },
-        [252754] = { price = 0, currencies = {{id = 1560, amount = 300}}, displayOrder = 8, isUsable = true },
-    },
-    [252498] = {
-        [245615] = { price = 0, currencies = {{id = 1220, amount = 200}}, costBuild = "12.1.0.69933", displayOrder = 1, isUsable = true },
-        [245616] = { price = 0, currencies = {{id = 1220, amount = 300}}, costBuild = "12.1.0.69933", displayOrder = 2, isUsable = true },
+        [284654] = { price = 0, currencies = {{id = 1560, amount = 200}}, isUsable = true }, -- Stormsong Kraken Sconce
     },
     [252969] = {
-        [247843] = { price = 0, currencies = {{id = 1220, amount = 400}}, costBuild = "12.1.0.69933", displayOrder = 4, isUsable = false },
-    },
-    [78564] = {
-        [248800] = { price = 0, currencies = {{id = 824, amount = 300}}, costBuild = "12.1.0.69299", displayOrder = 7, isUsable = true },
+        -- Scanned 2026-11-21.
+        [284638] = { price = 3000000, currencies = {{id = 1220, amount = 200}}, isUsable = true }, -- Levitating Suramar Candlelight Lantern
+        [284640] = { price = 7000000, currencies = {{id = 1220, amount = 300}}, isUsable = true }, -- Suramar Arclight Planter
+        [284642] = { price = 5000000, currencies = {{id = 1220, amount = 250}}, isUsable = true }, -- Suramar Banquet Platter
     },
     [254944] = {
         [278691] = { price = 0, currencies = {{id = 3316, amount = 250}}, costBuild = "12.1.0.69299", isUsable = true },
     },
     -- These 13 rows carried a flat 10g default that was never seen at the vendor. Each
     -- now carries the price seen there on 2026-10-10, in the generated row and here.
-    [152194] = { -- MOTHER
-        [247667] = { price = 0, currencies = {{id = 1803, amount = 10000}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
-        [247668] = { price = 0, currencies = {{id = 1803, amount = 10000}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
-    },
     [231405] = { -- Boatswain Hardee
-        [248758] = { price = 0, currencies = {{id = 2815, amount = 350}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
-        [255642] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
+        [284632] = { price = 0, currencies = {{id = 2815, amount = 100}}, isUsable = true }, -- Goblins & Grummles Four-Sided Die
+        [284630] = { price = 0, currencies = {{id = 2815, amount = 150}}, isUsable = true }, -- Goblins & Grummles Dice Set
     },
     [231407] = { -- Shredz the Scrapper
-        [245311] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
-        [255647] = { price = 0, currencies = {{id = 2815, amount = 300}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
+        [284634] = { price = 0, currencies = {{id = 2815, amount = 150}}, isUsable = true }, -- Empty Cartel Supply Bin
     },
     [231408] = { -- Lab Assistant Laszly
-        [245321] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
-        [255641] = { price = 0, currencies = {{id = 2815, amount = 250}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
-    },
-    [246721] = { -- Janey Forrest
-        [252390] = { price = 0, currencies = {{id = 1560, amount = 200}}, isUsable = true, displayOrder = 1, costBuild = "12.1.0.69299" },
-        [252391] = { price = 0, currencies = {{id = 1560, amount = 250}}, isUsable = true, displayOrder = 2, costBuild = "12.1.0.69299" },
-        [252393] = { price = 0, currencies = {{id = 1560, amount = 200}}, isUsable = true, displayOrder = 3, costBuild = "12.1.0.69299" },
-        [252404] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true, displayOrder = 4, costBuild = "12.1.0.69299" },
-        [258765] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true, displayOrder = 5, costBuild = "12.1.0.69299" },
+        [284628] = { price = 0, currencies = {{id = 2815, amount = 150}}, isUsable = true }, -- Gathering Goblins Game Deck
     },
     [242398] = {
         [244346] = { price = 0, currencies = {{id = 2803, amount = 150}}, isUsable = true },
@@ -17979,37 +16919,55 @@ local ManualOverrides = {
     -- Jolli Maxiboom, Razorwind Shores: prices seen at the vendor on 2026-10-13.
     -- Her Brewfest Crate (280335) is priced in the generated table above.
     [271366] = { -- Jolli Maxiboom (Razorwind Shores)
-        [248101] = { price = 1000000, currencies = {}, isUsable = true }, -- Traditional Brewfest Stein
-        [282051] = { price = 1000000, currencies = {}, isUsable = true }, -- Simple Hallow's End Candle
-        [282072] = { price = 1000000, currencies = {}, isUsable = true }, -- Enchanted Hallow's End Candle
-        [282075] = { price = 1000000, currencies = {}, isUsable = true }, -- Heartsbane Candle
-        [282077] = { price = 5000000, currencies = {}, isUsable = true }, -- Spooky Scarecrow
-        [282081] = { price = 5000000, currencies = {}, isUsable = true }, -- Candlelit Smiling Jack-o'-Lantern
-        [282083] = { price = 5000000, currencies = {}, isUsable = true }, -- Unlit Smiling Jack-o'-Lantern
-        [282086] = { price = 2500000, currencies = {}, isUsable = true }, -- Buckled Witch Hat
-        [282090] = { price = 1000000, currencies = {}, isUsable = true }, -- Eternally Powered Glowskull
-        [282092] = { price = 5000000, currencies = {}, isUsable = true }, -- Heartsbane Ritual Markings
-        [282095] = { price = 5000000, currencies = {}, isUsable = true }, -- Ominous Heartsbane Banner
-        [282098] = { price = 1000000, currencies = {}, isUsable = true }, -- Elaborate Heartsbane Doom Catcher
-        [282100] = { price = 1000000, currencies = {}, isUsable = true }, -- Heartsbane Doom Catcher
+        [248101] = { price = 1000000, isUsable = true }, -- Traditional Brewfest Stein
+        [282051] = { price = 1000000, isUsable = true }, -- Simple Hallow's End Candle
+        [282072] = { price = 1000000, isUsable = true }, -- Enchanted Hallow's End Candle
+        [282075] = { price = 1000000, isUsable = true }, -- Heartsbane Candle
+        [282077] = { price = 5000000, isUsable = true }, -- Spooky Scarecrow
+        [282081] = { price = 5000000, isUsable = true }, -- Candlelit Smiling Jack-o'-Lantern
+        [282083] = { price = 5000000, isUsable = true }, -- Unlit Smiling Jack-o'-Lantern
+        [282086] = { price = 2500000, isUsable = true }, -- Buckled Witch Hat
+        [282090] = { price = 1000000, isUsable = true }, -- Eternally Powered Glowskull
+        [282092] = { price = 5000000, isUsable = true }, -- Heartsbane Ritual Markings
+        [282095] = { price = 5000000, isUsable = true }, -- Ominous Heartsbane Banner
+        [282098] = { price = 1000000, isUsable = true }, -- Elaborate Heartsbane Doom Catcher
+        [282100] = { price = 1000000, isUsable = true }, -- Heartsbane Doom Catcher
+        [265636] = { price = 5000000, isUsable = true }, -- Sparsely Decorated Winter Veil Pine Tree
+        [287093] = { price = 1000000, isUsable = true }, -- The Ornament of Midnight
+        [287995] = { price = 1000000, isUsable = true }, -- Gift Bow
+        [287997] = { price = 2000000, isUsable = true }, -- Strand of Winter Veil Lights
+        [288003] = { price = 2000000, isUsable = true }, -- Large White Winter Veil Gift
+        [288005] = { price = 2000000, isUsable = true }, -- Stitched Winter Veil Stocking
+        [288014] = { price = 2000000, isUsable = true }, -- Gilded Red Wrapped Gift
+        [288019] = { price = 2000000, isUsable = true }, -- Small Green Wrapped Gift
+        [288499] = { price = 1000000, isUsable = true }, -- Festive Red Candle
     },
     -- Holly Twinklebright, Founder's Point: prices seen at the vendor on 2026-10-14.
     -- She sells the same Brewfest and Hallow's End items as Jolli Maxiboom.
     [271604] = { -- Holly Twinklebright (Founder's Point)
-        [248101] = { price = 1000000, currencies = {}, isUsable = true }, -- Traditional Brewfest Stein
-        [280335] = { price = 1000000, currencies = {}, isUsable = true }, -- Brewfest Crate
-        [282051] = { price = 1000000, currencies = {}, isUsable = true }, -- Simple Hallow's End Candle
-        [282072] = { price = 1000000, currencies = {}, isUsable = true }, -- Enchanted Hallow's End Candle
-        [282075] = { price = 1000000, currencies = {}, isUsable = true }, -- Heartsbane Candle
-        [282077] = { price = 5000000, currencies = {}, isUsable = true }, -- Spooky Scarecrow
-        [282081] = { price = 5000000, currencies = {}, isUsable = true }, -- Candlelit Smiling Jack-o'-Lantern
-        [282083] = { price = 5000000, currencies = {}, isUsable = true }, -- Unlit Smiling Jack-o'-Lantern
-        [282086] = { price = 2500000, currencies = {}, isUsable = true }, -- Buckled Witch Hat
-        [282090] = { price = 1000000, currencies = {}, isUsable = true }, -- Eternally Powered Glowskull
-        [282092] = { price = 5000000, currencies = {}, isUsable = true }, -- Heartsbane Ritual Markings
-        [282095] = { price = 5000000, currencies = {}, isUsable = true }, -- Ominous Heartsbane Banner
-        [282098] = { price = 1000000, currencies = {}, isUsable = true }, -- Elaborate Heartsbane Doom Catcher
-        [282100] = { price = 1000000, currencies = {}, isUsable = true }, -- Heartsbane Doom Catcher
+        [248101] = { price = 1000000, isUsable = true }, -- Traditional Brewfest Stein
+        [280335] = { price = 1000000, isUsable = true }, -- Brewfest Crate
+        [282051] = { price = 1000000, isUsable = true }, -- Simple Hallow's End Candle
+        [282072] = { price = 1000000, isUsable = true }, -- Enchanted Hallow's End Candle
+        [282075] = { price = 1000000, isUsable = true }, -- Heartsbane Candle
+        [282077] = { price = 5000000, isUsable = true }, -- Spooky Scarecrow
+        [282081] = { price = 5000000, isUsable = true }, -- Candlelit Smiling Jack-o'-Lantern
+        [282083] = { price = 5000000, isUsable = true }, -- Unlit Smiling Jack-o'-Lantern
+        [282086] = { price = 2500000, isUsable = true }, -- Buckled Witch Hat
+        [282090] = { price = 1000000, isUsable = true }, -- Eternally Powered Glowskull
+        [282092] = { price = 5000000, isUsable = true }, -- Heartsbane Ritual Markings
+        [282095] = { price = 5000000, isUsable = true }, -- Ominous Heartsbane Banner
+        [282098] = { price = 1000000, isUsable = true }, -- Elaborate Heartsbane Doom Catcher
+        [282100] = { price = 1000000, isUsable = true }, -- Heartsbane Doom Catcher
+        [265636] = { price = 5000000, isUsable = true }, -- Sparsely Decorated Winter Veil Pine Tree
+        [287093] = { price = 1000000, isUsable = true }, -- The Ornament of Midnight
+        [287995] = { price = 1000000, isUsable = true }, -- Gift Bow
+        [287997] = { price = 2000000, isUsable = true }, -- Strand of Winter Veil Lights
+        [288003] = { price = 2000000, isUsable = true }, -- Large White Winter Veil Gift
+        [288005] = { price = 2000000, isUsable = true }, -- Stitched Winter Veil Stocking
+        [288014] = { price = 2000000, isUsable = true }, -- Gilded Red Wrapped Gift
+        [288019] = { price = 2000000, isUsable = true }, -- Small Green Wrapped Gift
+        [288499] = { price = 1000000, isUsable = true }, -- Festive Red Candle
     },
     -- Rotha, Razorwind Shores: prices seen at the vendor on 2026-10-13. "Fen" Rucket
     -- in Founder's Point sells the same five room plans.
@@ -18031,80 +16989,185 @@ local ManualOverrides = {
     -- his rows carry the base price. Echo's Candlelit Shrieking Jack-o'-Lantern cost was not captured
     -- by the scan; it costs 20 Tricky Treats, as at the other three.
     [273402] = { -- Echo (Tirisfal Glades)
-        [282081] = { price = 5000000, currencies = {}, isUsable = true }, -- Candlelit Smiling Jack-o'-Lantern
-        [282083] = { price = 5000000, currencies = {}, isUsable = true }, -- Unlit Smiling Jack-o'-Lantern
-        [282086] = { price = 2500000, currencies = {}, isUsable = true }, -- Buckled Witch Hat
-        [282090] = { price = 1000000, currencies = {}, isUsable = true }, -- Eternally Powered Glowskull
-        [282072] = { price = 1000000, currencies = {}, isUsable = true }, -- Enchanted Hallow's End Candle
-        [282051] = { price = 1000000, currencies = {}, isUsable = true }, -- Simple Hallow's End Candle
-        [282077] = { price = 5000000, currencies = {}, isUsable = true }, -- Spooky Scarecrow
-        [282095] = { price = 5000000, currencies = {}, isUsable = true }, -- Ominous Heartsbane Banner
-        [282075] = { price = 1000000, currencies = {}, isUsable = true }, -- Heartsbane Candle
-        [282092] = { price = 5000000, currencies = {}, isUsable = true }, -- Heartsbane Ritual Markings
-        [282100] = { price = 1000000, currencies = {}, isUsable = true }, -- Heartsbane Doom Catcher
-        [282098] = { price = 1000000, currencies = {}, isUsable = true }, -- Elaborate Heartsbane Doom Catcher
-        [282192] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Shrieking Jack-o'-Lantern
-        [282194] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Ogre Jack-o'-Lantern
-        [282196] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Filled Candy Bucket
-        [282198] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Shrieking Jack-o'-Lantern
-        [282200] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Ogre Jack-o'-Lantern
-        [282202] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Elaborate Heartsbane Ritual Markings
-        [282204] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Ominous Heartsbane Shrine
-        [282206] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Heartsbane Stone Circle
-        [282208] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Heartsbane Banner
-        [282213] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Looming Heartsbane Effigy
-        [282289] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Horrific Head of the Horseman
+        [282081] = { price = 5000000, isUsable = true }, -- Candlelit Smiling Jack-o'-Lantern
+        [282083] = { price = 5000000, isUsable = true }, -- Unlit Smiling Jack-o'-Lantern
+        [282086] = { price = 2500000, isUsable = true }, -- Buckled Witch Hat
+        [282090] = { price = 1000000, isUsable = true }, -- Eternally Powered Glowskull
+        [282072] = { price = 1000000, isUsable = true }, -- Enchanted Hallow's End Candle
+        [282051] = { price = 1000000, isUsable = true }, -- Simple Hallow's End Candle
+        [282077] = { price = 5000000, isUsable = true }, -- Spooky Scarecrow
+        [282095] = { price = 5000000, isUsable = true }, -- Ominous Heartsbane Banner
+        [282075] = { price = 1000000, isUsable = true }, -- Heartsbane Candle
+        [282092] = { price = 5000000, isUsable = true }, -- Heartsbane Ritual Markings
+        [282100] = { price = 1000000, isUsable = true }, -- Heartsbane Doom Catcher
+        [282098] = { price = 1000000, isUsable = true }, -- Elaborate Heartsbane Doom Catcher
+        [282192] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Shrieking Jack-o'-Lantern
+        [282194] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Ogre Jack-o'-Lantern
+        [282196] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Filled Candy Bucket
+        [282198] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Shrieking Jack-o'-Lantern
+        [282200] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Ogre Jack-o'-Lantern
+        [282202] = { price = 0, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Elaborate Heartsbane Ritual Markings
+        [282204] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Ominous Heartsbane Shrine
+        [282206] = { price = 0, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Heartsbane Stone Circle
+        [282208] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Heartsbane Banner
+        [282213] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Looming Heartsbane Effigy
+        [282289] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Horrific Head of the Horseman
     },
     [273403] = { -- Jack (Elwynn Forest)
-        [282081] = { price = 5000000, currencies = {}, isUsable = true }, -- Candlelit Smiling Jack-o'-Lantern
-        [282083] = { price = 5000000, currencies = {}, isUsable = true }, -- Unlit Smiling Jack-o'-Lantern
-        [282086] = { price = 2500000, currencies = {}, isUsable = true }, -- Buckled Witch Hat
-        [282090] = { price = 1000000, currencies = {}, isUsable = true }, -- Eternally Powered Glowskull
-        [282072] = { price = 1000000, currencies = {}, isUsable = true }, -- Enchanted Hallow's End Candle
-        [282051] = { price = 1000000, currencies = {}, isUsable = true }, -- Simple Hallow's End Candle
-        [282077] = { price = 5000000, currencies = {}, isUsable = true }, -- Spooky Scarecrow
-        [282095] = { price = 5000000, currencies = {}, isUsable = true }, -- Ominous Heartsbane Banner
-        [282075] = { price = 1000000, currencies = {}, isUsable = true }, -- Heartsbane Candle
-        [282092] = { price = 5000000, currencies = {}, isUsable = true }, -- Heartsbane Ritual Markings
-        [282100] = { price = 1000000, currencies = {}, isUsable = true }, -- Heartsbane Doom Catcher
-        [282098] = { price = 1000000, currencies = {}, isUsable = true }, -- Elaborate Heartsbane Doom Catcher
-        [282192] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Shrieking Jack-o'-Lantern
-        [282194] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Ogre Jack-o'-Lantern
-        [282196] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Filled Candy Bucket
-        [282198] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Shrieking Jack-o'-Lantern
-        [282200] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Ogre Jack-o'-Lantern
-        [282202] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Elaborate Heartsbane Ritual Markings
-        [282204] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Ominous Heartsbane Shrine
-        [282206] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Heartsbane Stone Circle
-        [282208] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Heartsbane Banner
-        [282213] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Looming Heartsbane Effigy
-        [282289] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Horrific Head of the Horseman
+        [282081] = { price = 5000000, isUsable = true }, -- Candlelit Smiling Jack-o'-Lantern
+        [282083] = { price = 5000000, isUsable = true }, -- Unlit Smiling Jack-o'-Lantern
+        [282086] = { price = 2500000, isUsable = true }, -- Buckled Witch Hat
+        [282090] = { price = 1000000, isUsable = true }, -- Eternally Powered Glowskull
+        [282072] = { price = 1000000, isUsable = true }, -- Enchanted Hallow's End Candle
+        [282051] = { price = 1000000, isUsable = true }, -- Simple Hallow's End Candle
+        [282077] = { price = 5000000, isUsable = true }, -- Spooky Scarecrow
+        [282095] = { price = 5000000, isUsable = true }, -- Ominous Heartsbane Banner
+        [282075] = { price = 1000000, isUsable = true }, -- Heartsbane Candle
+        [282092] = { price = 5000000, isUsable = true }, -- Heartsbane Ritual Markings
+        [282100] = { price = 1000000, isUsable = true }, -- Heartsbane Doom Catcher
+        [282098] = { price = 1000000, isUsable = true }, -- Elaborate Heartsbane Doom Catcher
+        [282192] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Shrieking Jack-o'-Lantern
+        [282194] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Ogre Jack-o'-Lantern
+        [282196] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Filled Candy Bucket
+        [282198] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Shrieking Jack-o'-Lantern
+        [282200] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Ogre Jack-o'-Lantern
+        [282202] = { price = 0, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Elaborate Heartsbane Ritual Markings
+        [282204] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Ominous Heartsbane Shrine
+        [282206] = { price = 0, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Heartsbane Stone Circle
+        [282208] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Heartsbane Banner
+        [282213] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Looming Heartsbane Effigy
+        [282289] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Horrific Head of the Horseman
     },
     [273472] = { -- Cordula Wolfgang (Founder's Point)
-        [282192] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Shrieking Jack-o'-Lantern
-        [282194] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Ogre Jack-o'-Lantern
-        [282196] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Filled Candy Bucket
-        [282198] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Shrieking Jack-o'-Lantern
-        [282200] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Ogre Jack-o'-Lantern
-        [282202] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Elaborate Heartsbane Ritual Markings
-        [282204] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Ominous Heartsbane Shrine
-        [282206] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Heartsbane Stone Circle
-        [282208] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Heartsbane Banner
-        [282213] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Looming Heartsbane Effigy
-        [282289] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Horrific Head of the Horseman
+        [282192] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Shrieking Jack-o'-Lantern
+        [282194] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Ogre Jack-o'-Lantern
+        [282196] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Filled Candy Bucket
+        [282198] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Shrieking Jack-o'-Lantern
+        [282200] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Ogre Jack-o'-Lantern
+        [282202] = { price = 0, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Elaborate Heartsbane Ritual Markings
+        [282204] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Ominous Heartsbane Shrine
+        [282206] = { price = 0, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Heartsbane Stone Circle
+        [282208] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Heartsbane Banner
+        [282213] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Looming Heartsbane Effigy
+        [282289] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Horrific Head of the Horseman
     },
     [273470] = { -- Spew Gutsout (Razorwind Shores)
-        [282192] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Shrieking Jack-o'-Lantern
-        [282194] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Ogre Jack-o'-Lantern
-        [282196] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Filled Candy Bucket
-        [282198] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Shrieking Jack-o'-Lantern
-        [282200] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Ogre Jack-o'-Lantern
-        [282202] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Elaborate Heartsbane Ritual Markings
-        [282204] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Ominous Heartsbane Shrine
-        [282206] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Heartsbane Stone Circle
-        [282208] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Heartsbane Banner
-        [282213] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Looming Heartsbane Effigy
-        [282289] = { price = 0, currencies = {}, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Horrific Head of the Horseman
+        [282192] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Shrieking Jack-o'-Lantern
+        [282194] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Candlelit Ogre Jack-o'-Lantern
+        [282196] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Filled Candy Bucket
+        [282198] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Shrieking Jack-o'-Lantern
+        [282200] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Unlit Ogre Jack-o'-Lantern
+        [282202] = { price = 0, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Elaborate Heartsbane Ritual Markings
+        [282204] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Ominous Heartsbane Shrine
+        [282206] = { price = 0, itemCosts = {{itemID = 33226, amount = 15}}, isUsable = true }, -- Heartsbane Stone Circle
+        [282208] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Heartsbane Banner
+        [282213] = { price = 0, itemCosts = {{itemID = 33226, amount = 25}}, isUsable = true }, -- Looming Heartsbane Effigy
+        [282289] = { price = 0, itemCosts = {{itemID = 33226, amount = 20}}, isUsable = true }, -- Horrific Head of the Horseman
+    },
+    -- Brewfest vendors (shown only while Brewfest runs). Costs are not captured, so the rows carry none.
+    [271372] = { -- Fizz Alechux (Razorwind Shores)
+        [280337] = { price = 0, isUsable = true }, -- Traditional Brewfest Banner
+        [280339] = { price = 0, isUsable = true }, -- Brewfest Fence
+        [280341] = { price = 0, isUsable = true }, -- Brewfest Fencepost
+        [280343] = { price = 0, isUsable = true }, -- Hanging Brewfest Wreath
+    },
+    [271603] = { -- Kay Stouthammer (Founder's Point)
+        [280337] = { price = 0, isUsable = true }, -- Traditional Brewfest Banner
+        [280339] = { price = 0, isUsable = true }, -- Brewfest Fence
+        [280341] = { price = 0, isUsable = true }, -- Brewfest Fencepost
+        [280343] = { price = 0, isUsable = true }, -- Hanging Brewfest Wreath
+    },
+    -- Feast of Winter Veil vendors (shown only while the holiday runs). Item 264162 is Enchanted Snowflake.
+    -- Prices are the catalog text's; neither vendor has been scanned.
+    [277593] = { -- Burlee Jinglepocket (Founder's Point)
+        [265635] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Pristine Winter Veil Pine Tree
+        [265637] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Star-Touched Winter Veil Pine Tree
+        [288000] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Long Strand of Winter Veil Lights
+        [288007] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Candy Cane
+        [288010] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Green Winter Veil Gift
+        [288012] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Large Red Winter Veil Gift
+        [288017] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Red Winter Veil Gift
+        [288042] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Pole
+        [288044] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Line
+        [288046] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Striped Winter Veil Stocking
+        [288048] = { price = 0, itemCosts = {{itemID = 264162, amount = 75}}, isUsable = true }, -- Ornate Winter Sled
+        [288050] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Winter Veil Wreath
+        [288055] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Wrapped Gift
+        [288057] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Gift Box
+        [288059] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Purple Gift Bow
+        [288063] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Winter Veil Mistletoe
+    },
+    [277592] = { -- Roz Copperpinch (Razorwind Shores)
+        [265635] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Pristine Winter Veil Pine Tree
+        [265637] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Star-Touched Winter Veil Pine Tree
+        [288000] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Long Strand of Winter Veil Lights
+        [288007] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Candy Cane
+        [288010] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Green Winter Veil Gift
+        [288012] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Large Red Winter Veil Gift
+        [288017] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Red Winter Veil Gift
+        [288042] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Pole
+        [288044] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Line
+        [288046] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Striped Winter Veil Stocking
+        [288048] = { price = 0, itemCosts = {{itemID = 264162, amount = 75}}, isUsable = true }, -- Ornate Winter Sled
+        [288050] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Winter Veil Wreath
+        [288055] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Wrapped Gift
+        [288057] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Gift Box
+        [288059] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Purple Gift Bow
+        [288063] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Winter Veil Mistletoe
+    },
+    -- Timewalking vendors (shown only during their expansion's Timewalking week). Currency 1166 is Timewarped Badge.
+    -- Prices are the catalog text's; none of these vendors has been scanned.
+    [234555] = { -- Bobadormu (Stormwind City / Orgrimmar)
+        [287649] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Scarlet Crusade Cannon
+        [287652] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Scarlet Crusader's Shield
+        [287662] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Scarlet Crusade Banner
+        [287665] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Scarlet Cathedral Altar
+    },
+    [98685] = { -- Cupri (Shattrath City)
+        [287672] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Karazhan Library Stacks
+        [287674] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Romulo and Julianne Backdrop
+        [287676] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Red Riding Hood Backdrop
+        [287679] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Dorothee's Journey Backdrop
+    },
+    [98690] = { -- Auzin (Dalaran)
+        [287656] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Argent Crusade Command Tent
+        [287667] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Tuskarr Carved Anvil
+        [287669] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Argent Crusade Field Tent
+        [287681] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Replica Stone Elder
+    },
+    [101759] = { -- Kiatke (Stormwind City / Orgrimmar)
+        [287688] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Ammun'ari Ram Statue
+        [287690] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Rajh'ari Falcon Statue
+        [287699] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Anub'ari Jackal Statue
+        [287701] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Ramkahen Pyramid Fountain
+    },
+    [118828] = { -- Mistweaver Xia (Timeless Isle)
+        [287705] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Pearlfin Fisher's Font
+        [287707] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Jinyu Lotus Fountain
+        [287709] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Jinyu Mail Post
+        [287711] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Pearlfin Bubble Lampvine
+    },
+    [239840] = { -- Churbro (Boralus / Dazar'alor)
+        [287720] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Azsh'ari Treasure Chest
+        [287734] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Eternal Palace Serving Platter
+        [287736] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Eternal Palace Library Pillar
+        [287739] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Coralvine Nazjatari Lamppost
+    },
+    [252687] = { -- Collector Ta'steld (Oribos)
+        [287741] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Kyrian Aspirant's Training Dummy
+        [287743] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Maldraxxian Necrolord Arch
+        [287745] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Runed Night Fae Font
+        [287747] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Anima-Infused Venthyr Lamppost
+    },
+    [255019] = { -- Xydan (Valdrakken)
+        [287722] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Valdrakken Dragon Egg Cradle
+        [287724] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Bronze Dragon Egg
+        [287726] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Black Dragon Egg
+        [287728] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Green Dragon Egg
+        [287730] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Red Dragon Egg
+        [287732] = { price = 0, currencies = {{id = 1166, amount = 60}}, isUsable = true }, -- Decorative Blue Dragon Egg
+        [287749] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Valdrakken Walkway Arch
+        [287751] = { price = 0, currencies = {{id = 1166, amount = 150}}, isUsable = true }, -- Gardens of Unity Glass Arch
     },
     [274062] = {
         [282661] = { price = 0, currencies = {{id = 1813, amount = 200}}, isUsable = true },
@@ -18276,10 +17339,100 @@ local ManualOverrides = {
         [264264] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true },
         [264265] = { price = 0, currencies = {{id = 3316, amount = 250}}, isUsable = true },
     },
+    -- Offers new in the 12.1.7 client. Rows at existing vendors carry the client's price; Ayan'wu, Torm Swindel
+    -- and Zin'nin are priced from the 2026-11 scans.
+    [62088] = { -- Lali the Assistant (Vale of Eternal Blossoms)
+        [281626] = { price = 20000000, isUsable = true }, -- Tale of the First Warchief
+        [283453] = { price = 20000000, isUsable = true }, -- Tome of the Sea
+        [283463] = { price = 20000000, isUsable = true }, -- Origin of the Silver Hand
+        [283475] = { price = 20000000, isUsable = true }, -- A Brief History of the Titans
+    },
+    [231406] = { -- Rocco Razzboom (Undermine)
+        [284636] = { price = 0, currencies = {{id = 2815, amount = 300}}, isUsable = true }, -- Illuminated Undermine Shield Sign
+    },
+    [188623] = { -- Samia Inkling (The Waking Shores)
+        [284614] = { price = 0, currencies = {{id = 2003, amount = 100}}, isUsable = true }, -- Onyx Experimenter's Mortar and Pestle
+    },
+    [257257] = { -- Merki (Razorwind Shores)
+        [287521] = { price = 750000, isUsable = true }, -- Counterspiral Wooden Stairs
+    },
+    [255298] = { -- Jehzar Starfall (Razorwind Shores)
+        [287524] = { price = 500000, isUsable = true }, -- Elegant Tied-Left Curtain
+    },
+    [255216] = { -- Balen Starfinder (Founder's Point)
+        [287524] = { price = 500000, isUsable = true }, -- Elegant Tied-Left Curtain
+    },
+    [255943] = { -- Torm Swindel (Founder's Point)
+        [288021] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Admiralty Theater Curtains
+        [288023] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Glorious Theater Curtains
+        [288025] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Regal Theater Curtains
+        [288027] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Improvised Theater Curtains
+        [288029] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Light Theater Curtains
+        [288031] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Student's Theater Curtains
+        [288033] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Traditional Theater Curtains
+        [288035] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Striped Theater Curtains
+        [288037] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Ruined Theater Curtains
+        [288039] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Tattered Theater Curtains
+    },
+    [255949] = { -- Zin'nin (Razorwind Shores)
+        [288021] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Admiralty Theater Curtains
+        [288023] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Glorious Theater Curtains
+        [288025] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Regal Theater Curtains
+        [288027] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Improvised Theater Curtains
+        [288029] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Light Theater Curtains
+        [288031] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Student's Theater Curtains
+        [288033] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Traditional Theater Curtains
+        [288035] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Striped Theater Curtains
+        [288037] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Ruined Theater Curtains
+        [288039] = { price = 0, currencies = {{id = 3363, amount = 15}}, isUsable = true }, -- Tattered Theater Curtains
+    },
+    [276134] = { -- Ayan'wu (Dazar'alor)
+        [269526] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Palm Sprout
+        [269527] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Mature Zuldazar Palm
+        [269528] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Growing Zuldazar Palm
+        [286367] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Pitcher Plant
+        [286369] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Trapper Plant
+        [286371] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Loa-Blessed Fan Palm
+        [286373] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Bursting Blossom
+        [286375] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zuldazar Ambush Vine
+        [286377] = { price = 0, currencies = {{id = 1560, amount = 50}}, isUsable = true }, -- Zuldazar Banner Ivy
+        [286379] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Spiraling Zuldazar Rootvine
+        [286381] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Grasping Zuldazar Rootvine
+        [286383] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zanchuli Wall Moss
+        [286388] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Flowering Zuldazar Palm
+        [286390] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Palm of Pa'ku
+        [286392] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zuldazar Crestbloom
+        [286394] = { price = 0, currencies = {{id = 1560, amount = 150}}, isUsable = true }, -- Zuldazar Thorncrown Tree
+        [286396] = { price = 0, currencies = {{id = 1560, amount = 25}}, isUsable = true }, -- Zuldazar Groundbloom Assortment
+    },
+    [59908] = { -- Jaluu the Generous (Vale of Eternal Blossoms)
+        [285166] = { price = 10000000, isUsable = true }, -- Zen Fountain of Pandaria
+    },
+    [98059] = { -- Skysea Wanderer (The Dreamgrove)
+        [284646] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Tenacity
+        [284648] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Ferocity
+        [284650] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Balance
+        [284652] = { price = 0, currencies = {{id = 1220, amount = 350}}, isUsable = true }, -- Dreamgrove Statue of Regrowth
+    },
+    [76198] = { -- Mokarg (Shadowmoon Valley)
+        [285067] = { price = 2000000, currencies = {{id = 824, amount = 150}}, isUsable = true }, -- Shadowmoon Clan Felfire Rune
+        [285069] = { price = 2000000, currencies = {{id = 824, amount = 150}}, isUsable = true }, -- Shadowmoon Clan Dark Star Rune
+    },
+    [50382] = { -- Brundall Chiselgut (Twilight Highlands)
+        [285091] = { price = 3000000, isUsable = true }, -- Twilight Citadel Lamppost
+    },
 }
 
 -- TOMBSTONES: bare itemID or "npcID:itemID" string key to suppress from all offer output.
 local Tombstones = {
+    -- Kelsey's lamp listing is disputed. On merchant confirmation, remove this entry and
+    -- the IsOfferAwaitingMerchantConfirmation display checks in VendorData and its callers.
+    ["105986:257403"] = true,
+    -- Krixel's decor stock belongs to Frostwall (86779).
+    ["87200:244321"] = true,
+    ["87200:244322"] = true,
+    ["87200:245444"] = true,
+    ["87200:245445"] = true,
     -- Draenor Cookpot was the one row kept from Brakoss while nine
     -- siblings were removed, and the same evidence refutes it. The 2026-08-23 scan
     -- (client 12.1.0.69404) shows Shadow-Sage Brakoss selling exactly three items and this

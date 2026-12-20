@@ -84,7 +84,7 @@ VendorIdentity.Vendors = {
         expansion = "Classic",
     },
     [2483] = {
-        name = "Jacquilina Dramet",
+        name = "Jaquilina Dramet",
         mapID = 50,
         x = 0.435,
         y = 0.23,
@@ -268,6 +268,12 @@ VendorIdentity.Vendors = {
         zone = "Darnassus",
         faction = "Alliance",
         expansion = "Classic",
+        notes = "May be absent from the Stormwind Embassy depending on your story progress.",
+        altMapID = 84,
+        altX = 0.562,
+        altY = 0.134,
+        altZone = "Stormwind City",
+        altSubzone = "Stormwind Embassy",
     },
     [50309] = {
         name = "Captain Stonehelm",
@@ -279,6 +285,18 @@ VendorIdentity.Vendors = {
         areaID = 5342,
         faction = "Alliance",
         expansion = "Classic",
+    },
+    [50382] = {
+        name = "Brundall Chiselgut",
+        mapID = 241,
+        x = 0.792,
+        y = 0.765,
+        zone = "Twilight Highlands",
+        subzone = "Highbank",
+        areaID = 5140,
+        faction = "Alliance",
+        expansion = "Cataclysm",
+        scanConfirmed = "2026-11-02",
     },
     [50483] = {
         name = "Brave Tuho",
@@ -332,6 +350,23 @@ VendorIdentity.Vendors = {
         areaID = 6085,
         faction = "Neutral",
         expansion = "Mists of Pandaria",
+    },
+    [59908] = {
+        name = "Jaluu the Generous",
+        mapID = 390,
+        x = 0.842,
+        y = 0.628,
+        zone = "Vale of Eternal Blossoms",
+        subzone = "Shrine of Seven Stars",
+        areaID = 6142,
+        faction = "Alliance",
+        expansion = "Mists of Pandaria",
+        altMapID = 390,
+        altX = 0.632,
+        altY = 0.221,
+        altZone = "Vale of Eternal Blossoms",
+        altSubzone = "Shrine of Two Moons",
+        altFaction = "Horde",
     },
     [62088] = {
         name = "Lali the Assistant",
@@ -395,6 +430,18 @@ VendorIdentity.Vendors = {
         faction = "Horde",
         expansion = "Events",
     },
+    [76198] = {
+        name = "Mokarg",
+        mapID = 539,
+        x = 0.457,
+        y = 0.265,
+        zone = "Shadowmoon Valley",
+        subzone = "Exile's Rise",
+        areaID = 6957,
+        faction = "Neutral",
+        expansion = "Warlords of Draenor",
+        scanConfirmed = "2026-11-21",
+    },
     [76872] = {
         name = "Supplymaster Eri",
         mapID = 525,
@@ -424,6 +471,7 @@ VendorIdentity.Vendors = {
         areaID = 7490,
         faction = "Horde",
         expansion = "Warlords of Draenor",
+        notes = "The Orcish Warlord's Planning Table requires a level 3 garrison.",
     },
     [79812] = {
         name = "Moz'def",
@@ -496,6 +544,16 @@ VendorIdentity.Vendors = {
         faction = "Horde",
         expansion = "Warlords of Draenor",
     },
+    [86683] = {
+        name = "Tai'tasi",
+        mapID = 525,
+        x = 0.52,
+        y = 0.586,
+        zone = "Frostwall",
+        faction = "Horde",
+        expansion = "Warlords of Draenor",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
+    },
     [86776] = {
         name = "Ribchewer",
         mapID = 525,
@@ -504,7 +562,7 @@ VendorIdentity.Vendors = {
         zone = "Frostwall",
         faction = "Horde",
         expansion = "Warlords of Draenor",
-        notes = "Requires Level 2+ Garrison Trading Post. Not always present.",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
     },
     [86777] = {
         name = "Elder Surehide",
@@ -516,7 +574,17 @@ VendorIdentity.Vendors = {
         areaID = 7490,
         faction = "Horde",
         expansion = "Warlords of Draenor",
-        notes = "Garrison vendor. Ribchewer sells the same items.",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
+    },
+    [86778] = {
+        name = "Pyxni Pennypocket",
+        mapID = 525,
+        x = 0.52,
+        y = 0.586,
+        zone = "Frostwall",
+        faction = "Horde",
+        expansion = "Warlords of Draenor",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
     },
     [86779] = {
         name = "Krixel Pinchwhistle",
@@ -526,7 +594,7 @@ VendorIdentity.Vendors = {
         zone = "Frostwall",
         faction = "Horde",
         expansion = "Warlords of Draenor",
-        notes = "Requires Level 3 Garrison Trading Post. Not always present.",
+        notes = "Requires a Garrison Trading Post and Tricks of the Trade. The trader changes daily.",
     },
     [87015] = {
         name = "Kil'rip",
@@ -538,6 +606,7 @@ VendorIdentity.Vendors = {
         areaID = 7490,
         faction = "Horde",
         expansion = "Warlords of Draenor",
+        notes = "Requires Trading Post level 2 and Friendly with the Laughing Skull Orcs.",
     },
     [87200] = {
         name = "Krixel Pinchwhistle",
@@ -547,7 +616,7 @@ VendorIdentity.Vendors = {
         zone = "Lunarfall",
         faction = "Alliance",
         expansion = "Warlords of Draenor",
-        notes = "Requires Level 3 Garrison Trading Post. Not always present.",
+        removed = true,
     },
     [87312] = {
         name = "Vora Strongarm",
@@ -627,6 +696,16 @@ VendorIdentity.Vendors = {
         areaID = 7928,
         faction = "Neutral",
         expansion = "Legion",
+    },
+    [98059] = {
+        name = "Skysea Wanderer",
+        mapID = 747,
+        x = 0.617,
+        y = 0.356,
+        zone = "The Dreamgrove",
+        faction = "Neutral",
+        expansion = "Legion",
+        scanConfirmed = "2026-11-21",
     },
     [100196] = {
         name = "Eadric the Pure",
@@ -1533,7 +1612,7 @@ VendorIdentity.Vendors = {
         areaID = 15921,
         faction = "Neutral",
         expansion = "Midnight",
-        scanConfirmed = "2026-05-05",
+        scanConfirmed = "2026-12-04",
     },
     [240465] = {
         name = "Lonomia",
@@ -1542,7 +1621,7 @@ VendorIdentity.Vendors = {
         y = 0.755,
         zone = "Razorwind Shores",
         faction = "Horde",
-        expansion = "The War Within",
+        expansion = "Midnight",
     },
     [240838] = {
         name = "Caeris Fairdawn",
@@ -1617,7 +1696,7 @@ VendorIdentity.Vendors = {
         areaID = 16079,
         faction = "Neutral",
         expansion = "Midnight",
-        scanConfirmed = "2026-10-12",
+        scanConfirmed = "2026-12-04",
     },
     [242723] = {
         name = "Apprentice Diell",
@@ -1763,7 +1842,7 @@ VendorIdentity.Vendors = {
         y = 0.3751,
         zone = "Founder's Point",
         faction = "Alliance",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-11-01",
     },
     [249196] = {
@@ -1857,7 +1936,11 @@ VendorIdentity.Vendors = {
         areaID = 15043,
         faction = "Neutral",
         expansion = "The War Within",
-        scanConfirmed = "2026-02-25",
+        scanConfirmed = "2026-12-04",
+        locations = {
+            { mapID = 84, x = 0.5621, y = 0.7691, zone = "Stormwind City", subzone = "The Canals" },
+            { mapID = 85, x = 0.528, y = 0.8895, zone = "Orgrimmar", subzone = "Gates of Orgrimmar" },
+        },
     },
     [252313] = {
         name = "Caspian",
@@ -1869,6 +1952,7 @@ VendorIdentity.Vendors = {
         areaID = 9366,
         faction = "Alliance",
         expansion = "Battle for Azeroth",
+        scanConfirmed = "2026-11-28",
     },
     [252316] = {
         name = "Delphine",
@@ -1968,7 +2052,7 @@ VendorIdentity.Vendors = {
         areaID = 15043,
         faction = "Neutral",
         expansion = "The War Within",
-        scanConfirmed = "2026-02-25",
+        scanConfirmed = "2026-11-21",
     },
     [252915] = {
         name = "Corlen Hordralin",
@@ -2001,6 +2085,7 @@ VendorIdentity.Vendors = {
         zone = "Suramar",
         faction = "Neutral",
         expansion = "Legion",
+        scanConfirmed = "2026-11-21",
     },
     [253067] = {
         name = "Silvrath",
@@ -2080,7 +2165,7 @@ VendorIdentity.Vendors = {
         y = 0.574,
         zone = "Razorwind Shores",
         faction = "Horde",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-11-08",
     },
     [254603] = {
@@ -2127,7 +2212,7 @@ VendorIdentity.Vendors = {
         areaID = 16183,
         faction = "Neutral",
         expansion = "Midnight",
-        scanConfirmed = "2026-11-02",
+        scanConfirmed = "2026-12-04",
     },
     [255101] = {
         name = "Mynde",
@@ -2157,7 +2242,7 @@ VendorIdentity.Vendors = {
         subzone = "Town Center",
         areaID = 16588,
         faction = "Alliance",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-06-27",
     },
     [255213] = {
@@ -2167,7 +2252,7 @@ VendorIdentity.Vendors = {
         y = 0.3833,
         zone = "Founder's Point",
         faction = "Alliance",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-06-27",
     },
     [255216] = {
@@ -2177,7 +2262,7 @@ VendorIdentity.Vendors = {
         y = 0.3781,
         zone = "Founder's Point",
         faction = "Alliance",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-06-27",
     },
     [255218] = {
@@ -2187,7 +2272,7 @@ VendorIdentity.Vendors = {
         y = 0.379,
         zone = "Founder's Point",
         faction = "Alliance",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-06-27",
     },
     [255221] = {
@@ -2199,7 +2284,7 @@ VendorIdentity.Vendors = {
         subzone = "Town Center",
         areaID = 16588,
         faction = "Neutral",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-06-27",
     },
     [255222] = {
@@ -2211,7 +2296,7 @@ VendorIdentity.Vendors = {
         subzone = "Breakwater Bight",
         areaID = 16704,
         faction = "Neutral",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-06-27",
     },
     [255228] = {
@@ -2223,7 +2308,7 @@ VendorIdentity.Vendors = {
         subzone = "Breakwater Bight",
         areaID = 16704,
         faction = "Neutral",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-06-27",
     },
     [255230] = {
@@ -2235,7 +2320,7 @@ VendorIdentity.Vendors = {
         subzone = "Breakwater Bight",
         areaID = 16704,
         faction = "Neutral",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-06-27",
     },
     [255278] = {
@@ -2245,7 +2330,7 @@ VendorIdentity.Vendors = {
         y = 0.5911,
         zone = "Razorwind Shores",
         faction = "Horde",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-07-06",
     },
     [255297] = {
@@ -2255,7 +2340,7 @@ VendorIdentity.Vendors = {
         y = 0.5905,
         zone = "Razorwind Shores",
         faction = "Horde",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-07-06",
     },
     [255298] = {
@@ -2265,8 +2350,8 @@ VendorIdentity.Vendors = {
         y = 0.5849,
         zone = "Razorwind Shores",
         faction = "Horde",
-        expansion = "The War Within",
-        scanConfirmed = "2026-07-07",
+        expansion = "Midnight",
+        scanConfirmed = "2026-11-21",
     },
     [255299] = {
         name = "Lefton Farrer",
@@ -2275,7 +2360,7 @@ VendorIdentity.Vendors = {
         y = 0.5853,
         zone = "Razorwind Shores",
         faction = "Horde",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-07-07",
     },
     [255301] = {
@@ -2285,7 +2370,7 @@ VendorIdentity.Vendors = {
         y = 0.5755,
         zone = "Razorwind Shores",
         faction = "Horde",
-        expansion = "The War Within",
+        expansion = "Midnight",
     },
     [255319] = {
         name = "\"Yen\" Malone",
@@ -2294,7 +2379,7 @@ VendorIdentity.Vendors = {
         y = 0.7313,
         zone = "Razorwind Shores",
         faction = "Horde",
-        expansion = "The War Within",
+        expansion = "Midnight",
         scanConfirmed = "2026-10-15",
     },
     [255325] = {
@@ -2304,7 +2389,7 @@ VendorIdentity.Vendors = {
         y = 0.7277,
         zone = "Razorwind Shores",
         faction = "Horde",
-        expansion = "The War Within",
+        expansion = "Midnight",
         notes = "Aboard The Hull.",
         scanConfirmed = "2026-07-07",
     },
@@ -2315,7 +2400,7 @@ VendorIdentity.Vendors = {
         y = 0.7024,
         zone = "Razorwind Shores",
         faction = "Horde",
-        expansion = "The War Within",
+        expansion = "Midnight",
     },
     [255495] = {
         name = "Rae'ana",
@@ -2328,6 +2413,27 @@ VendorIdentity.Vendors = {
         faction = "Neutral",
         expansion = "Midnight",
         scanConfirmed = "2026-04-22",
+    },
+    [255943] = {
+        name = "Torm Swindel",
+        mapID = 2352,
+        x = 0.562,
+        y = 0.4119,
+        zone = "Founder's Point",
+        faction = "Neutral",
+        expansion = "Midnight",
+        scanConfirmed = "2026-11-21",
+    },
+    [255949] = {
+        name = "Zin'nin",
+        mapID = 2351,
+        x = 0.4134,
+        y = 0.791,
+        zone = "Razorwind Shores",
+        subzone = "Scorchsong Isle",
+        faction = "Neutral",
+        expansion = "Midnight",
+        scanConfirmed = "2026-11-21",
     },
     [256009] = {
         name = "Rendron",
@@ -2383,7 +2489,7 @@ VendorIdentity.Vendors = {
         y = 0.6168,
         zone = "Founder's Point",
         faction = "Alliance",
-        expansion = "The War Within",
+        expansion = "Midnight",
     },
     [256783] = {
         name = "Gabbun",
@@ -2434,7 +2540,7 @@ VendorIdentity.Vendors = {
         y = 0.5876,
         zone = "Razorwind Shores",
         expansion = "Midnight",
-        scanConfirmed = "2026-08-11",
+        scanConfirmed = "2026-11-21",
     },
     [257295] = {
         name = "\"Fen\" Rucket",
@@ -2666,6 +2772,11 @@ VendorIdentity.Vendors = {
         faction = "Neutral",
         expansion = "Midnight",
         scanConfirmed = "2026-06-25",
+        altMapID = 2600,
+        altX = 0.4807,
+        altY = 0.8312,
+        altZone = "Naigtal",
+        altSubzone = "Umbral Base Camp",
     },
     [266188] = {
         name = "Estelia Archtender",
@@ -2726,12 +2837,6 @@ VendorIdentity.Vendors = {
         zone = "The Coiled Isle",
         expansion = "Midnight",
         scanConfirmed = "2026-08-11",
-    },
-    [271165] = {
-        name = "Carver Sprocket",
-        zone = "Founder's Point",
-        expansion = "Midnight",
-        unreleased = true,
     },
     [271366] = {
         name = "Jolli Maxiboom",
@@ -2836,6 +2941,17 @@ VendorIdentity.Vendors = {
         expansion = "Battle for Azeroth",
         scanConfirmed = "2026-10-12",
     },
+    [276134] = {
+        name = "Ayan'wu",
+        mapID = 1165,
+        x = 0.4219,
+        y = 0.3529,
+        zone = "Dazar'alor",
+        subzone = "Terrace of Crafters",
+        faction = "Neutral",
+        expansion = "Battle for Azeroth",
+        scanConfirmed = "2026-11-28",
+    },
     [276362] = {
         name = "Hara'ti Representative",
         mapID = 2393,
@@ -2896,6 +3012,11 @@ function VendorIdentity:BuildIndexes()
     self.ByExpansion = {}
     self.AltByMapID = {}
     self.AltCopies = {}
+    self.LocationRows = {}
+    local function indexPosition(copy)
+        self.AltByMapID[copy.mapID] = self.AltByMapID[copy.mapID] or {}
+        table.insert(self.AltByMapID[copy.mapID], copy)
+    end
     local function indexVendor(npcID, vendor)
         vendor.npcID = npcID
         if vendor.mapID then
@@ -2908,16 +3029,32 @@ function VendorIdentity:BuildIndexes()
         end
         -- A second position gets its own copy and its own map index: ByMapID
         -- stores npcIDs that resolve through self.Vendors, which would return the
-        -- primary row for the alt map.
+        -- primary row for the alt map. The copy is marked isAltPosition, since the two
+        -- positions can share a map, and takes the alt faction when there is one.
         if vendor.altMapID then
             local copy = {}
             for key, value in pairs(vendor) do copy[key] = value end
             copy.mapID, copy.x, copy.y = vendor.altMapID, vendor.altX, vendor.altY
             copy.zone, copy.subzone = vendor.altZone, vendor.altSubzone
             copy.areaID, copy.portal, copy.badgeMapID = nil, nil, nil
+            copy.isAltPosition = true
+            if vendor.altFaction then copy.faction, copy.altFaction = vendor.altFaction, vendor.faction end
             self.AltCopies[npcID] = copy
-            self.AltByMapID[copy.mapID] = self.AltByMapID[copy.mapID] or {}
-            table.insert(self.AltByMapID[copy.mapID], copy)
+            indexPosition(copy)
+        end
+        if vendor.locations then
+            local locations = { vendor }
+            self.LocationRows[npcID] = locations
+            for _, site in ipairs(vendor.locations) do
+                local copy = {}
+                for key, value in pairs(vendor) do copy[key] = value end
+                copy.mapID, copy.x, copy.y = site.mapID, site.x, site.y
+                copy.zone, copy.subzone = site.zone, site.subzone
+                copy.areaID, copy.portal, copy.badgeMapID = nil, nil, nil
+                copy.isLocationCopy = true
+                locations[#locations + 1] = copy
+                indexPosition(copy)
+            end
         end
     end
     for npcID, vendor in pairs(self.Vendors) do
@@ -2933,6 +3070,7 @@ function VendorIdentity:BuildIndexes()
 end
 
 function VendorIdentity:GetVendor(npcID)
+    if not self.ByMapID then self:BuildIndexes() end
     local canonicalID = self.Aliases and self.Aliases[npcID]
     return self.Vendors[npcID]
         or (canonicalID and self.Vendors[canonicalID])
@@ -2945,6 +3083,7 @@ function VendorIdentity:HasVendor(npcID)
 end
 
 function VendorIdentity:GetAllVendors()
+    if not self.ByMapID then self:BuildIndexes() end
     local vendors = {}
     for _, vendor in pairs(self.Vendors) do
         vendors[#vendors + 1] = vendor
@@ -2984,6 +3123,11 @@ function VendorIdentity:GetAltCopy(npcID)
     return self.AltCopies[npcID]
 end
 
+function VendorIdentity:GetLocationRows(npcID)
+    if not self.LocationRows then self:BuildIndexes() end
+    return self.LocationRows[npcID]
+end
+
 function VendorIdentity:GetVendorsByExpansion(expansion)
     if not self.ByExpansion then self:BuildIndexes() end
     local npcIDs = self.ByExpansion and self.ByExpansion[expansion]
@@ -3009,6 +3153,6 @@ function VendorIdentity:GetAliasCount()
     return count
 end
 
-VendorIdentity:BuildIndexes()
+-- Indexes build once in VendorData:Initialize() (or lazily on first index read).
 
 return VendorIdentity

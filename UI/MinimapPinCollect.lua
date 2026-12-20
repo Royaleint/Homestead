@@ -188,8 +188,9 @@ function MinimapPinCollect:RefreshMinimapPins()
                         break
                     end
 
-                    -- Use npcID for deduplication (vendor tables may be different objects)
-                    if vendor.npcID and not addedVendors[vendor.npcID] then
+                    -- Use npcID and position for deduplication (vendor tables may be different objects)
+                    local spotKey = vendor.npcID and VF.SpotKey(vendor)
+                    if spotKey and not addedVendors[spotKey] then
                         -- Minimap has no source filter; pass nil and let
                         -- the completion check default to "all" internally.
                         local shouldSkipVendor = VF.ShouldHideVendor(vendor)
@@ -201,9 +202,10 @@ function MinimapPinCollect:RefreshMinimapPins()
                         -- on one map must not hide the other), for a scan in the other
                         -- neighborhood hub (it belongs to that hub's NPC ID), and for a
                         -- vendor following a moving event (its scan is a past spot).
-                        -- GetBestVendorCoordinates handles the fallback.
+                        -- GetBestVendorXY handles the fallback.
                         local tracker = HA.DreamsurgeTracker
                         if not shouldSkipVendor and not (vendor.endeavor or vendor.altMapID)
+                                and not vendor.locations
                                 and not (tracker and vendor.npcID == tracker.NPC_ID)
                                 and HA.Addon and HA.Addon.db
                                 and HA.Addon.db.global.scannedVendors then
@@ -215,13 +217,17 @@ function MinimapPinCollect:RefreshMinimapPins()
                         end
 
                         if shouldSkipVendor then
-                            addedVendors[vendor.npcID] = true
+                            addedVendors[spotKey] = true
                         else
                             -- Get best coordinates (scanned preferred over static)
-                            local coords, vendorMapID = VF.GetBestVendorCoordinates(vendor)
+                            local coordX, coordY, vendorMapID, coordSource = VF.GetBestVendorXY(vendor)
 
                             -- Only show pins for vendors with valid coordinates
-                            if coords and vendorMapID then
+                            -- Dornogal and the Ringing Deeps use separate minimap layers.
+                            -- Check the resolved location: nearby-zone discovery can also supply it.
+                            local onOtherLayer = (playerMapID == 2339 and vendorMapID == 2214)
+                                or (playerMapID == 2214 and vendorMapID == 2339)
+                            if coordSource and vendorMapID and not onOtherLayer then
                                 local canAccess = HA.VendorMapPins:CanAccessVendor(vendor)
                                 local isOpposite = HA.VendorMapPins:IsOppositeFaction(vendor)
                                 local isPortalOnlyMinimapVendor = vendor.portal and playerMapID ~= vendor.mapID
@@ -241,18 +247,18 @@ function MinimapPinCollect:RefreshMinimapPins()
 
                                     local worldX, worldY, instanceID = MPP.GetNativeWorldCoordinates(
                                         vendorMapID,
-                                        coords.x,
-                                        coords.y
+                                        coordX,
+                                        coordY
                                     )
 
                                     if worldX and worldY then
-                                        addedVendors[vendor.npcID] = true
+                                        addedVendors[spotKey] = true
                                         addedCount = addedCount + 1
                                         pendingPins[#pendingPins + 1] = {
                                             vendor = vendor,
                                             mapID = vendorMapID,
-                                            mapX = coords.x,
-                                            mapY = coords.y,
+                                            mapX = coordX,
+                                            mapY = coordY,
                                             instanceID = instanceID,
                                             worldX = worldX,
                                             worldY = worldY,

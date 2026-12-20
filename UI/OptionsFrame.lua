@@ -21,6 +21,8 @@ local frame
 local list        -- Foundry.List controller for the options scroll area
 local navButtons = {}
 local activeSection = "general"
+local lastRenderedSection = nil
+local lastRenderedRows = nil
 local rowControlCache = {}
 local sectionHeaderRows = {}
 local sectionDescriptionRows = {}
@@ -45,7 +47,6 @@ local DEFAULT_ROW_HEIGHTS = {
     header = 36,
     description = 24,
     checkbox = 32,
-    button = 32,
     slider = 46,
     dropdown = 40,
     color = 34,
@@ -338,6 +339,17 @@ local function CreateShell()
     ownerFrame:EnableMouse(true)
     ownerFrame:SetClampedToScreen(true)
     ownerFrame:Hide()
+    if HA.EnableSafeEscapeClose then
+        -- Escape with a dropdown open closes the menu and keeps Options open (as the Hub window does)
+        HA.EnableSafeEscapeClose(ownerFrame, function()
+            local menus = Menu.GetManager()
+            if menus:IsAnyMenuOpen() then
+                menus:CloseMenus()
+            else
+                ownerFrame:Hide()
+            end
+        end)
+    end
 
     SetTitle(ownerFrame)
 
@@ -438,13 +450,13 @@ local function CreateSettingsPanel()
 
     local label = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     label:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -16)
-    label:SetText("Homestead")
+    label:SetText(HA.L["Homestead"] or "Homestead")
     panel.label = label
 
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     button:SetSize(200, 24)
     button:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -16)
-    button:SetText("Open Homestead Options")
+    button:SetText(HA.L["Open Homestead Options"] or "Open Homestead Options")
     button:SetScript("OnClick", function()
         OptionsFrame:Open()
     end)
@@ -505,8 +517,29 @@ function OptionsFrame:IsShown()
     return frame and frame:IsShown() and true or false
 end
 
+local function SameRowList(a, b)
+    if not a or not b or #a ~= #b then
+        return false
+    end
+    for i = 1, #a do
+        if a[i] ~= b[i] then
+            return false
+        end
+    end
+    return true
+end
+
+local function RefreshVisibleRow(rowFrame)
+    local child = rowFrame and rowFrame.homesteadOptionsChild
+    if child and child.homesteadRefresh then
+        child:homesteadRefresh()
+    end
+end
+
 function OptionsFrame:ShowSection(sectionKey)
+    if HA.__collisionStandDown then return end
     self:Initialize()
+    if not list then return end
 
     local model = HA.OptionsModel
     if not model or not model.GetSection then
@@ -540,6 +573,13 @@ function OptionsFrame:ShowSection(sectionKey)
         end
     end
 
+    if lastRenderedSection == activeSection and SameRowList(rows, lastRenderedRows) and list.ForEachFrame then
+        list:ForEachFrame(RefreshVisibleRow)
+        return
+    end
+
+    lastRenderedSection = activeSection
+    lastRenderedRows = rows
     list:SetData(rows)
 end
 
@@ -567,8 +607,6 @@ function OptionsFrame:RenderRow(rowFrame, row)
             child = controls.CreateDescription(rowFrame, row)
         elseif row.type == "checkbox" then
             child = controls.CreateCheckbox(rowFrame, row, function() OptionsFrame:Refresh() end)
-        elseif row.type == "button" then
-            child = controls.CreateButton(rowFrame, row)
         elseif row.type == "slider" then
             child = controls.CreateSlider(rowFrame, row, function() OptionsFrame:Refresh() end)
         elseif row.type == "dropdown" then

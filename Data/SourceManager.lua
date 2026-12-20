@@ -10,7 +10,8 @@
     4. Profession (craftable)
     5. Event (seasonal holiday vendor - time-gated)
     6. Shop (in-game shop)
-    7. Drop (RNG-based)
+    7. Talebound (Talebound game mode store)
+    8. Drop (RNG-based)
 
     For availability-aware selection (requirements met "right now"):
         local source = HA.SourceManager:GetBestAvailableSource(itemID)
@@ -18,7 +19,7 @@
     Usage:
         local source = HA.SourceManager:GetSource(itemID)
         if source then
-            print(source.type)  -- "vendor", "quest", "achievement", "profession", "event", "shop", "drop"
+            print(source.type)  -- "vendor", "quest", "achievement", "profession", "event", "shop", "talebound", "drop"
             print(source.data)  -- Source-specific data table
         end
 ]]
@@ -39,7 +40,7 @@ local sourceProviders = {}  -- name → provider table
 local providerOrder = {}    -- ordered list of provider names (rebuilt on registration)
 local providersRegistered = false
 local sourceManagerInitialized = false
-local SOURCE_TYPE_ORDER = { "vendor", "quest", "achievement", "profession", "event", "shop", "drop" }
+local SOURCE_TYPE_ORDER = { "vendor", "quest", "achievement", "profession", "event", "shop", "talebound", "drop" }
 local EMPTY_SOURCES = {}
 
 -- Cache for completion status checks used by tooltip rendering.
@@ -52,9 +53,56 @@ local completionInvalidationFrame = nil
 -- IsRequirementMet consumer (badge recounts, tooltips, the map side panel,
 -- vendor availability) benefits from one evaluation instead of re-running
 -- live rep/achievement/quest/profession API calls per item, per hover/expand.
--- Wiped in InvalidateAllSourceCaches alongside completionCache — same
--- five-trigger-class event fan-out, no new registrations.
+-- Wiped in InvalidateAllSourceCaches alongside completionCache.
 local requirementMetCache = {}
+
+-- Stands in the cache for a verdict of nil ("cannot determine"), which a Lua
+-- table cannot hold. Without it every such requirement re-ran its live API
+-- probes on each lookup. It is cleared with the rest of the cache, and the
+-- verify-then-skip gates compare against requirementEvalBaseline, which
+-- records a nil verdict as nil, so a verdict that becomes readable still
+-- counts as a change and wipes this entry.
+local UNKNOWN_VERDICT = {}
+
+-- GetRequirements memo: requirementsCache[itemID][npcID or NO_VENDOR] is the
+-- merged list, or NO_REQUIREMENTS when the item has none. The list is shared
+-- by every caller and must be treated as read-only. Its inputs are the scanned
+-- vendor rows, the catalog record's requirements and parsed sources, and the
+-- static prerequisite table, so it is wiped when a vendor scan is saved, when
+-- a catalog record's sources or requirements are written (CatalogStore does
+-- that at the write), and with every broad source-cache invalidation.
+local requirementsCache = {}
+local requirementsCacheCount = 0
+local REQUIREMENTS_CACHE_MAX_ENTRIES = 4096
+local NO_REQUIREMENTS = {}
+local NO_VENDOR = 0
+
+-- Argument to InvalidateAllSourceCaches: wipe the verdict caches, keep the
+-- GetAllSources memo.
+local VERDICTS_ONLY = true
+
+-- True if any listed quest reads true, false if none does but one can be read, otherwise nil.
+-- questIDs may be a list or a faction map and takes precedence over questID.
+local function AnyQuest(questID, questIDs, read)
+    if not read then return nil end
+    if not questIDs then return questID and read(questID) end
+    local result
+    for _, id in pairs(questIDs) do
+        local value = read(id)
+        if value then return true end
+        if value == false then result = false end
+    end
+    return result
+end
+
+-- The same quests give the same key in any order.
+local function QuestKey(questID, questIDs)
+    if not questIDs then return questID and tostring(questID) end
+    local ids = {}
+    for _, id in pairs(questIDs) do ids[#ids + 1] = id end
+    table.sort(ids)
+    return ids[1] and table.concat(ids, ",")
+end
 
 -- verdict baseline for the "profSourceAvail:" cache entries below —
 -- the profession-source-availability judgment (PlayerHasProfession +
@@ -92,20 +140,16 @@ local professionDataLoaded = false
 -- call sites repo-wide (SourceManager.lua:422/1423/2501, MapSidePanel.lua,
 -- Tooltips.lua x2) were verified read-only over the returned array -- caching
 -- and sharing the same table object across every caller is safe. Wiped in
--- InvalidateAllSourceCaches (rep/quest/achievement/holiday triggers), the
--- narrower InvalidateSourcesMemo (decor-bearing vendor scans and
--- the /hs clear* paths), and RefreshMapPins.
+-- InvalidateAllSourceCaches when called without VERDICTS_ONLY (login, a
+-- faction choice, a holiday starting or ending, and the
+-- developer-tool data clears through ScanPersistence's RefreshMapPins) and in
+-- the narrower InvalidateSourcesMemo (vendor scans that change decor or cost
+-- evidence, the entry cap and the end of a badge prewarm pass).
 --
--- useParsedSources's parsed
--- sources are read inside GetAllSources below but written by a SEPARATE path
--- -- CatalogStore:SetSources (SourceTextScanner's parse pipeline), which
--- fires CATALOG_ITEM_UPDATED, not any of the invalidation call sites above.
--- A fresh parse for an already-cached itemID can therefore lag behind this
--- memo until the next unrelated invalidation. Deferred: useParsedSources
--- defaults false (Core/constants.lua:449), SetSources fires rarely (dev/
--- source-text discovery, not routine play), and wiring CATALOG_ITEM_UPDATED
--- into this memo is a small, independently reviewable follow-up, not a
--- change to the current design.
+-- A catalog record's parsed sources are read inside GetAllSources below (the
+-- parsed rows when useParsedSources is on, and a vendor row's parsed price
+-- either way) and written by a separate path, CatalogStore's source writes.
+-- Those drop the written item's entry at the write (InvalidateSourcesFor).
 local allSourcesCache = {}
 
 -- eviction cap for allSourcesCache. Left unbounded, a long play
@@ -120,6 +164,16 @@ local allSourcesCache = {}
 -- vendor never thrashes it.
 local SOURCES_MEMO_MAX_ENTRIES = 512
 local sourcesMemoCount = 0
+
+-- A memoized vendor row carries a resolved cost, and one input of that cost
+-- is the clock: a scanned gold price loses to a cheaper newer source-text
+-- price once the scan is old enough. sourcesMemoStaleAt is the earliest such
+-- moment among the rows in the memo (nil when none can change by age); past
+-- it the memo is rebuilt on the next read. costStaleAtByRow holds each built
+-- vendor row's own moment, so a list's limit is read from its rows and no
+-- lookup made from inside another can drop or take over it.
+local sourcesMemoStaleAt = nil
+local costStaleAtByRow = setmetatable({}, { __mode = "k" })
 
 -------------------------------------------------------------------------------
 -- Provider Registry
@@ -141,7 +195,7 @@ function SourceManager:RegisterProvider(name, provider)
     end
 end
 
--- Register the 6 built-in source types as providers.
+-- Register the 8 built-in source types as providers.
 -- Called once from Initialize(). Each closure captures its data source
 -- reference at call time — no per-lookup allocation.
 local function RegisterDefaultProviders()
@@ -243,6 +297,20 @@ local function RegisterDefaultProviders()
             return EMPTY_SOURCES
         end,
     })
+
+    SourceManager:RegisterProvider("talebound", {
+        getSource = function(itemID)
+            if HA.TaleboundSources and HA.TaleboundSources[itemID] then
+                return {type = "talebound", data = HA.TaleboundSources[itemID]}
+            end
+        end,
+        getSources = function(itemID)
+            if HA.TaleboundSources and HA.TaleboundSources[itemID] then
+                return {{type = "talebound", data = HA.TaleboundSources[itemID]}}
+            end
+            return EMPTY_SOURCES
+        end,
+    })
 end
 
 local function EnsureProvidersRegistered()
@@ -260,7 +328,7 @@ end
 -- This intentionally does NOT derive the result from GetAllSources()[1].
 -- Vendor primary selection remains proximity-based via GetClosestVendorForItem().
 -- Walks registered providers in priority order (SOURCE_TYPE_ORDER).
--- Returns: {type = "vendor|quest|achievement|profession|event|shop|drop", data = {...}} or nil
+-- Returns: {type = "vendor|quest|achievement|profession|event|shop|talebound|drop", data = {...}} or nil
 function SourceManager:GetSource(itemID)
     if excludedDecorItems[itemID] then return nil end
     if not itemID then return nil end
@@ -322,6 +390,11 @@ local function ResolveProfessionSkillLineID(sourceData)
     return PROFESSION_NAME_TO_SKILLLINE_ID[professionName]
 end
 
+-- Expose locale-neutral profession skillLineID resolution for Tooltip and UI callers.
+function SourceManager:ResolveProfessionSkillLineID(sourceData)
+    return ResolveProfessionSkillLineID(sourceData)
+end
+
 -- Check whether the player has the profession required by a source row.
 -- Prefers locale-neutral skillLineID and falls back to a small canonical mapping
 -- for existing profession source records that only store English names.
@@ -362,9 +435,10 @@ end
 -- Returns true if met, false if not, nil if can't determine.
 function SourceManager:PlayerMeetsSkillLevel(sourceData)
     if type(sourceData) ~= "table" then return nil end
+    local requiredTierID = sourceData.tierSkillLineID
     local requiredTier = sourceData.skillTier
     local requiredLevel = sourceData.skillLevel
-    if not requiredTier or not requiredLevel then return nil end
+    if (not requiredTierID and not requiredTier) or not requiredLevel then return nil end
 
     local tradeSkillUI = _G and _G.C_TradeSkillUI
     if not tradeSkillUI or not tradeSkillUI.GetAllProfessionTradeSkillLines
@@ -377,8 +451,14 @@ function SourceManager:PlayerMeetsSkillLevel(sourceData)
 
     for _, skillLineID in ipairs(skillLines) do
         local info = tradeSkillUI.GetProfessionInfoBySkillLineID(skillLineID)
-        if info and info.professionName == requiredTier then
-            return (info.skillLevel or 0) >= requiredLevel
+        if info then
+            if requiredTierID then
+                if skillLineID == requiredTierID then
+                    return (info.skillLevel or 0) >= requiredLevel
+                end
+            elseif info.professionName == requiredTier then
+                return (info.skillLevel or 0) >= requiredLevel
+            end
         end
     end
 
@@ -478,7 +558,7 @@ function SourceManager:IsSourceAvailableNow(itemID, source)
         local hasProf = self:PlayerHasProfession(data)
         if hasProf == false then
             available = false
-        elseif hasProf == true then
+        elseif hasProf == true and professionDataLoaded then
             local meetsLevel = self:PlayerMeetsSkillLevel(data)
             if meetsLevel == false then
                 available = false
@@ -567,6 +647,23 @@ function SourceManager:GetBestAvailableSource(itemID)
     return nil
 end
 
+-- The name a static source row is known by, per source type.
+local function GetSourceDisplayName(sourceType, data)
+    if not data then return nil end
+    if sourceType == "quest" then return data.questName end
+    if sourceType == "achievement" then return data.achievementName end
+    if sourceType == "profession" then return data.profession end
+    if sourceType == "drop" then return data.mobName end
+    if sourceType == "event" then return data.event end
+    return data.name
+end
+
+local function IsUnconfirmedParsedVendor(itemID, source)
+    local VD = HA.VendorData
+    return source.sourceType == "vendor" and VD and VD.IsVendorSourceAwaitingMerchantConfirmation
+        and VD:IsVendorSourceAwaitingMerchantConfirmation(itemID, source.name)
+end
+
 -- Get all sources for an item (for items with multiple acquisition methods).
 -- Walks registered providers via getSources(), then appends parsed sources.
 -- Unlike GetSource(), this returns every vendor location emitted by GetVendorSources().
@@ -576,7 +673,10 @@ function SourceManager:GetAllSources(itemID)
     if not itemID then return {} end
     local cached = allSourcesCache[itemID]
     if cached then
-        return cached
+        if not sourcesMemoStaleAt or time() <= sourcesMemoStaleAt then
+            return cached
+        end
+        self:InvalidateSourcesMemo()
     end
     EnsureProvidersRegistered()
 
@@ -598,18 +698,32 @@ function SourceManager:GetAllSources(itemID)
         if HA.SourceTextScanner then
             local parsed = HA.SourceTextScanner:GetParsedSource(itemID)
             if parsed and parsed.sources then
-                -- Composite dedupe: sourceType + name + zone
+                -- Composite dedupe: sourceType + name + zone. A static row with
+                -- no zone (quest, achievement, profession) matches any zone.
                 local seen = {}
                 for _, existing in ipairs(sources) do
-                    local key = (existing.type or "") .. "|" .. (existing.data and existing.data.name or "") .. "|" .. (existing.data and existing.data.zone or "")
-                    seen[key] = true
-                    if existing.data and existing.data.altZone then
-                        seen[(existing.type or "") .. "|" .. (existing.data.name or "") .. "|" .. existing.data.altZone] = true
+                    local data = existing.data
+                    local prefix = (existing.type or "") .. "|" .. (GetSourceDisplayName(existing.type, data) or "") .. "|"
+                    seen[prefix .. (data and data.zone or "*")] = true
+                    if data and data.altZone then
+                        seen[prefix .. data.altZone] = true
+                    end
+                    if existing.type == "profession" and data and data.skillTier then
+                        seen["profession|" .. data.skillTier .. "|*"] = true
+                        if data.skillLevel then
+                            seen["profession|" .. data.skillTier .. " (" .. tostring(data.skillLevel) .. ")|*"] = true
+                        end
                     end
                 end
                 for _, s in ipairs(parsed.sources) do
-                    local key = (s.sourceType or "") .. "|" .. (s.name or "") .. "|" .. (s.zone or "")
-                    if not seen[key] then
+                    local prefix = (s.sourceType or "") .. "|" .. (s.name or "") .. "|"
+                    local key = prefix .. (s.zone or "")
+                    local strippedPrefix = s.sourceType == "profession" and s.name
+                        and ("profession|" .. (s.name:gsub("%s*%(%d+%)$", "")) .. "|")
+                        or nil
+                    if not seen[key] and not seen[prefix .. "*"]
+                            and not (strippedPrefix and seen[strippedPrefix .. "*"])
+                            and not IsUnconfirmedParsedVendor(itemID, s) then
                         seen[key] = true
                         sources[#sources + 1] = { type = s.sourceType, data = s, _isParsed = true }
                     end
@@ -627,6 +741,12 @@ function SourceManager:GetAllSources(itemID)
     end
     allSourcesCache[itemID] = sources
     sourcesMemoCount = sourcesMemoCount + 1
+    for i = 1, #sources do
+        local staleAt = costStaleAtByRow[sources[i].data]
+        if staleAt and (not sourcesMemoStaleAt or staleAt < sourcesMemoStaleAt) then
+            sourcesMemoStaleAt = staleAt
+        end
+    end
     return sources
 end
 
@@ -636,7 +756,7 @@ local function GetPlacedCount(itemID)
         local itemLink = "item:" .. tostring(itemID)
         local success, info = pcall(C_HousingCatalog.GetCatalogEntryInfoByItem, itemLink, true)
         if success and info then
-            return info.numPlaced or 0
+            return info.totalNumPlaced or 0
         end
     end
     return 0
@@ -646,12 +766,28 @@ function SourceManager:GetPlacedCountForItem(itemID)
     return GetPlacedCount(itemID)
 end
 
+-- Passed as parsedSource by GetVendorSources: the parsed source of one item,
+-- fetched the first time a vendor's cost needs it and at most once for the
+-- item, whether or not there is one. Most costs are decided without it.
+local lazyParsedSource = { itemID = nil, fetched = false, value = nil }
+
 -- parsedSource, when given, is a pre-fetched HA.SourceTextScanner:GetParsedSource(itemID)
 -- result (the same table for every vendor of one item, so a caller
--- looping vendors can fetch it once instead of once per vendor).
+-- looping vendors can fetch it once instead of once per vendor), or
+-- lazyParsedSource.
 local function GetParsedVendorCost(itemID, vendor, parsedSource)
     if not itemID or not vendor or not HA.SourceTextScanner then return nil end
-    local parsed = parsedSource or HA.SourceTextScanner:GetParsedSource(itemID)
+    local parsed
+    if parsedSource == lazyParsedSource and lazyParsedSource.itemID == itemID then
+        if not lazyParsedSource.fetched then
+            lazyParsedSource.fetched = true
+            lazyParsedSource.value = HA.SourceTextScanner:GetParsedSource(itemID)
+        end
+        parsed = lazyParsedSource.value
+    else
+        if parsedSource == lazyParsedSource then parsedSource = nil end
+        parsed = parsedSource or HA.SourceTextScanner:GetParsedSource(itemID)
+    end
     if not parsed or not parsed.sources or not parsed.lastParsed then return nil end
 
     for _, source in ipairs(parsed.sources) do
@@ -698,6 +834,13 @@ function SourceManager:GetVendorItemCost(
         staticCostKnown = true
     end
 
+    -- Until when this answer holds if nothing but the clock changes (nil: age
+    -- cannot change it). Read before the cost is resolved: if the scan goes
+    -- stale between the two, the caller gets a moment already past and asks
+    -- again, rather than keeping the older price with no limit.
+    local staleAt = HA.VendorData.GetScannedCostStaleTime
+        and HA.VendorData:GetScannedCostStaleTime(scannedCost, scannedAt) or nil
+
     -- the source-text lookup only ever changes the outcome when a
     -- stale, gold-only scanned cost might lose to a cheaper newer source-text
     -- price (ResolveVendorItemCost's sourceText-discount branch) or when there
@@ -707,9 +850,10 @@ function SourceManager:GetVendorItemCost(
         sourceText = GetParsedVendorCost(itemID, vendor, parsedSource)
     end
 
-    return HA.VendorData:ResolveVendorItemCost(
+    local cost, provenance, status = HA.VendorData:ResolveVendorItemCost(
         vendor, itemID, sourceText, scannedCost,
         scannedCostKnown, staticCost, staticCostKnown, scannedAt)
+    return cost, provenance, status, staleAt
 end
 
 -- parsedSource: optional pre-fetched parsed-source table, threaded through to
@@ -717,10 +861,10 @@ end
 local function BuildVendorSourceData(itemID, vendor, parsedSource)
     if not vendor then return nil end
 
-    local cost, costStatus = nil, nil
+    local cost, costStatus, staleAt = nil, nil, nil
     if itemID and HA.SourceManager.GetVendorItemCost then
         local _
-        cost, _, costStatus = HA.SourceManager:GetVendorItemCost(
+        cost, _, costStatus, staleAt = HA.SourceManager:GetVendorItemCost(
             itemID, vendor, nil, nil, nil, nil, nil, parsedSource)
     end
 
@@ -730,7 +874,7 @@ local function BuildVendorSourceData(itemID, vendor, parsedSource)
         altMapID, altZone, altSubzone = otherMapID, otherZone, otherSubzone
     end
 
-    return {
+    local row = {
         vendor = vendor,
         npcID = vendor.npcID,
         name = vendor.name,
@@ -742,10 +886,15 @@ local function BuildVendorSourceData(itemID, vendor, parsedSource)
         altZone = altZone,
         altSubzone = altSubzone,
         faction = vendor.faction,
+        altFaction = vendor.altFaction,
         coords = vendor.coords or (vendor.x and vendor.y and {x = vendor.x, y = vendor.y}),
         cost = cost,
         costStatus = costStatus,
     }
+    if staleAt then
+        costStaleAtByRow[row] = staleAt
+    end
+    return row
 end
 
 -- The vendor source record for a vendor; itemID is optional and only prices the item.
@@ -779,8 +928,12 @@ function SourceManager:GetVendorSources(itemID)
         return EMPTY_SOURCES
     end
 
-    -- fetch once for the item instead of once per vendor in the loops below.
-    local parsedSource = HA.SourceTextScanner and HA.SourceTextScanner:GetParsedSource(itemID)
+    -- The parsed source is the same for every vendor of the item, and most
+    -- costs never read it: fetch it on first need, once for the item.
+    local parsedSource = lazyParsedSource
+    parsedSource.itemID = itemID
+    parsedSource.fetched = false
+    parsedSource.value = nil
 
     local sources, listed = {}, {}
     local function Add(vendor)
@@ -806,6 +959,9 @@ function SourceManager:GetVendorSources(itemID)
             Add(VD:GetVendorAnySeason(npcID))
         end
     end
+
+    parsedSource.itemID = nil
+    parsedSource.value = nil
 
     return sources
 end
@@ -834,7 +990,7 @@ function SourceManager:GetParsedSource(itemID)
     local best, bestP = nil, 999
     for _, s in ipairs(parsed.sources) do
         local p = priorityOrder[s.sourceType] or 6
-        if p < bestP then bestP = p; best = s end
+        if p < bestP and not IsUnconfirmedParsedVendor(itemID, s) then bestP = p; best = s end
     end
     if best then
         return { type = best.sourceType, data = best, _isParsed = true }
@@ -875,30 +1031,34 @@ local function parseRawRequirementText(text)
 end
 
 -- Normalize a requirement and check whether it has enough data to be actionable.
--- Unknown-type requirements with parseable text are converted IN PLACE to
--- structured reputation requirements (mutates req.type, req.faction, req.standing,
--- clears req.text). This is a deliberate one-way upgrade of scanned data.
+-- Returns the requirement to use, or nil when it is not actionable. An
+-- unknown-type requirement with parseable text comes back as a structured
+-- reputation requirement in a new table (every input field copied, type,
+-- faction and standing set, text cleared); the input, which may be a shipped
+-- row or saved data, is never written.
 local function normalizeAndValidateRequirement(req)
-    if not req or not req.type then return false end
-    if req.type == "reputation" and req.faction then return true end
-    if req.type == "achievement" and (req.id or req.name) then return true end
-    if req.type == "quest" and (req.id or req.name) then return true end
-    if req.type == "level" and req.level then return true end
-    if req.type == "promotion" and req.name then return true end
-    if req.type == "professionRank" and req.profession and req.rank then return true end
+    if not req or not req.type then return nil end
+    if req.type == "reputation" and req.faction then return req end
+    if req.type == "achievement" and (req.id or req.name) then return req end
+    if req.type == "quest" and (req.id or req.ids or req.name) then return req end
+    if req.type == "level" and req.level then return req end
+    if req.type == "promotion" and req.name then return req end
+    if req.type == "professionRank" and (req.profession or req.skillLineID) and req.rank then return req end
     if req.type == "unknown" and req.text then
         -- Try to parse raw text into structured reputation data
         local parsed = parseRawRequirementText(req.text)
         if parsed then
-            req.type = parsed.type
-            req.faction = parsed.faction
-            req.standing = parsed.standing
-            req.text = nil
-            return true
+            local upgraded = {}
+            for k, v in pairs(req) do upgraded[k] = v end
+            upgraded.type = parsed.type
+            upgraded.faction = parsed.faction
+            upgraded.standing = parsed.standing
+            upgraded.text = nil
+            return upgraded
         end
-        return true
+        return req
     end
-    return false
+    return nil
 end
 
 -- Deduplication key for a requirement. Higher-priority source's version wins
@@ -910,13 +1070,13 @@ local function getRequirementDedupeKey(req)
     elseif req.type == "achievement" then
         return "achievement:" .. tostring(req.id or req.name or "")
     elseif req.type == "quest" then
-        return "quest:" .. tostring(req.id or req.name or "")
+        return "quest:" .. (QuestKey(req.id, req.ids) or tostring(req.name or ""))
     elseif req.type == "level" then
         return "level"
     elseif req.type == "promotion" then
         return "promotion:" .. (req.name or "")
     elseif req.type == "professionRank" then
-        return "professionRank:" .. (req.profession or "")
+        return "professionRank:" .. tostring(ResolveProfessionSkillLineID(req) or req.profession or "")
     elseif req.type == "unknown" then
         return "unknown:" .. (req.text or "")
     end
@@ -934,19 +1094,76 @@ end
 -- GetAllSources(), not as "Requires:" lines.
 -- Deduplicates by type + identifying key (faction, achievement ID, quest ID).
 -- NOT gated by useParsedSources — requirements are always surfaced.
--- Returns: array of requirement tables, or nil if none found
+-- Returns: array of requirement tables, or nil if none found. The array is
+-- memoized and shared between callers: read it, never change it.
+-- Friendship sub-faction rank order (Midnight Silvermoon Court + Pandaria Tillers).
+-- Used by GetRequirements (standing upgrade), EvaluateRequirementMetLive,
+-- GetRequirementProgress, and Tooltips.lua.
+local FRIENDSHIP_RANK_ORDER = {
+    -- Midnight: Silvermoon Court sub-factions
+    ["Interloper"] = 1, ["Guest"] = 2, ["Socialite"] = 3,
+    ["Trendsetter"] = 4, ["Host"] = 5, ["Luminary"] = 6,
+    -- Mists of Pandaria: The Tillers friendships
+    ["Stranger"] = 1, ["Acquaintance"] = 2, ["Buddy"] = 3,
+    ["Friend"] = 4, ["Good Friend"] = 5, ["Best Friend"] = 6,
+}
+SourceManager.FRIENDSHIP_RANK_ORDER = FRIENDSHIP_RANK_ORDER
+
 function SourceManager:GetRequirements(itemID, npcID)
     if not itemID then return nil end
+
+    local vendorKey = npcID or NO_VENDOR
+    local byVendor = requirementsCache[itemID]
+    local cached = byVendor and byVendor[vendorKey]
+    if cached then
+        if cached == NO_REQUIREMENTS then return nil end
+        return cached
+    end
 
     local merged = {}
     local seen = {}
 
     local function addReq(req)
-        if not normalizeAndValidateRequirement(req) then return end
+        req = normalizeAndValidateRequirement(req)
+        if not req then return end
         local key = getRequirementDedupeKey(req)
         if key then
-            if seen[key] then return end
-            seen[key] = true
+            local existingIdx = seen[key]
+            if existingIdx then
+                -- Backfill locale-neutral IDs from lower-priority rows (e.g. PrerequisiteSources)
+                -- when a higher-priority source (e.g. parsed catalog text) lacked them.
+                -- Shallow-copy so shipped or saved tables are never mutated in place.
+                local kept = merged[existingIdx]
+                local upgradeFriendship = kept and req.type == "reputation"
+                    and not FRIENDSHIP_RANK_ORDER[kept.standing]
+                    and FRIENDSHIP_RANK_ORDER[req.standing]
+                if kept and req.type == "reputation"
+                        and ((req.factionID and not kept.factionID)
+                            or (req.renownLevel and not kept.renownLevel)
+                            or upgradeFriendship) then
+                    local enriched = {}
+                    for k, v in pairs(kept) do enriched[k] = v end
+                    if req.factionID and not enriched.factionID then
+                        enriched.factionID = req.factionID
+                    end
+                    if upgradeFriendship then
+                        enriched.standing = req.standing
+                    end
+                    -- Only backfill renownLevel when kept has no conflicting renown standing text;
+                    -- otherwise EvaluateRequirementMetLive and GetRequirementProgress would disagree.
+                    if req.renownLevel and not enriched.renownLevel then
+                        local keptRenown = enriched.standing and tonumber(enriched.standing:match("^[Rr]enown%s+(%d+)$"))
+                        if not enriched.standing or keptRenown == req.renownLevel then
+                            enriched.renownLevel = req.renownLevel
+                        end
+                    end
+                    merged[existingIdx] = enriched
+                end
+                return
+            end
+            table.insert(merged, req)
+            seen[key] = #merged
+            return
         end
         table.insert(merged, req)
     end
@@ -1015,18 +1232,27 @@ function SourceManager:GetRequirements(itemID, npcID)
     -- GetAllSources(), not as "Requires:" lines. Vendor prerequisites are covered
     -- by PrerequisiteSources (tier 4) which is generated from the Blizzard web API.
 
-    return #merged > 0 and merged or nil
+    local result = #merged > 0 and merged or nil
+    if requirementsCacheCount >= REQUIREMENTS_CACHE_MAX_ENTRIES then
+        self:InvalidateRequirementsCache()
+        byVendor = nil
+    end
+    if not byVendor then
+        byVendor = {}
+        requirementsCache[itemID] = byVendor
+    end
+    byVendor[vendorKey] = result or NO_REQUIREMENTS
+    requirementsCacheCount = requirementsCacheCount + 1
+    return result
 end
 
--- Midnight friendship sub-faction rank order (Silvermoon Court sub-factions).
--- Used by IsRequirementMet, GetRequirementProgress, and Tooltips.lua for
--- friendship rank comparison and display classification.
--- Exposed as SourceManager.FRIENDSHIP_RANK_ORDER for cross-module access.
-local FRIENDSHIP_RANK_ORDER = {
-    ["Interloper"] = 1, ["Guest"] = 2, ["Socialite"] = 3,
-    ["Trendsetter"] = 4, ["Host"] = 5, ["Luminary"] = 6,
-}
-SourceManager.FRIENDSHIP_RANK_ORDER = FRIENDSHIP_RANK_ORDER
+-- Wipe the GetRequirements memo (see requirementsCache above).
+function SourceManager:InvalidateRequirementsCache()
+    requirementsCache = {}
+    requirementsCacheCount = 0
+end
+
+-- FRIENDSHIP_RANK_ORDER is defined above SourceManager:GetRequirements.
 
 -- static factionID table for ordinary (Hated->Exalted) reputation
 -- factions that PrerequisiteSources' reputation requirements name but do not
@@ -1059,6 +1285,21 @@ local LEGACY_FACTION_NAME_TO_ID = {
     ["Laughing Skull Orcs"] = 1708,
     ["The Lorewalkers"] = 1345,
     ["Rustbolt Resistance"] = 2391,
+    ["Darkfuse Solutions"] = 2669,
+    ["Venture Company"] = 2671,
+    ["Blackwater Cartel"] = 2675,
+    ["Sha'tari Defense"] = 1710,
+    ["Slayer's Duellum"] = 2770,
+    ["Tina Mudclaw"] = 1280,
+    ["Ella"] = 1275,
+    ["Farmer Fung"] = 1283,
+    ["Jogu the Drunk"] = 1273,
+    ["Dragonscale Expedition"] = 2507,
+    ["Valdrakken Accord"] = 2510,
+    ["Magisters"] = 2711,
+    ["Blood Knights"] = 2712,
+    ["Farstriders"] = 2713,
+    ["Shades of the Row"] = 2714,
 }
 
 -- Lazy-built cache: faction name → factionID, for Mainline's renown-tracked
@@ -1189,13 +1430,16 @@ function SourceManager:EvaluateRequirementMetLive(req)
             end
 
             -- Friendship sub-faction standings (Midnight: Silvermoon Court sub-factions).
-            -- C_GossipInfo.GetFriendshipReputation returns the rank NAME in .reaction
-            -- (e.g., "Interloper"), NOT the numeric standing from C_Reputation.
+            -- C_GossipInfo.GetFriendshipReputation returns the localized rank NAME in .reaction,
+            -- whereas C_GossipInfo.GetFriendshipReputationRanks returns the locale-neutral numeric .currentLevel.
             if FRIENDSHIP_RANK_ORDER[req.standing] then
                 if C_GossipInfo and C_GossipInfo.GetFriendshipReputation then
                     local info = C_GossipInfo.GetFriendshipReputation(factionID)
                     if info and info.friendshipFactionID and info.friendshipFactionID > 0 then
-                        local currentRank = FRIENDSHIP_RANK_ORDER[info.reaction]
+                        local rankInfo = C_GossipInfo.GetFriendshipReputationRanks
+                            and C_GossipInfo.GetFriendshipReputationRanks(info.friendshipFactionID or factionID)
+                        local currentRank = (rankInfo and type(rankInfo.currentLevel) == "number" and rankInfo.currentLevel)
+                            or FRIENDSHIP_RANK_ORDER[info.reaction]
                         local requiredRank = FRIENDSHIP_RANK_ORDER[req.standing]
                         if currentRank and requiredRank then
                             return currentRank >= requiredRank
@@ -1238,13 +1482,15 @@ function SourceManager:EvaluateRequirementMetLive(req)
         return nil
 
     elseif req.type == "quest" then
-        if req.id and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
-            return C_QuestLog.IsQuestFlaggedCompleted(req.id)
+        local met = AnyQuest(req.id, req.ids, C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted)
+        if not met and req.orActive and AnyQuest(req.id, req.ids, C_QuestLog and C_QuestLog.IsOnQuest) then
+            return true
         end
-        return nil
+        return met
 
     elseif req.type == "professionRank" then
-        if not req.profession or not req.rank then return nil end
+        if (not req.profession and not req.skillLineID) or not req.rank then return nil end
+        local requiredSkillLine = ResolveProfessionSkillLineID(req)
         if GetProfessions and GetProfessionInfo then
             -- GetProfessions() returns FIVE fixed positional slots (primary1,
             -- primary2, archaeology, fishing, cooking) with nil for an empty slot —
@@ -1258,8 +1504,9 @@ function SourceManager:EvaluateRequirementMetLive(req)
             for i = 1, 5 do
                 local profIndex = slots[i]
                 if profIndex then
-                    local name, _, skillLevel = GetProfessionInfo(profIndex)
-                    if name == req.profession then
+                    local name, _, skillLevel, _, _, _, skillLine = GetProfessionInfo(profIndex)
+                    if (requiredSkillLine and skillLine == requiredSkillLine)
+                            or (not requiredSkillLine and name == req.profession) then
                         return (skillLevel or 0) >= req.rank
                     end
                 end
@@ -1304,11 +1551,12 @@ local function BuildRequirementCacheKey(req)
         if achievementKey == nil then return nil end
         return "achievement:" .. tostring(achievementKey)
     elseif reqType == "quest" then
-        if req.id == nil then return nil end
-        return "quest:" .. tostring(req.id)
+        local questKey = QuestKey(req.id, req.ids)
+        return questKey and "quest:" .. questKey .. (req.orActive and ":active" or "")
     elseif reqType == "professionRank" then
-        if req.profession == nil or req.rank == nil then return nil end
-        return "professionRank:" .. tostring(req.profession) .. ":" .. tostring(req.rank)
+        local profKey = ResolveProfessionSkillLineID(req) or req.profession
+        if profKey == nil or req.rank == nil then return nil end
+        return "professionRank:" .. tostring(profKey) .. ":" .. tostring(req.rank)
     end
 
     return nil
@@ -1316,9 +1564,9 @@ end
 
 -- verdict baseline for the verify-then-skip invalidation gate.
 -- Maps cacheKey → {req, met}, recording the requirement table and the verdict
--- from the LAST live evaluation — including met == nil, which never enters
--- requirementMetCache (a nil→determinate transition must still read as a
--- change). Deliberately NEVER wiped by invalidation: it records what
+-- from the LAST live evaluation — including met == nil, which is recorded
+-- here as nil even though requirementMetCache holds it as UNKNOWN_VERDICT (a
+-- nil→determinate transition must still read as a change). Deliberately NEVER wiped by invalidation: it records what
 -- consumers last actually saw, which is exactly the baseline a trigger event
 -- must be compared against. Bounded by the number of distinct requirements
 -- ever evaluated (same population requirementMetCache reaches when warm).
@@ -1329,9 +1577,8 @@ local requirementEvalBaseline = {}
 
 -- Check if a specific requirement is met by the player.
 -- cache-first wrapper around EvaluateRequirementMetLive. A nil
--- ("cannot determine") result is never cached — a missing cache entry and a
--- cached-nil are indistinguishable in Lua, so unresolved requirements simply
--- re-evaluate next call, which is safe (just not optimized).
+-- ("cannot determine") result is cached as UNKNOWN_VERDICT, so an unresolved
+-- requirement is probed once per cache generation, like any other.
 -- Returns: true (met), false (unmet), nil (cannot determine)
 function SourceManager:IsRequirementMet(req)
     if not req or not req.type then return nil end
@@ -1340,6 +1587,7 @@ function SourceManager:IsRequirementMet(req)
     if cacheKey then
         local cached = requirementMetCache[cacheKey]
         if cached ~= nil then
+            if cached == UNKNOWN_VERDICT then return nil end
             return cached
         end
     end
@@ -1347,7 +1595,11 @@ function SourceManager:IsRequirementMet(req)
     local met = self:EvaluateRequirementMetLive(req)
 
     if cacheKey then
-        requirementMetCache[cacheKey] = met
+        if met == nil then
+            requirementMetCache[cacheKey] = UNKNOWN_VERDICT
+        else
+            requirementMetCache[cacheKey] = met
+        end
         -- refresh the verify baseline on every live evaluation.
         local baseline = requirementEvalBaseline[cacheKey]
         if baseline then
@@ -1393,12 +1645,16 @@ function SourceManager:GetRequirementProgress(req)
     end
 
     -- Friendship sub-faction standings (Midnight: Silvermoon Court sub-factions).
-    -- Friendship sub-faction standings — uses FRIENDSHIP_RANK_ORDER (module-level).
+    -- Uses C_GossipInfo.GetFriendshipReputationRanks for locale-neutral comparison
+    -- and keeps info.reaction as the localized display text.
     if FRIENDSHIP_RANK_ORDER[req.standing] then
         if C_GossipInfo and C_GossipInfo.GetFriendshipReputation then
             local info = C_GossipInfo.GetFriendshipReputation(factionID)
             if info and info.friendshipFactionID and info.friendshipFactionID > 0 then
-                local currentRank = FRIENDSHIP_RANK_ORDER[info.reaction]
+                local rankInfo = C_GossipInfo.GetFriendshipReputationRanks
+                    and C_GossipInfo.GetFriendshipReputationRanks(info.friendshipFactionID or factionID)
+                local currentRank = (rankInfo and type(rankInfo.currentLevel) == "number" and rankInfo.currentLevel)
+                    or FRIENDSHIP_RANK_ORDER[info.reaction]
                 local requiredRank = FRIENDSHIP_RANK_ORDER[req.standing]
                 if currentRank and requiredRank then
                     return {
@@ -1516,7 +1772,7 @@ local SERVER_DATE_STAMP_THROTTLE = 60  -- seconds
 -- own availability-derived caches without duplicating the C_DateAndTime call.
 function SourceManager:GetServerDateStamp()
     local now = GetTime and GetTime() or nil
-    if serverDateStampCache ~= nil and now and serverDateStampCacheTime
+    if now and serverDateStampCacheTime
             and (now - serverDateStampCacheTime) < SERVER_DATE_STAMP_THROTTLE then
         return serverDateStampCache
     end
@@ -1783,20 +2039,18 @@ function SourceManager:GetItemPresentation(itemID, options)
 
     local allSources = self:GetAllSources(itemID) or EMPTY_SOURCES
     local bestSource, offeredSource, requirementHeld = nil, nil, nil
-    -- Scoped to exactly the contexts
-    -- verified to never read bestSource/displaySource/sourceType off the
-    -- returned presentation — badge recounts (UI/BadgeCalculation.lua, only
-    -- reads isOwned/availabilityState/blockerLabels) and vendor map-pin
-    -- tooltips (UI/VendorPinTooltips.lua AddPinTooltipItemLine, only reads
-    -- availabilityState). The side-panel
-    -- "sidePanel" context is explicitly EXCLUDED: PopulateItemResultRow (UI/MapSidePanel.lua) reads
-    -- presentation.displaySource/sourceBadgeAtlas, and that path is reachable
-    -- with npcID set (a vendor-scoped search result whose preferred source
-    -- doesn't match and whose primary source is unavailable falls through to
-    -- bestSource) — skipping the probe there would silently wrong the badge.
-    -- Standalone callers (tooltips, catalog) were never in scope for the skip.
-    local skipBestSourceProbe = npcID
-        and (context == "badge" or context == "vendorMapPin")
+    -- Aggregate-only contexts verified never to read bestSource, displaySource,
+    -- primarySource, sourceType, or sourceBadgeAtlas off the returned presentation:
+    -- badge recounts (BadgeCalculation), vendor/drop map-pin tooltips
+    -- (VendorPinTooltips), inventory status, and housingDashboard.
+    -- "sidePanel", "catalog", "merchant", and "standard" are explicitly excluded
+    -- because they read displaySource/sourceBadgeAtlas.
+    local isAggregateOnlyContext = context == "badge" or context == "vendorMapPin"
+        or context == "dropMapPin" or context == "inventory"
+        or context == "housingDashboard"
+    local skipBestSourceProbe = (npcID ~= nil
+        and (context == "badge" or context == "vendorMapPin"))
+        or (isOwned and isAggregateOnlyContext)
     if not skipBestSourceProbe then
         bestSource, offeredSource, requirementHeld = ScanSources(self, itemID, allSources)
     end
@@ -1806,7 +2060,7 @@ function SourceManager:GetItemPresentation(itemID, options)
     -- non-vendor (catalog) path can't glow "available" on an unobtainable
     -- promo item. Mirrors GetItemAvailabilityState's no-npcID branch.
     local hasPromotionRequirement = false
-    if not npcID and HA.PrerequisiteSources and HA.PrerequisiteSources[itemID] then
+    if not isOwned and not npcID and HA.PrerequisiteSources and HA.PrerequisiteSources[itemID] then
         for _, req in ipairs(HA.PrerequisiteSources[itemID]) do
             if req.type == "promotion" then
                 hasPromotionRequirement = true
@@ -1845,44 +2099,51 @@ function SourceManager:GetItemPresentation(itemID, options)
         end
     end
 
-    local primarySource = self:GetSource(itemID)
-    local preferredSource = nil
-    local desiredType = options.preferredSourceType
-    if desiredType then
-        desiredType = self:NormalizeSourceType(desiredType) or desiredType
-    end
+    local needsDisplaySource = options.preferredSourceType ~= nil
+        or options.preferredSourceData ~= nil
+        or not isAggregateOnlyContext
 
-    if options.preferredSourceData then
-        for _, source in ipairs(displaySources) do
-            if source.data == options.preferredSourceData then
-                preferredSource = source
-                break
+    local primarySource, displaySource, sourceType = nil, nil, nil
+    local sourceBadgeAtlas, primarySourceBadgeAtlas = nil, nil
+    if needsDisplaySource then
+        primarySource = self:GetSource(itemID)
+        local preferredSource = nil
+        local desiredType = options.preferredSourceType
+        if desiredType then
+            desiredType = self:NormalizeSourceType(desiredType) or desiredType
+        end
+
+        if options.preferredSourceData then
+            for _, source in ipairs(displaySources) do
+                if source.data == options.preferredSourceData then
+                    preferredSource = source
+                    break
+                end
             end
         end
-    end
 
-    if not preferredSource and desiredType then
-        for _, source in ipairs(displaySources) do
-            local normalizedType = self:NormalizeSourceType(source.type) or source.type
-            if normalizedType == desiredType then
-                preferredSource = source
-                break
+        if not preferredSource and desiredType then
+            for _, source in ipairs(displaySources) do
+                local normalizedType = self:NormalizeSourceType(source.type) or source.type
+                if normalizedType == desiredType then
+                    preferredSource = source
+                    break
+                end
             end
         end
-    end
 
-    local displaySource
-    if normalizedFilter ~= "all" then
-        displaySource = preferredSource or displaySources[1]
-    else
-        displaySource = preferredSource or bestSource or primarySource or displaySources[1]
+        if normalizedFilter ~= "all" then
+            displaySource = preferredSource or displaySources[1]
+        else
+            displaySource = preferredSource or bestSource or primarySource or displaySources[1]
+        end
+        sourceType = displaySource and self:NormalizeSourceType(displaySource.type) or nil
+        local primarySourceType = primarySource and self:NormalizeSourceType(primarySource.type) or nil
+        local sourceBadgeAtlases = HA.Constants and HA.Constants.SourceBadgeAtlas or nil
+        sourceBadgeAtlas = sourceType and sourceBadgeAtlases and sourceBadgeAtlases[sourceType] or nil
+        primarySourceBadgeAtlas = primarySourceType and sourceBadgeAtlases
+            and sourceBadgeAtlases[primarySourceType] or nil
     end
-    local sourceType = displaySource and self:NormalizeSourceType(displaySource.type) or nil
-    local primarySourceType = primarySource and self:NormalizeSourceType(primarySource.type) or nil
-    local sourceBadgeAtlases = HA.Constants and HA.Constants.SourceBadgeAtlas or nil
-    local sourceBadgeAtlas = sourceType and sourceBadgeAtlases and sourceBadgeAtlases[sourceType] or nil
-    local primarySourceBadgeAtlas = primarySourceType and sourceBadgeAtlases
-        and sourceBadgeAtlases[primarySourceType] or nil
 
     -- A reward whose achievement is done but which is not collected has a state of its own with no glow colour, so
     -- the catalog does not fall back to the available glow for it.
@@ -1951,6 +2212,7 @@ local CANONICAL_SOURCE_TYPES = {
     profession = true,
     event = true,
     shop = true,
+    talebound = true,
     drop = true,
     treasure = true,
 }
@@ -1965,6 +2227,7 @@ local SOURCE_TYPE_ICONS = {
     quest = HA.Constants.Icons.QUEST_REWARD,
     event = HA.Constants.Icons.PURCHASABLE,
     shop = HA.Constants.Icons.PURCHASABLE,
+    talebound = HA.Constants.Icons.PURCHASABLE,
     reputation = HA.Constants.Icons.REPUTATION,
     treasure = HA.Constants.Icons.TREASURE_SOURCE,
 }
@@ -2102,13 +2365,21 @@ end
 -- Inventory render paths already know the slot contains this item.
 -- If the catalog does not report ownership, the item is present but unlearned.
 function SourceManager:GetInventoryItemStatus(itemID)
-    local presentation = self:GetItemPresentation(itemID, "inventory")
-    return presentation and presentation.inventoryStatus or nil
+    if not itemID then return nil end
+    local catalogStore = HA.CatalogStore
+    local isOwned = catalogStore and catalogStore.IsOwned
+        and catalogStore:IsOwned(itemID) == true
+    return isOwned and "owned" or "in_bags_unlearned"
 end
 
+-- Merchant render paths only need ownership status; read-only IsOwnedFresh
+-- preserves cold-cache probing without mid-render OWNERSHIP_UPDATED writes.
 function SourceManager:GetMerchantItemStatus(itemID)
-    local presentation = self:GetItemPresentation(itemID, "merchant")
-    return presentation and presentation.merchantStatus or nil
+    if not itemID then return nil end
+    local catalogStore = HA.CatalogStore
+    local isOwned = catalogStore and catalogStore.IsOwnedFresh
+        and catalogStore:IsOwnedFresh(itemID, true) == true
+    return isOwned and "owned" or "unowned"
 end
 
 -- Return primary source type for an item, normalized to canonical taxonomy.
@@ -2129,6 +2400,7 @@ function SourceManager:GetItemSourceTypes(itemID, isVendorContext)
         profession = false,
         event = false,
         shop = false,
+        talebound = false,
         drop = false,
     }
     if not itemID then
@@ -2141,6 +2413,7 @@ function SourceManager:GetItemSourceTypes(itemID, isVendorContext)
     flags.profession = self:IsProfessionItem(itemID)
     flags.event = self:IsEventItem(itemID)
     flags.shop = self:IsShopItem(itemID)
+    flags.talebound = self:IsTaleboundItem(itemID)
     flags.drop = self:IsDropItem(itemID)
 
     return flags
@@ -2176,6 +2449,8 @@ function SourceManager:ItemMatchesSourceFilter(itemID, filterType, isVendorConte
         return self:IsEventItem(itemID)
     elseif normalizedType == "shop" then
         return self:IsShopItem(itemID)
+    elseif normalizedType == "talebound" then
+        return self:IsTaleboundItem(itemID)
     elseif normalizedType == "drop" then
         return self:IsDropItem(itemID)
     end
@@ -2201,6 +2476,7 @@ function SourceManager:CountItemsBySourceType(itemIDs, mode, isVendorContext)
         profession = 0,
         event = 0,
         shop = 0,
+        talebound = 0,
         drop = 0,
         unknown = 0,
     }
@@ -2291,6 +2567,15 @@ local function ResolveCompletionSource(itemID, sourceType, sourceData)
     return nil, nil
 end
 
+-- Whether any listed quest is done, and whether only the account has it.
+function SourceManager:GetQuestDone(questID, questIDs)
+    local quests = C_QuestLog
+    if not (QuestKey(questID, questIDs) and quests and quests.IsQuestFlaggedCompleted) then return nil end
+    if AnyQuest(questID, questIDs, quests.IsQuestFlaggedCompleted) then return true end
+    if AnyQuest(questID, questIDs, quests.IsQuestFlaggedCompletedOnAccount) then return true, true end
+    return false
+end
+
 -- Returns completion state for source types that can be checked at runtime.
 -- Response shape:
 --   { color = "|cFF......", text = words, suffix = " (words)", met = true|false|nil, account = true|nil } or nil.
@@ -2330,15 +2615,16 @@ function SourceManager:GetCompletionStatus(itemID, sourceType, sourceData)
     end
 
     if resolvedType == "quest" then
-        local questID = resolvedData and resolvedData.questID
-        if not questID or not C_QuestLog or not C_QuestLog.IsQuestFlaggedCompleted then return nil end
+        if not resolvedData or not C_QuestLog or not C_QuestLog.IsQuestFlaggedCompleted then return nil end
+        local questKey = QuestKey(resolvedData.questID, resolvedData.questIDs)
+        if not questKey then return nil end
 
-        local cacheKey = "quest:" .. questID
+        local cacheKey = "quest:" .. questKey
         if completionCache[cacheKey] then
             return CopyCompletionStatus(completionCache[cacheKey])
         end
 
-        local completed = C_QuestLog.IsQuestFlaggedCompleted(questID)
+        local completed = AnyQuest(resolvedData.questID, resolvedData.questIDs, C_QuestLog.IsQuestFlaggedCompleted)
         local result = completed
             and Completion("|cFF00FF00", L["Completed"] or "Completed", true)
             or Completion("|cFFFF0000", L["Incomplete"] or "Incomplete", false)
@@ -2458,6 +2744,16 @@ end
 function SourceManager:InvalidateSourcesMemo()
     allSourcesCache = {}
     sourcesMemoCount = 0
+    sourcesMemoStaleAt = nil
+end
+
+-- Drop one item's memoized source list: its catalog record's parsed sources
+-- were written. The other items' lists do not read that record.
+function SourceManager:InvalidateSourcesFor(itemID)
+    if allSourcesCache[itemID] then
+        allSourcesCache[itemID] = nil
+        sourcesMemoCount = sourcesMemoCount - 1
+    end
 end
 
 -- dev-only diagnostic accessor for allSourcesCache's live population,
@@ -2486,13 +2782,26 @@ end
 -- Future source/filter caches should be added here so callers have one API.
 -- Fires SOURCE_CACHES_INVALIDATED so UI modules can repaint without
 -- duplicating WoW event registrations.
-function SourceManager:InvalidateAllSourceCaches()
+--
+-- keepSourcesMemo (VERDICTS_ONLY): keep the GetAllSources memo. For a change
+-- in what the character has done (a reputation, quest, achievement or
+-- profession verdict): that changes whether a requirement is met, never which
+-- sources an item has. The memo's own inputs are the character's faction, the
+-- holiday state, scanned vendor data, the quest source rows, where a moving
+-- vendor stands and the age of a scanned price; each of those wipes it
+-- through a call without the flag, through InvalidateSourcesMemo (the moving
+-- vendor's tracker calls it when the vendor moves) or through
+-- sourcesMemoStaleAt.
+function SourceManager:InvalidateAllSourceCaches(keepSourcesMemo)
     self:InvalidateCompletionCache()
     self:InvalidateRequirementMetCache()
-    -- Compose the narrow accessor rather than inlining its wipe: one cache,
-    -- one wipe site — if the memo accessor ever grows a
-    -- generation counter or debug hook, the broad path must not skip it.
-    self:InvalidateSourcesMemo()
+    self:InvalidateRequirementsCache()
+    if not keepSourcesMemo then
+        -- Compose the narrow accessor rather than inlining its wipe: one cache,
+        -- one wipe site — if the memo accessor ever grows a
+        -- generation counter or debug hook, the broad path must not skip it.
+        self:InvalidateSourcesMemo()
+    end
     factionNameToID = nil
 
     -- invalidate the search index directly, before firing the broadcast
@@ -2697,7 +3006,7 @@ local function RunFactionVerifyThenInvalidate(eventName)
         HA.Addon:Debug(("SourceManager: %s invalidating (%d/%d requirement verdicts changed)")
             :format(eventName, changed, checked))
     end
-    SourceManager:InvalidateAllSourceCaches()
+    SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
 end
 
 -- combined verify-then-skip gate for TRAIT_CONFIG_UPDATED,
@@ -2737,7 +3046,7 @@ local function RunProfessionVerifyThenInvalidate()
         HA.Addon:Debug(("SourceManager: profession invalidation (%d/%d requirement, %d/%d availability verdicts changed; profession data loaded=%s, trade skill window open=%s)")
             :format(reqChanged, reqChecked, availChanged, availChecked, tostring(professionDataLoaded), tostring(windowOpen)))
     end
-    SourceManager:InvalidateAllSourceCaches()
+    SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
 end
 
 local function HookCompletionCacheInvalidation()
@@ -2793,7 +3102,7 @@ local function HookCompletionCacheInvalidation()
         -- full wipe, run exactly once per session at the load transition,
         -- is what corrects it and repaints anything that cached the wrong
         -- answer.
-        SourceManager:InvalidateAllSourceCaches()
+        SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
         if HA.Addon then
             HA.Addon:Debug("SourceManager: profession data loaded this session, invalidating stale profession-derived caches")
         end
@@ -2820,10 +3129,25 @@ local function HookCompletionCacheInvalidation()
         end
     end
 
+    -- Rows with several ids or orActive don't use the plain "quest:ID" cache key, so track their quests here.
+    local activeQuestIDs = {}
+    for _, reqs in pairs(HA.PrerequisiteSources or {}) do
+        for _, req in ipairs(reqs) do
+            if req.type == "quest" and (req.ids or req.orActive) then
+                for _, questID in ipairs(req.ids or { req.id }) do
+                    trackedQuestIDs[questID] = true
+                    if req.orActive then activeQuestIDs[questID] = true end
+                end
+            end
+        end
+    end
+
     completionInvalidationFrame = CreateFrame("Frame")
     completionInvalidationFrame:RegisterEvent("ACHIEVEMENT_EARNED")
     completionInvalidationFrame:RegisterEvent("RECEIVED_ACHIEVEMENT_LIST")
     completionInvalidationFrame:RegisterEvent("QUEST_TURNED_IN")
+    completionInvalidationFrame:RegisterEvent("QUEST_ACCEPTED")
+    completionInvalidationFrame:RegisterEvent("QUEST_REMOVED")
     completionInvalidationFrame:RegisterEvent("PLAYER_LOGIN")
     completionInvalidationFrame:RegisterEvent("NEUTRAL_FACTION_SELECT_RESULT")
     completionInvalidationFrame:RegisterEvent("NEW_RECIPE_LEARNED")
@@ -2878,7 +3202,7 @@ local function HookCompletionCacheInvalidation()
                 -- verify-then-skip below (which would find nothing baselined
                 -- and silently suppress forever, quietly reversing the
                 -- documented fail-open contract this event has always had).
-                SourceManager:InvalidateAllSourceCaches()
+                SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
                 return
             end
 
@@ -2991,7 +3315,7 @@ local function HookCompletionCacheInvalidation()
                     HA.Addon:Debug("SourceManager: ACHIEVEMENT_EARNED invalidating (fail-open, non-number payload "
                         .. tostring(achievementID) .. ")")
                 end
-                SourceManager:InvalidateAllSourceCaches()
+                SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
                 return
             end
 
@@ -3002,7 +3326,7 @@ local function HookCompletionCacheInvalidation()
                     HA.Addon:Debug("SourceManager: ACHIEVEMENT_EARNED invalidating (achievement "
                         .. achievementID .. " completion cache was stale)")
                 end
-                SourceManager:InvalidateAllSourceCaches()
+                SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
                 return
             end
 
@@ -3028,7 +3352,7 @@ local function HookCompletionCacheInvalidation()
                     HA.Addon:Debug("SourceManager: ACHIEVEMENT_EARNED invalidating (achievement "
                         .. achievementID .. " requirement verdict changed)")
                 end
-                SourceManager:InvalidateAllSourceCaches()
+                SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
                 return
             end
 
@@ -3064,7 +3388,7 @@ local function HookCompletionCacheInvalidation()
                 end
             end
             if anyFlipped then
-                SourceManager:InvalidateAllSourceCaches()
+                SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
             end
             return
         elseif event == "MAJOR_FACTION_RENOWN_LEVEL_CHANGED" then
@@ -3076,6 +3400,9 @@ local function HookCompletionCacheInvalidation()
             -- here the way ACHIEVEMENT_EARNED above needs one.
             RunFactionVerifyThenInvalidate("MAJOR_FACTION_RENOWN_LEVEL_CHANGED")
             return
+        elseif event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" then
+            local questID = ...
+            if not activeQuestIDs[questID] then return end
         elseif event == "QUEST_TURNED_IN" then
             local questID = ...
             -- Fail open on an unexpected payload shape: invalidating is
@@ -3107,12 +3434,27 @@ local function HookCompletionCacheInvalidation()
             end
         end
 
-        SourceManager:InvalidateAllSourceCaches()
+        -- Login and a faction choice change which vendors the character can
+        -- use and which quest row applies, so the source lists go too. A quest
+        -- event changes verdicts only.
+        if event == "PLAYER_LOGIN" or event == "NEUTRAL_FACTION_SELECT_RESULT" then
+            SourceManager:InvalidateAllSourceCaches()
+        else
+            SourceManager:InvalidateAllSourceCaches(VERDICTS_ONLY)
+        end
     end)
 
     if HA.Events and not activeHolidayInvalidationRegistered then
+        -- A holiday starting or ending changes which vendors are listed.
         HA.Events:RegisterCallback("ACTIVE_HOLIDAYS_CHANGED", function()
             SourceManager:InvalidateAllSourceCaches()
+        end)
+        -- A scan changes what GetRequirements merges. The scan save also
+        -- wipes the memo itself before it announces the scan, so a listener
+        -- that runs ahead of this one never reads a stale list. (A catalog
+        -- record write wipes it in CatalogStore, at the write.)
+        HA.Events:RegisterCallback("VENDOR_SCANNED", function()
+            SourceManager:InvalidateRequirementsCache()
         end)
         activeHolidayInvalidationRegistered = true
     end
@@ -3143,6 +3485,10 @@ end
 
 function SourceManager:IsShopItem(itemID)
     return HA.ShopSources and HA.ShopSources[itemID] ~= nil
+end
+
+function SourceManager:IsTaleboundItem(itemID)
+    return HA.TaleboundSources and HA.TaleboundSources[itemID] ~= nil
 end
 
 function SourceManager:IsDropItem(itemID)
@@ -3195,19 +3541,8 @@ function SourceManager:GetStats()
         end
     end
 
-    -- Count unique items through the unified vendor facade + EndeavorsData
     if HA.VendorData and HA.VendorData.GetOfferItemCount then
-        stats.vendors = stats.vendors + HA.VendorData:GetOfferItemCount()
-    end
-    if HA.EndeavorsData and HA.EndeavorsData.ByItemID then
-        -- Endeavor vendors also appear in VendorOffers; count each item once.
-        local vendorData = HA.VendorData
-        local canDedupe = vendorData and vendorData.HasOfferForItem
-        for itemID in pairs(HA.EndeavorsData.ByItemID) do
-            if not (canDedupe and vendorData:HasOfferForItem(itemID)) then
-                stats.vendors = stats.vendors + 1
-            end
-        end
+        stats.vendors = HA.VendorData:GetOfferItemCount()
     end
 
     stats.total = stats.quests + stats.achievements + stats.professions + stats.events + stats.drops + stats.vendors
@@ -3230,11 +3565,9 @@ function SourceManager:DebugItem(itemID)
         if source.type == "vendor" then
             HA.Addon:Debug("  Vendor:", source.data.name)
             HA.Addon:Debug("  Zone:", source.data.zone)
-            if source.data.cost or source.data.costStatus == "unresolved" then
-                local costStr = HA.VendorData
-                    and HA.VendorData:FormatCost(source.data.cost, source.data.costStatus) or "has cost"
-                HA.Addon:Debug("  Cost:", costStr)
-            end
+            local costStr = source.data.cost and HA.VendorData
+                and HA.VendorData:FormatCost(source.data.cost, source.data.costStatus)
+            if costStr then HA.Addon:Debug("  Cost:", costStr) end
         elseif source.type == "quest" then
             HA.Addon:Debug("  Quest:", source.data.questName)
             HA.Addon:Debug("  Quest ID:", source.data.questID)
@@ -3277,9 +3610,10 @@ end
 local SOURCE_TABLES = {
     achievements = "AchievementSources", quests = "QuestSources", professions = "ProfessionSources",
     drops = "DropSources", events = "EventSources", shop = "ShopSources",
+    talebound = "TaleboundSources",
 }
 
--- The shipped item rows of one source kind (achievements, quests, professions, drops, events or shop).
+-- The shipped item rows of one source kind (achievements, quests, professions, drops, events, shop or talebound).
 function SourceManager:GetSourceTable(kind)
     local name = SOURCE_TABLES[kind]
     return name and HA[name] or nil

@@ -50,7 +50,7 @@ local function Report()
     local D, itemID = B.Data, shownID
     local info = D.CatalogInfo(itemID, B.State.catalogMemo)
     local build, buildNumber = GetBuildInfo()
-    HA.OutputWindow:Show(L["Report a data error"], D.ReportText({
+    HA.OutputWindow:Show(L["Report a Problem"], D.ReportText({
         itemID = itemID, name = D.ItemName(itemID, info),
         recordID = D.RecordID(itemID, info), vendors = P.vendors,
         build = build, buildNumber = buildNumber, version = HA.Constants.VERSION,
@@ -70,7 +70,9 @@ end
 
 -- A part of a source row's second line; the first one with a glyph also marks the row.
 local function Status(row, words, glyph, color)
-    row.status[#row.status + 1] = color and S.Colored(color, words) or words
+    if words then
+        row.status[#row.status + 1] = color and S.Colored(color, words) or words
+    end
     if glyph and not row.glyph then row.glyph, row.color = glyph, color or K.body end
 end
 
@@ -78,7 +80,7 @@ end
 local function EventStatus(row, name, active, flagged)
     if active and flagged[name] then return end
     if active then
-        Status(row, L["Active now: %s"]:format(name), "clock", K.badge)
+        Status(row, L["Active Now: %s"]:format(name), "clock", K.badge)
     else
         Status(row, W.StateWords("event", name), "clock")
     end
@@ -88,8 +90,8 @@ local function VendorRow(itemID, b, flagged)
     local D, v = B.Data, b.vendor
     local name = HA.VendorData:GetVendorName(v)
     local row = { status = {}, one = Labeled(L["Vendor:"], name or L["Unknown"], D.Price(itemID, v)) }
-    Status(row, HA.VendorPlaceText(v) or L["Location not recorded"])
-    local label = D.IsOppositeFaction(v) and D.VendorFactionLabel(v)
+    Status(row, HA.VendorPlaceText(v) or L["Location unknown"])
+    local label = D.IsOppositeFaction(v) and HA.BadgeCalculation:FactionLabel(v)
     if label then Status(row, W.StateWords("faction", label), "stop", K.stop) end
     if b.offer == "can" then Status(row, L["Can get now here"], "dot", K.can) end
     if SHORT_RANK[b.offer] then
@@ -150,7 +152,7 @@ local function OtherRow(itemID, src, flagged)
     if done then Status(row, done) end
     local sourceType = F.SOURCE_TYPE[t]
     local file = HA.SourceManager:GetSourceTable(sourceType)
-    local key = sourceType and t ~= "shop" and F.SourceKey(sourceType, file and file[itemID], itemID)
+    local key = sourceType and t ~= "shop" and t ~= "talebound" and F.SourceKey(sourceType, file and file[itemID], itemID)
     if key then row.show = { SHOW[t], ShowSource(sourceType, key) } end
     local link = F.LINK[sourceType]
     if link then row.link = function() return link(src) end end
@@ -162,7 +164,7 @@ local function Describe(itemID)
     local D, CG = B.Data, B.CanGet
     local memo = B.State.catalogMemo
     local e = CG.Entry(itemID)
-    local info = e and e.info or D.CatalogInfo(itemID, memo)
+    local info = D.CatalogInfo(itemID, memo)
     local quality = D.IconData(itemID, true, memo)
     local m = {
         info = info, quality = quality, icon = D.ItemIcon(itemID),
@@ -196,9 +198,10 @@ local function Describe(itemID)
 
     local flags, flagged = m.flags, {}
     local state, arg, at = B.ItemState(itemID)
-    if state then
+    local words = state and W.StateWords(state, arg)
+    if words then
         local st = S.state[state]
-        flags[#flags + 1] = { text = W.StateWords(state, arg), glyph = st.glyph, color = st.color }
+        flags[#flags + 1] = { text = words, glyph = st.glyph, color = st.color }
     end
     local active
     for _, o in pairs(e and e.canBy or {}) do
@@ -206,7 +209,7 @@ local function Describe(itemID)
     end
     if active then
         flagged[active] = true
-        flags[#flags + 1] = { text = L["Active now: %s"]:format(active), glyph = "clock", color = K.badge }
+        flags[#flags + 1] = { text = L["Active Now: %s"]:format(active), glyph = "clock", color = K.badge }
     end
     local bonus = e and e.bonus
     if bonus then

@@ -32,6 +32,7 @@ local NON_VENDOR_SOURCE_DESCRIPTORS = {
     { tableKey = "EventSources", type = "event", nameField = "vendorName" },
     { tableKey = "DropSources", type = "drop", nameField = "mobName", extraField = "zone" },
     { tableKey = "ShopSources", type = "shop", nameField = "name" },
+    { tableKey = "TaleboundSources", type = "talebound", nameField = "mode" },
 }
 
 local function ForEachNonVendorSourceItem(callback)
@@ -152,14 +153,7 @@ end
 
 local function BuildIndex()
     if searchIndex or not VD then return end
-    searchIndex = { vendorItems = {}, sourceItems = {}, decorToItem = {} }
-
-    -- DecorMapping reverse lookup (decorID → itemID)
-    if HA.DecorMapping then
-        for decorID, itemID in pairs(HA.DecorMapping) do
-            searchIndex.decorToItem[decorID] = itemID
-        end
-    end
+    searchIndex = { vendorItems = {}, sourceItems = {} }
 
     -- Vendor → items mapping (names resolved at query time)
     local allVendors = VD:GetAllVendors(true)
@@ -182,6 +176,10 @@ local function BuildIndex()
             places = AddLine(places, vendor.mapID and VF.GetMapName(vendor.mapID))
             places = AddLine(places, vendor.areaID and VF.GetAreaName(vendor.areaID))
             places = AddLine(places, otherMapID and VF.GetMapName(otherMapID))
+            for _, site in ipairs(vendor.locations or {}) do
+                places = AddLine(AddLine(places, site.zone), site.subzone)
+                places = AddLine(places, VF.GetMapName(site.mapID))
+            end
             searchIndex.vendorItems[vendor.npcID] = {
                 vendor = vendor,
                 nameLower = (vendor.name or ""):lower(),
@@ -290,7 +288,7 @@ function SearchProvider:Search(query, options)
 
     query = query:match("^%s*(.-)%s*$"):lower()
     local queryNum = tonumber(query)
-    local decorItemID = queryNum and searchIndex.decorToItem[queryNum]
+    local decorItemID = queryNum and HA.CatalogStore:GetItemIDFromDecorID(queryNum)
     local includeItemResults = type(options) == "table" and options.includeItemResults == true
 
     -- Respect faction filter setting; options.anyFaction lists other-faction vendors whatever it says
@@ -351,7 +349,7 @@ function SearchProvider:Search(query, options)
         if matchType then
             results[#results + 1] = {
                 resultType = "vendor",
-                vendor = entry.vendor,
+                vendor = VD:GetUsableSpot(entry.vendor),
                 matchCount = matchCount,
                 matchType = matchType,
                 matchedItems = matchedItems,  -- nil for vendor matches (all items relevant)
@@ -447,15 +445,15 @@ function SearchProvider:Search(query, options)
     -- section headers (Profession / Quest / Achievement / Event / Shop / Drop) on
     -- sourceType transitions. Alphabetical within each group.
     local SOURCE_TYPE_ORDER = {
-        profession = 1, quest = 2, achievement = 3, event = 4, shop = 5, drop = 6,
+        profession = 1, quest = 2, achievement = 3, event = 4, shop = 5, talebound = 6, drop = 7,
     }
     table.sort(itemResults, function(a, b)
         local ao = SOURCE_TYPE_ORDER[a.sourceType] or 99
         local bo = SOURCE_TYPE_ORDER[b.sourceType] or 99
         if ao ~= bo then return ao < bo end
         local an, bn = a.itemName or "", b.itemName or ""
-        local ka, kb = HA.NameSortKey(an), HA.NameSortKey(bn)
-        if ka ~= kb then return ka < kb end
+        local c = HA.CompareNames(an, bn)
+        if c ~= 0 then return c < 0 end
         if an ~= bn then return an < bn end
         return a.itemID < b.itemID
     end)

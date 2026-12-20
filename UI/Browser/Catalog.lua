@@ -5,6 +5,11 @@ local B, L = HA.DecorBrowser, HA.L
 local S, W, D, CG = B.Style, B.Widgets, B.Data, B.CanGet
 local SP, K, LO = S.space, S.color, S.layout
 
+-- The Catalog's own steps are traced inside the page's draw, so the performance report can tell them apart.
+local function Trace(operation, workload, fn, ...)
+    return HA.PerformanceTrace:Measure(operation, workload, fn, ...)
+end
+
 local KEYS = CG.SOURCE_KEYS
 local KIND, KindOf = S.kind, S.KindOf
 local TYPE = S.sourceLabel
@@ -18,10 +23,19 @@ local function Group(e)
     return (e.locked or v == "short" or v == "unpriced" or v == "unlisted" and e.event) and 2 or 1
 end
 
-local Page, ui, orders = {}, {}, {}
-local cat, recs, walk, version, hideFor, judged, named, bareList, bareVer
-local hiddenNote
+local Page, ui = {}, {}
+local cat, walk, readGen, readVer, bareList, drawn
+-- fromWalk: the tiles on screen were drawn from a published walk.
+local hiddenNote, fromWalk
+-- A decor item's catalog record, as the last walk or the counting records read it.
+local bareInfo = {}
 local shown = {}
+-- The set the drawn tiles came from: what a close looks at, as a draw waiting on a fill may have moved `set` on.
+local shownFrom
+-- The records drawn from the walk, and the ones drawn while there is none, each kept per item with its sorted
+-- orders, so going into a check and out of it again rebuilds and sorts neither. set is the one drawn now.
+local sets = { walk = { byId = {}, orders = {}, keys = {} }, bare = { byId = {}, orders = {}, keys = {} } }
+local set
 
 local function NewView(sort)
     local types = {}
@@ -32,10 +46,10 @@ end
 
 local function Words(c)
     local f, on = {}, {}
-    if c.coll ~= c.notColl then f[1] = c.coll and L["Collected"] or L["Not collected"]
+    if c.coll ~= c.notColl then f[1] = c.coll and L["Collected"] or L["Not Collected"]
     elseif not c.coll then f[1] = L["Neither collected nor not collected"] end
     if c.canGet then f[#f + 1] = L["Can get now"] end
-    if c.bonus then f[#f + 1] = L["First-Time Collection Bonus"] end
+    if c.bonus then f[#f + 1] = L["Collection Bonus"] end
     for _, k in ipairs(KEYS) do
         if c.types[k] then on[#on + 1] = TYPE[k] end
     end
@@ -43,38 +57,29 @@ local function Words(c)
     return table.concat(f, ", ")
 end
 
+-- The records drawn while there is no walk, one per decor item for the session. Kind and name do not move with
+-- ownership, so each record's info is kept from the last walk, or read once; a tile reads its copies when it draws.
 local function BareEntries()
-    if bareVer == D.MemoVersion() then
-        for _, e in ipairs(bareList) do e.name = e.name or D.ItemName(e.itemID, e.info) end
+    local ids = HA.CatalogStore:GetDecorItemIDs()
+    if bareList and bareList.ids == ids and #bareList == #ids then
+        -- New data may bring the records not read yet.
+        local fresh = bareList.version ~= D.MemoVersion()
+        bareList.version = D.MemoVersion()
+        for _, e in ipairs(bareList) do
+            local id = e.itemID
+            e.info = e.info or bareInfo[id] or CG.KeptInfo(id) or fresh and D.CatalogInfo(id, B.State.catalogMemo) or nil
+            bareInfo[id] = e.info
+            e.name = e.name or D.ItemName(id, e.info)
+        end
         return bareList
     end
-    bareList, bareVer = {}, D.MemoVersion()
-    for i, id in ipairs(HA.CatalogStore:GetDecorItemIDs()) do
-        local info = D.CatalogInfo(id, B.State.catalogMemo)
+    bareList = { ids = ids, version = D.MemoVersion() }
+    for i, id in ipairs(ids) do
+        local info = bareInfo[id] or CG.KeptInfo(id) or D.CatalogInfo(id, B.State.catalogMemo)
+        bareInfo[id] = info
         bareList[i] = { itemID = id, info = info, name = D.ItemName(id, info), src = {} }
     end
     return bareList
-end
-
-local function Rebuild()
-    version, hideFor, judged, named = D.MemoVersion(), B.State.hideNA, CG.Gen(), D.NameGen()
-    wipe(orders)
-    recs = {}
-    for i, e in ipairs(walk and walk.list or BareEntries()) do
-        local r = { kind = "item", id = e.itemID, e = e, lname = e.name and HA.NameSortKey(e.name) or "",
-            hasName = e.name ~= nil, cat = KindOf(e.info), bonus = e.bonus,
-            done = e.own == "owned", hid = hideFor and (walk and (e.own == "owned" and "collected" or e.factionOnly and "faction" or nil) or not walk and CG.HiddenBy(e.itemID)) or nil }
-        r.g = walk and Group(e) or 1
-        recs[i] = r
-    end
-end
-
--- A re-judge or account data changed the verdicts and words under the records: regroup them and drop what was
--- built from the old ones, without rebuilding the records.
-local function Rejudged()
-    wipe(orders)
-    for _, r in ipairs(recs) do r.g, r.d = walk and Group(r.e) or 1, nil end
-    judged = CG.Gen()
 end
 
 -- The lowest gold-only price at any of the item's vendors, holiday vendors in any season, so the cached value
@@ -88,10 +93,86 @@ local function Gold(itemID)
     return low
 end
 
+-- Reads over many records run a slice now and the rest a slice per frame (SLICE_MS by the precise clock or SLICE_N
+-- records); when the last one ends, the page draws again. None runs in combat: the reads wait for its
+-- end. Hide, closing, a new showing or the next draw drops the rest, the reads already made kept. One fill at a time.
+local SLICE_MS, SLICE_N = 8, 250
+local fill, Redo
+-- A draw that waited on a fill had brought the records up to date: the draw that ends the wait gives the tiles their
+-- data again, whichever draw that is.
+local resyncPending = false
+-- Where the grid was scrolled when the Browser closed, for the draw that keeps the place (Alt+Z back); and the place
+-- Back restores when its draw waits for a fill, for whichever draw comes first after it.
+local closedAt, placeAt
+
+local function Step(j)
+    local list, i, start = j.list, j.i, _G.GetTimePreciseSec()
+    repeat
+        j.step(list[i])
+        i = i + 1
+    until i > #list or i - j.i >= SLICE_N or (_G.GetTimePreciseSec() - start) * 1000 >= SLICE_MS
+    j.i = i
+    return i > #list
+end
+
+local function Tick(j)
+    if fill ~= j then return end
+    if B.Generation() ~= j.gen then fill = nil return end
+    if InCombatLockdown() then
+        j.held = true
+        -- A Price draw waiting on these reads draws now, in the order the keys known give, rather than wait out the
+        -- fight.
+        if j.price then return Redo() end
+        return
+    end
+    if not Trace("browser_catalog_fill", #j.list - j.i + 1, Step, j) then return C_Timer.After(0, function() Tick(j) end) end
+    fill = nil
+    Redo()
+end
+
+-- Runs step on each of list; true when that is done now.
+local function Fill(list, step)
+    local j = { list = list, i = 1, step = step, gen = B.Generation() }
+    fill = j
+    if InCombatLockdown() then
+        j.held = true
+        return false
+    end
+    if Step(j) then
+        fill = nil
+        return true
+    end
+    C_Timer.After(0, function() Tick(j) end)
+    return false
+end
+
+-- Each item's price key, kept for the session (across closes, as a reopen would otherwise read them all again) until
+-- the sources change: records built afresh take theirs from here. The keys read before the sources last changed stand
+-- in while combat holds the reads.
+local golds, goldsGen, oldGolds = {}, nil, {}
+
+local function GoldOf(r)
+    if r.gold then return end
+    local g = golds[r.id]
+    if g == nil then
+        g = Gold(r.id)
+        golds[r.id] = g
+    end
+    r.gold = g
+end
+
 local function ByName(a, b)
     if a.hasName ~= b.hasName then return a.hasName end
-    if a.lname ~= b.lname then return a.lname < b.lname end
+    local c = a.hasName and HA.CompareNames(a.name, b.name) or 0
+    if c ~= 0 then return c < 0 end
     return a.id < b.id
+end
+
+-- The Price order while combat holds the reads: by the keys known, the old ones standing in and none known last.
+local function KnownPrice(a, b)
+    if a.done ~= b.done then return b.done end
+    if a.pg ~= b.pg then return a.pg < b.pg end
+    return ByName(a, b)
 end
 
 local SORTERS = {
@@ -111,20 +192,189 @@ local SORTERS = {
     end,
 }
 
-local function Order(sort)
-    local o = orders[sort]
-    if o then return o end
-    o = {}
-    for i, r in ipairs(recs) do o[i] = r end
+-- Each record's place in the best-first ranking of the walk drawn now.
+local function SetRanks(recs)
     local rank = {}
-    for i, e in ipairs(sort == "best" and walk and CG.Rank() or {}) do rank[e.itemID] = i end
-    for _, r in ipairs(o) do
-        r.rank = rank[r.id] or math.huge
-        if sort == "price" then r.gold = r.gold or Gold(r.id) end
+    for i, e in ipairs(walk and CG.Rank() or {}) do rank[e.itemID] = i end
+    for _, r in ipairs(recs) do r.rank = rank[r.id] or math.huge end
+end
+
+-- nil while the price keys, or the Hide answers before them, are still being read. In combat, which holds the reads
+-- until it ends, the Price order is drawn by the keys known (not kept), and the fill's end draws the true one.
+local function Order(sort)
+    local o = set.orders[sort]
+    if o then return o end
+    if sort == "price" then
+        if goldsGen ~= CG.SourcesGen() then
+            if next(golds) then oldGolds = golds end
+            golds, goldsGen = {}, CG.SourcesGen()
+        end
+        local need = {}
+        for _, r in ipairs(set.recs) do
+            r.gold = r.gold or golds[r.id]
+            if not r.gold then need[#need + 1] = r end
+        end
+        if need[1] and (fill or not Fill(need, GoldOf)) then
+            fill.price = true
+            if not fill.held then return nil end
+            -- Sorted once while the records are unchanged, however many draws the fight brings.
+            if set.interimKeys == set.keys then return set.interim end
+            o = {}
+            for i, r in ipairs(set.recs) do
+                r.pg = r.gold or oldGolds[r.id] or math.huge
+                o[i] = r
+            end
+            Trace("browser_catalog_sort", sort, table.sort, o, KnownPrice)
+            set.interim, set.interimKeys = o, set.keys
+            return o
+        end
+        set.interim, set.interimKeys, oldGolds = nil, nil, {}
     end
-    table.sort(o, SORTERS[sort])
-    orders[sort] = o
+    o = {}
+    for i, r in ipairs(set.recs) do o[i] = r end
+    if sort == "best" then SetRanks(o) end
+    Trace("browser_catalog_sort", sort, table.sort, o, SORTERS[sort])
+    set.orders[sort] = o
     return o
+end
+
+-- More moved records than this and a cached order is sorted afresh instead of mended.
+local MEND_MAX = 64
+
+-- Mends a cached order after the moved records' sort keys changed: the rest keep their order, which a pass over
+-- neighbours confirms (a ranking that shifted under them fails it, and the order is then dropped to be sorted afresh),
+-- and each moved record is put back where the sort puts it.
+local function Mend(sort, moved)
+    local o = set.orders[sort]
+    if #moved > MEND_MAX then set.orders[sort] = nil return end
+    local before = SORTERS[sort]
+    if sort == "best" then SetRanks(set.recs) end
+    local kept, n = {}, 0
+    for _, r in ipairs(o) do
+        if not r.moving then
+            if n > 0 and before(r, kept[n]) then set.orders[sort] = nil return end
+            n = n + 1
+            kept[n] = r
+        end
+    end
+    for _, r in ipairs(moved) do
+        if sort == "price" then r.gold = r.gold or Gold(r.id) end
+        local lo, hi = 1, n + 1
+        while lo < hi do
+            local mid = math.floor((lo + hi) / 2)
+            if before(kept[mid], r) then lo = mid + 1 else hi = mid end
+        end
+        table.insert(kept, lo, r)
+        n = n + 1
+    end
+    set.orders[sort] = kept
+end
+
+local function ReadWalk()
+    walk, readGen, readVer = B.Walk(), CG.WalkGen(), D.MemoVersion()
+end
+
+-- Why Hide hides a record, if it does. With no walk, the other faction's answer already known stands. While a
+-- check runs, an item with none known yet is shown: asking every item here would take one frame, and the check asks
+-- each in its turn and draws again when it ends. With no check either, Sync's fill asks the items with none known
+-- (asking); until it ends they are shown unless collected, and every draw looks again. The answers are kept for the
+-- session.
+local function Hidden(e, done, asking)
+    if walk then return done and "collected" or e.factionOnly and "faction" or nil end
+    local known = CG.KnownFactionOnly(e.itemID)
+    if CG.Checking() then return known and "faction" or nil end
+    if known == nil then
+        if not asking then return CG.HiddenBy(e.itemID) end
+        local kept = CG.Entry(e.itemID)
+        return kept and kept.own == "owned" and "collected" or nil
+    end
+    local kept = CG.Entry(e.itemID)
+    if kept and kept.own == "owned" then return "collected" end
+    return known and "faction" or nil
+end
+
+-- Brings the drawn set's records up to the walk last read, names, filter, verdicts and wallet words now. A record whose
+-- entry and name are unchanged keeps everything built from it but its tile words; one whose sort keys moved is mended
+-- into the cached orders. Unless forced, nothing is done when none of those moved since the last time; returns
+-- whether anything was done.
+local function Sync(force, arrived)
+    set = walk and sets.walk or sets.bare
+    local k = set.keys
+    local now = { B.State.hideNA, walk or false, D.NameGen(), CG.Renamed(), CG.VerdictGen(), CG.SourcesGen(), CG.Gen(),
+        B.Generation(), D.MemoVersion() }
+    -- A set drawn while Hide's answers were still being asked is never up to date.
+    local same, names = set.recs ~= nil and not force and not set.asking, arrived and set.recs ~= nil and not set.asking
+    for i = 1, #now do
+        same = same and k[i] == now[i]
+        names = names and (i == 3 or i == 4 or k[i] == now[i])
+    end
+    if same then return false end
+    local list = walk and walk.list or BareEntries()
+    local recs, byId, hide, moved = set.recs, set.byId, now[1], {}
+    -- With no walk and no check, Hide needs each item's other-faction answer: those not known are asked a slice per
+    -- frame, and the draws until the fill ends (its own, or any other that drops it and asks again) look again.
+    local asking = false
+    if hide and not walk and not CG.Checking() then
+        local ask = {}
+        for _, e in ipairs(list) do
+            if CG.KnownFactionOnly(e.itemID) == nil then ask[#ask + 1] = e.itemID end
+        end
+        asking = ask[1] ~= nil and not Fill(ask, CG.AskFactionOnly)
+    end
+    if not recs or #recs ~= #list then
+        recs = {}
+        set.recs = recs
+        wipe(set.orders)
+    end
+    -- Prices and faction names come from the sources.
+    if k[6] ~= now[6] then
+        for _, r in pairs(byId) do r.gold, r.fl = nil, nil end
+        set.orders.price = nil
+    end
+    for i, e in ipairs(list) do
+        local id = e.itemID
+        local r = byId[id]
+        if not r then
+            r = { kind = "item", id = id }
+            byId[id] = r
+        end
+        local g, done = walk and Group(e) or 1, e.own == "owned"
+        if r.name ~= e.name or not r.e then
+            r.moving = true
+            r.name, r.hasName = e.name, e.name ~= nil
+        end
+        if r.g ~= g or r.done ~= done then r.moving = true end
+        if r.moving then moved[#moved + 1] = r end
+        -- A names redraw told which items were named keeps the description of every other record that did not move.
+        local fresh = not names or r.moving or arrived[id]
+        -- A counting record's info can come in after it was built.
+        if r.e ~= e or r.info ~= e.info then
+            r.e, r.info, r.cat, r.bonus, fresh = e, e.info, KindOf(e.info), e.bonus, true
+        end
+        r.g, r.done = g, done
+        if fresh then r.d = nil end
+        r.hid = hide and Hidden(e, done, asking) or nil
+        if walk and e.info then bareInfo[id] = e.info end
+        recs[i] = r
+    end
+    local ranked = k[2] ~= now[2] or k[5] ~= now[5]
+    -- Only the order drawn now is mended; another that would need it is dropped, to be sorted if it is chosen.
+    for sort in pairs(set.orders) do
+        if moved[1] or ranked and sort == "best" then
+            if sort == cat.sort then Mend(sort, moved) else set.orders[sort] = nil end
+        end
+    end
+    for _, r in ipairs(moved) do r.moving = nil end
+    set.keys, set.asking = now, asking or nil
+    return true
+end
+
+local function SameList(a, b)
+    if #a ~= #b then return false end
+    for i = 1, #a do
+        if a[i] ~= b[i] then return false end
+    end
+    return true
 end
 
 -- Collected and Not collected match owned and notOwned only; unknown ownership is in neither.
@@ -142,12 +392,12 @@ local function Passes(r, c, anyOwn, subset)
     return true
 end
 
-local function Filter()
+local function Pick(order)
     local c, out, n, hc, hf, subset, seen = cat, {}, 0, 0, 0, false, {}
     for _, k in ipairs(KEYS) do
         if not c.types[k] then subset = true end
     end
-    for _, r in ipairs(Order(c.sort)) do
+    for _, r in ipairs(order) do
         if Passes(r, c, c.coll and c.notColl, subset) then
             if r.hid then
                 if r.hid == "collected" then hc = hc + 1
@@ -185,9 +435,10 @@ local function Describe(r)
     if not d then
         local active, state, arg = nil, B.ItemState(id)
         for _, o in pairs(e.canBy or {}) do active = active or o.event end
-        local info = e.info
-        d = { itemID = id, name = Name(r), quality = info and info.quality or C_Item.GetItemQualityByID(id),
-            icon = info and info.iconTexture or D.ItemIcon(id), active = active, bonus = r.bonus,
+        local info = walk and CG.Rec(e)
+            or select(3, HA.CatalogScanner:GetReadState()) and D.CatalogInfo(id, B.State.catalogMemo) or e.info or {}
+        d = { itemID = id, name = Name(r), quality = info.quality or C_Item.GetItemQualityByID(id),
+            icon = info.iconTexture or D.ItemIcon(id), active = active, bonus = r.bonus,
             copies = D.Copies(info), state = state, arg = arg }
         r.d = d
     end
@@ -196,7 +447,7 @@ end
 
 -- Over the grid only when the collection is stale, and then just the note; one pixel otherwise.
 local function PaintHead()
-    local stale = select(2, HA.CatalogScanner:GetReadState())
+    local stale = select(2, D.ReadState())
     ui.head:SetShown(stale)
     ui.head:SetHeight(stale and W.TextHeight("body") + SP.s or 1)
     ui.head:SetText(stale and L["Collection not refreshed this session"] or "")
@@ -208,13 +459,14 @@ local function PaintLine(words)
     ui.fl.text:SetText(L["Filtered: %s"]:format(words) .. " \194\183 " .. S.Colored(K.gold, L["Reset filters"]))
 end
 
--- The hidden-items line sits between the filter line and the grid, as wide as the filter line: one line's
--- height, or one pixel when it is not shown.
+-- The hidden-items line sits between the filter line and the grid, as wide as the filter line, or one pixel when it
+-- is not shown. Its text is measured at its own width once shown, as one line until it has a width (it is measured
+-- again when it gets one), and never as more than two, so the grid below keeps its room.
 local function PaintFixed()
     local line = ui.hidden
     line.d = hiddenNote
     line:SetShown(hiddenNote ~= nil)
-    line:SetHeight(hiddenNote and W.FooterHeight(hiddenNote, math.max(ui.fl:GetWidth(), 1)) or 1)
+    line:SetHeight(hiddenNote and W.FooterHeight(hiddenNote, line:GetWidth(), 2) or 1)
     if hiddenNote then W.footerKind.init(line, hiddenNote) end
 end
 
@@ -233,21 +485,56 @@ local function Empty(status, n, hidden, words)
     return true
 end
 
-function Apply(keep)
-    local out, n, hc, hf, seen = Filter()
-    local words = Words(cat)
-    local empty = Empty(HA.CatalogScanner:GetReadState(), n, hc + hf > 0, words)
+-- arrived: the items a names redraw was told of. A draw that waits for the price keys leaves the page as it is and
+-- returns false; a fill's end draws again, unforced, keeping the place if this draw drew. atOnce: the Hide switch's
+-- draw, which a check does not hold back. Returns whether it drew.
+function Apply(keep, force, arrived, atOnce)
+    local words, status = Words(cat), D.ReadState()
+    local out, n, hc, hf, seen, synced, drew = {}, 0, 0, 0, {}, false, false
+    fill = nil
+    -- Not while a check rebuilds the walk the drawn tiles came from: its publish draws (as Refresh keeps them).
+    Redo = function()
+        if fromWalk and not walk and CG.Checking() and not atOnce then return end
+        Apply(keep or drew, nil, nil, atOnce)
+    end
+    -- Counting with a filter on, or best first, draws its words over no tiles: the records wait for a draw that
+    -- shows them.
+    if status == "ready" or words == "" and not (status == "counting" and cat.sort == "best") then
+        synced = Trace("browser_catalog_sync", nil, Sync, force, arrived) or resyncPending
+        local order = Order(cat.sort)
+        if not order then
+            resyncPending = synced
+            return false
+        end
+        out, n, hc, hf, seen = Pick(order)
+    end
+    local empty = Empty(status, n, hc + hf > 0, words)
+    fromWalk = walk ~= nil and not empty
     hiddenNote = not empty and hc + hf > 0 and { hidden = hc + hf, collected = hc, faction = hf,
         parts = B.Facts.FactionParts(seen),
         onShow = function() B.SetHideNA(false) B.Window.hideNA:SetChecked(false) end } or nil
-    PaintFixed()
-    ui.grid:SetShown(not empty)
-    if not empty then
-        shown = out
-        ui.grid:SetData(out, keep)
-    end
     PaintHead()
     PaintLine(words)
+    PaintFixed()
+    ui.grid:SetShown(not empty)
+    -- The same records with nothing rebuilt under them draw the same tiles: the grid keeps them, back at the top
+    -- unless the place is kept.
+    if not empty and not synced and SameList(out, shown) then
+        if not keep then ui.grid.box:ScrollToOffset(0, true) end
+    elseif not empty then
+        shown, shownFrom = out, set
+        Trace("browser_catalog_grid", n, ui.grid.SetData, ui.grid, out, keep)
+    end
+    if closedAt and not empty then
+        if keep then ui.grid.box:ScrollToOffset(closedAt, true) end
+        closedAt = nil
+    end
+    if placeAt and not empty then
+        ui.grid.box:ScrollToOffset(placeAt, true)
+        placeAt = nil
+    end
+    resyncPending, drew = false, true
+    return true
 end
 
 local function Changed()
@@ -260,7 +547,7 @@ local KEY_STATES = {
     { "can", L["Can get now: this character can get it today"] },
     { "short", L["Not enough: this character can't pay for it yet"] },
     { "locked", L["Locked: a requirement isn't met yet"] },
-    { "faction", L["Other faction only: this character's faction can't get it"] },
+    { "faction", L["Opposite faction only: this character's faction can't get it"] },
     { "event", L["Event only: available while its event runs"] },
 }
 
@@ -279,7 +566,7 @@ local function KeyTip(owner)
         Line(s[2], st.glyph, st.color)
     end
     Corner(L["Top left"])
-    Line(L["First-Time Collection Bonus"], "star", K.gold)
+    Line(L["Collection Bonus"], "star", K.gold)
     Corner(L["Bottom left"])
     Line(L["Its event is active now"], "clock", K.badge)
     Corner(L["Bottom right"])
@@ -318,9 +605,9 @@ local function BuildToolbar(bar)
             end)
         end
         Box(L["Collected"], "coll")
-        Box(L["Not collected"], "notColl")
+        Box(L["Not Collected"], "notColl")
         Box(L["Can get now"], "canGet")
-        Box(L["First-Time Collection Bonus"], "bonus")
+        Box(L["Collection Bonus"], "bonus")
         root:CreateDivider()
         for _, k in ipairs(KEYS) do Box(TYPE[k], k, true) end
         root:CreateDivider()
@@ -377,11 +664,12 @@ function Page:Build(parent)
     hidden:SetPoint("TOPLEFT", fl, "BOTTOMLEFT")
     hidden:SetPoint("TOPRIGHT", fl, "BOTTOMRIGHT")
     W.footerKind.build(hidden)
-    fl:SetScript("OnSizeChanged", PaintFixed)
+    -- Measured by its own size: the filter line is hidden whenever no filter is on.
+    hidden:SetScript("OnSizeChanged", PaintFixed)
     local holder = CreateFrame("Frame", nil, body)
     holder:SetPoint("TOPLEFT", hidden, "BOTTOMLEFT", 0, -SP.xs)
     holder:SetPoint("BOTTOMRIGHT", -LO.wellPad, LO.wellPad)
-    ui.grid = W.NewTileGrid(holder, S.tile.min, S.tile.gap, Describe, Name)
+    ui.grid = W.NewTileGrid(holder, Describe)
     ui.empty = W.NewEmptyState(holder)
 end
 
@@ -399,14 +687,14 @@ function Page:Show(route, saved)
         for k in pairs(cat.types) do cat.types[k] = f.sources == nil or f.sources[k] == true end
     end
     ui.sort.Set(cat.sort)
-    if not recs or version ~= D.MemoVersion() or hideFor ~= B.State.hideNA or named ~= D.NameGen() then
-        walk = B.Walk()
-        Rebuild()
-    elseif judged ~= CG.Gen() then
-        Rejudged()
+    drawn = true
+    -- A check that started or published since the walk was last read changed it.
+    if readGen ~= CG.WalkGen() or readVer ~= D.MemoVersion() then ReadWalk() end
+    placeAt = nil
+    local done = Apply(false)
+    if saved then
+        if done then ui.grid.box:ScrollToOffset(saved.scroll, true) else placeAt = saved.scroll end
     end
-    Apply(false)
-    if saved then ui.grid.box:ScrollToOffset(saved.scroll, true) end
 end
 
 -- A forward Show builds a new view, so the one saved here is never touched again before Back gives it back.
@@ -415,12 +703,31 @@ function Page:Save()
 end
 
 function Page:Hide()
+    fill, placeAt = nil, nil
     B.HideTooltip()
 end
 
--- Only "data" reads the walk. The rest reuse the cached records, and may follow Hide without a Show.
+-- The Browser closed: the records drawn without a walk, and the tiles' list when drawn from them, are built again when
+-- next needed. The walk's records and orders stay for the reopen, and so do the catalog info read for each item
+-- (bareInfo) and the price keys (golds, and the old ones standing in while a fight holds the reads), which would take a
+-- frame, or a fill, to read again.
+function Page:Closed()
+    -- Tiles drawn from the walk stay up: a check that starts on the way back keeps them until it publishes.
+    if shownFrom == sets.bare then
+        shown, shownFrom = {}, nil
+        closedAt = ui.grid and ui.grid.box:GetDerivedScrollOffset()
+        if ui.grid then ui.grid:SetData(shown) end
+    end
+    if set ~= sets.walk then set = nil end
+    bareList = nil
+    sets.bare = { byId = {}, orders = {}, keys = {} }
+end
+
+-- Only Show, "data" and "return" read the walk. Layout and paint draw the shown tiles again; the rest bring the
+-- records up to date (only what moved under them; data and names look at every name again), and may follow Hide
+-- without a Show.
 function Page:Refresh(reason)
-    if not recs then return end
+    if not drawn then return end
     if reason == "layout" or reason == "paint" then
         if reason == "layout" then
             Fit()
@@ -430,19 +737,22 @@ function Page:Refresh(reason)
             ui.grid:SetData(shown, true)
         end
         W.RepaintRows(ui.grid)
-    elseif reason == "zone" or reason == "stats" then
-        return
-    elseif reason == "wallet" then
-        Rejudged()
-        Apply(true)
-    else
-        if reason == "data" then walk = B.Walk() end
-        Rebuild()
-        Apply(true)
+    elseif reason ~= "zone" and reason ~= "stats" then
+        if reason == "data" or reason == "return" then ReadWalk() end
+        -- A check rebuilding the walk leaves the tiles drawn from the last one up, rather than Counting or the
+        -- counting records in their place, until its publish draws again. The Hide switch is drawn at once.
+        if fromWalk and reason ~= "hide" and CG.Checking() then return end
+        local arrived = reason == "names" and B.NamesArrived() or nil
+        Apply(true, reason == "data" or reason == "names" and not arrived, arrived, reason == "hide")
     end
 end
 
--- Nothing on the list waits for the end of combat.
-function Page:SetCombat() end
+-- A fill that waited for the end of combat goes on.
+function Page:SetCombat(on)
+    local j = fill
+    if on or not (j and j.held) then return end
+    j.held = nil
+    C_Timer.After(0, function() Tick(j) end)
+end
 
 B.RegisterPage("catalog", Page)

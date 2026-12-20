@@ -1,4 +1,4 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: Homestead
 ## Notes: See housing decor vendors and their wares on your map and track your collection progress
 ## Author: Nubs
@@ -55,6 +55,7 @@ Data\ReagentIndex.lua
 Data\EventSources.lua
 Data\DropSources.lua
 Data\ShopSources.lua
+Data\TaleboundSources.lua
 Data\PrerequisiteSources.lua
 Data\SourceManager.lua
 Data\SourceTextLocaleProfiles.lua

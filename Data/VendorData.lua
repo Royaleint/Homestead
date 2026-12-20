@@ -333,16 +333,13 @@ end
 -- Format cost as a display string with icons (e.g., "10|Tgold|t 50|Tsilver|t" or "500 |Tcurrency|t").
 -- Alternative bundles join with a localized "or"; a bundle with several parts
 -- is parenthesized among alternatives. status defaults to cost.status, then
--- legacy. An unresolved cost renders "Cost unverified" even when cost is nil.
+-- legacy. Unresolved or missing costs have no display text.
 -- formatBundle optionally replaces the per-bundle formatter: it takes a bundle
 -- and returns its text and part count, as FormatCostBundle does.
 function VendorData:FormatCost(cost, status, formatBundle)
     formatBundle = formatBundle or FormatCostBundle
     status = status or (cost and cost.status) or COST_STATUS_LEGACY
-    if status == COST_STATUS_UNRESOLVED then
-        return L["Cost unverified"] or "Cost unverified"
-    end
-    if not cost then return nil end
+    if not cost or status == COST_STATUS_UNRESOLVED then return nil end
 
     local text
     if cost.alternatives and #cost.alternatives > 0 then
@@ -359,9 +356,7 @@ function VendorData:FormatCost(cost, status, formatBundle)
             end
         end)
         -- An option with nothing to show cannot be told apart from free.
-        if not renderable then
-            return L["Cost unverified"] or "Cost unverified"
-        end
+        if not renderable then return nil end
         text = table.concat(options, " " .. (L["or"] or "or") .. " ")
     else
         text = formatBundle(cost)
@@ -491,19 +486,65 @@ end
 -- different priced bundles have no single scanned cost: the third return is
 -- then "unresolved" and the cost nil, whatever the row order.
 local function GetScannedItemAndCost(record, itemID)
-    if not record or not record.items or not itemID then return nil, nil end
+    if not record or not itemID then return nil, nil end
 
-    local matchingItem, firstCost, firstSignature
+    -- Fast path: O(1) indexed rows from ScannedItemsByNPC when available.
+    -- When the live saved record is already indexed in ScannedItemsByNPC,
+    -- an index miss means the item is absent — skip the linear record.items walk.
+    local npcID = record.npcID
+    local byItem = npcID and VendorData.ScannedItemsByNPC and VendorData.ScannedItemsByNPC[npcID]
+    local saved = npcID and HA.Addon and HA.Addon.db and HA.Addon.db.global
+        and HA.Addon.db.global.scannedVendors
+        and HA.Addon.db.global.scannedVendors[npcID]
+    local rows
+    if byItem and saved == record then
+        rows = byItem[itemID]
+        if not rows then return nil, nil end
+    else
+        rows = npcID and VendorData:GetScannedVendorItems(npcID, itemID)
+    end
+    if rows then
+        if #rows == 1 then
+            local row = rows[1]
+            return row, VendorData:NormalizeScannedCost(row)
+        end
+        local matchingItem, firstItem, firstCost, firstSignature
+        for _, item in ipairs(rows) do
+            matchingItem = matchingItem or item
+            local cost = VendorData:NormalizeScannedCost(item)
+            if cost then
+                if not firstCost then
+                    matchingItem, firstItem, firstCost = item, item, cost
+                else
+                    if not firstSignature then
+                        firstSignature = ScannedRowSignature(firstItem, firstCost)
+                    end
+                    if ScannedRowSignature(item, cost) ~= firstSignature then
+                        return matchingItem, nil, COST_STATUS_UNRESOLVED
+                    end
+                end
+            end
+        end
+        return matchingItem, firstCost
+    end
+
+    if not record.items then return nil, nil end
+
+    local matchingItem, firstItem, firstCost, firstSignature
     for _, item in ipairs(record.items) do
         if item.itemID == itemID then
             matchingItem = matchingItem or item
             local cost = VendorData:NormalizeScannedCost(item)
             if cost then
-                local signature = ScannedRowSignature(item, cost)
                 if not firstCost then
-                    matchingItem, firstCost, firstSignature = item, cost, signature
-                elseif signature ~= firstSignature then
-                    return matchingItem, nil, COST_STATUS_UNRESOLVED
+                    matchingItem, firstItem, firstCost = item, item, cost
+                else
+                    if not firstSignature then
+                        firstSignature = ScannedRowSignature(firstItem, firstCost)
+                    end
+                    if ScannedRowSignature(item, cost) ~= firstSignature then
+                        return matchingItem, nil, COST_STATUS_UNRESOLVED
+                    end
                 end
             end
         end
@@ -542,9 +583,30 @@ end
 -- once for both CanSkipSourceTextLookup and ResolveVendorItemCost.
 function VendorData:GetStaticItemCost(vendor, itemID)
     if not vendor or not itemID then return nil end
+    local npcID = vendor.npcID
     local staticItems = vendor.items
-    if (not staticItems or #staticItems == 0) and vendor.npcID then
-        staticItems = self:GetVendorItems(vendor.npcID)
+    -- O(1) lookup against VendorOffers when the vendor uses shipped offers
+    -- (no custom caller-supplied items, or items matches VendorItemsMemo).
+    if npcID and HA.VendorOffers and (not staticItems or #staticItems == 0
+            or (self.VendorItemsMemo and staticItems == self.VendorItemsMemo[npcID])) then
+        local tombstones = HA.VendorOffers.Tombstones
+        if tombstones and (tombstones[itemID] or tombstones[tostring(npcID) .. ":" .. tostring(itemID)]) then
+            return nil
+        end
+        local overrides = HA.VendorOffers.ManualOverrides and HA.VendorOffers.ManualOverrides[npcID]
+        local base = HA.VendorOffers.GeneratedBase and HA.VendorOffers.GeneratedBase[npcID]
+        local staged = HA.VendorOffers.StagedAdditions and HA.VendorOffers.StagedAdditions[npcID]
+        local offer = (overrides and overrides[itemID])
+            or (base and base[itemID])
+            or (staged and staged[itemID])
+        if offer then
+            return self:OfferToCost(offer)
+        end
+        return nil
+    end
+
+    if (not staticItems or #staticItems == 0) and npcID then
+        staticItems = self:GetVendorItems(npcID)
     end
     for _, item in ipairs(staticItems or {}) do
         if self:GetItemID(item) == itemID then
@@ -571,6 +633,18 @@ function VendorData:CanSkipSourceTextLookup(scannedCost, scannedAt, staticCost, 
     if not HasOnlyGoldCost(scannedCost) then return true end
     if not scannedAt then return true end
     return (time() - scannedAt) <= VENDOR_COST_STALE_SECONDS
+end
+
+-- The moment a gold-only scanned cost stops being fresh: from the second
+-- after it, a cheaper newer source-text price can win instead (the
+-- sourceText-discount branch below). nil when the scan is already stale or
+-- its age can never change the outcome, so a caller that keeps a resolved
+-- cost knows how long it may keep it.
+function VendorData:GetScannedCostStaleTime(scannedCost, scannedAt)
+    if not scannedAt or not HasOnlyGoldCost(scannedCost) then return nil end
+    local staleAt = scannedAt + VENDOR_COST_STALE_SECONDS
+    if time() > staleAt then return nil end
+    return staleAt
 end
 
 -- Resolve a vendor item's display cost for every UI surface.
@@ -659,7 +733,8 @@ function VendorData:GetMergedItemSet(vendor, includeOrderedIDs)
     local orderedItemIDs = includeOrderedIDs and {} or nil
 
     local function AddItem(itemID)
-        if itemID and not excludedDecorItems[itemID] and not itemSet[itemID] then
+        if itemID and not excludedDecorItems[itemID] and not itemSet[itemID]
+                and not self:IsOfferAwaitingMerchantConfirmation(vendor.npcID, itemID) then
             itemSet[itemID] = true
             if orderedItemIDs then
                 orderedItemIDs[#orderedItemIDs + 1] = itemID
@@ -748,11 +823,11 @@ local function ProjectVendorWithItems(self, vendor, npcID)
     for key, value in pairs(vendor) do
         copy[key] = value
     end
-    copy.items = vendor.items or self:GetVendorItems(npcID or vendor.npcID)
+    copy.items = vendor.items or self:GetVendorItems(vendor.npcID or npcID)
 
     -- A vendor who follows a moving event stands where it is now.
     local tracker = HA.DreamsurgeTracker
-    if tracker and (npcID or vendor.npcID) == tracker.NPC_ID then
+    if tracker and (vendor.npcID or npcID) == tracker.NPC_ID then
         local mapID, x, y = tracker:GetEffectiveLocation(tracker.NPC_ID)
         if mapID then
             copy.mapID, copy.x, copy.y = mapID, x, y
@@ -761,16 +836,32 @@ local function ProjectVendorWithItems(self, vendor, npcID)
     return copy
 end
 
--- The row GetVendor answers with before it is copied: the row, whether GetVendor copies it, and the NPC ID
--- it was found under.
+-- Calls fn(npcID, vendor) for every shipped identity vendor, then for every
+-- staged addition not also shipped: the same rows VendorIdentity:GetVendor
+-- answers for (aliases aside).
+local function EachIdentityVendor(fn)
+    local identity = HA.VendorIdentity
+    local vendors = identity and identity.Vendors
+    if not vendors then return end
+    for npcID, vendor in pairs(vendors) do
+        fn(npcID, vendor)
+    end
+    for npcID, vendor in pairs(identity.StagedAdditions or {}) do
+        if not vendors[npcID] then
+            fn(npcID, vendor)
+        end
+    end
+end
+
+-- Find the shipped row and its canonical NPC ID before projecting its stock.
 local function FindVendorRow(self, npcID)
     if HA.VendorIdentity then
         local vendor = HA.VendorIdentity:GetVendor(npcID)
-        if vendor then return vendor, true, npcID end
+        if vendor then return vendor, vendor.npcID or npcID end
     end
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         local vendor = HA.EndeavorsData.Vendors[npcID]
-        if vendor then return vendor, false, npcID end
+        if vendor then return vendor, npcID end
     end
     -- holiday vendors, only while their holiday runs. HasVendor
     -- deliberately does not learn them (scan saving and export read it).
@@ -778,7 +869,7 @@ local function FindVendorRow(self, npcID)
     local eventVendor = eventVendors and eventVendors[npcID]
     if eventVendor then
         if self:IsHolidayVendorHidden(npcID) then return nil end
-        return eventVendor, true, npcID
+        return eventVendor, npcID
     end
     -- Resolve alias and retry (cycle guard: canonicalID must differ)
     local canonicalID = self:ResolveAlias(npcID)
@@ -790,18 +881,72 @@ end
 
 -- Get vendor info by NPC ID (resolves aliases)
 function VendorData:GetVendor(npcID)
-    local vendor, copied, foundID = FindVendorRow(self, npcID)
-    if copied then return ProjectVendorWithItems(self, vendor, foundID) end
-    return vendor
+    local vendor, foundID = FindVendorRow(self, npcID)
+    return ProjectVendorWithItems(self, vendor, foundID)
+end
+
+-- Indexed projections for a list-backed vendor, with its canonical row first.
+function VendorData:GetLocationRows(vendor)
+    if vendor and vendor.locations then
+        return HA.VendorIdentity:GetLocationRows(vendor.npcID)
+    end
+end
+
+function VendorData:GetLocationForMap(vendor, mapID)
+    for _, location in ipairs(self:GetLocationRows(vendor) or {}) do
+        if location.mapID == mapID then return location end
+    end
+end
+
+function VendorData:IsValidLocationCoordinates(coords)
+    if type(coords) ~= "table" then return false end
+    local x, y = coords.x, coords.y
+    return type(x) == "number" and type(y) == "number"
+        and x > 0 and x <= 1 and y > 0 and y <= 1 and x ~= 0.5 and y ~= 0.5
+end
+
+-- Older records can pair a missing position with coordinates from the last
+-- city. Accept their pair only close to the shipped spot on that map.
+function VendorData:GetLegacyLocationCoordinates(vendor, record)
+    if not record or record.mapID ~= vendor.mapID then return nil end
+    local coords = record.coords
+    if not coords or not self:IsValidLocationCoordinates(coords) then return nil end
+    local dx, dy = coords.x - vendor.x, coords.y - vendor.y
+    if dx * dx + dy * dy <= 0.02 * 0.02 then return coords end
+end
+
+function VendorData:GetScannedLocationCoordinates(vendor, record)
+    if record and record.locationCoords then
+        local coords = record.locationCoords[vendor.mapID]
+        if self:IsValidLocationCoordinates(coords) then return coords end
+        return nil
+    end
+    return self:GetLegacyLocationCoordinates(vendor, record)
+end
+
+function VendorData:GetPreferredLocation(vendor)
+    local rows = self:GetLocationRows(vendor)
+    if not rows then return vendor end
+    local mapID = C_Map.GetBestMapForUnit("player")
+    for _ = 1, 12 do
+        if not mapID then break end
+        local location = self:GetLocationForMap(vendor, mapID)
+        if location and HA.VendorFilter.CanAccessVendor(location) then return location, true end
+        mapID = HA.MapPinProvider and HA.MapPinProvider:GetParentMapID(mapID)
+    end
+    return rows[1]
 end
 
 -- A vendor by NPC ID in any season: a holiday vendor resolves while its holiday is off too, which GetVendor
--- (and every vendor list) does not.
+-- (and every vendor list) does not. The row is the one GetUsableSpot hands this character, since every caller
+-- shows the vendor once.
 function VendorData:GetVendorAnySeason(npcID)
     local vendor = self:GetVendor(npcID)
-    if vendor then return vendor end
-    local eventVendors = HA.EventSources and HA.EventSources.EventVendors
-    return ProjectVendorWithItems(self, eventVendors and eventVendors[npcID], npcID)
+    if not vendor then
+        local eventVendors = HA.EventSources and HA.EventSources.EventVendors
+        vendor = ProjectVendorWithItems(self, eventVendors and eventVendors[npcID], npcID)
+    end
+    return self:GetUsableSpot(vendor)
 end
 
 -- The holiday a holiday vendor belongs to, from its shipped row; nil for any other vendor. Scan-built vendor
@@ -869,16 +1014,17 @@ local ALT_POSITION_FOR_ENDEAVOR_VENDORS = true
 
 -- The vendor's other position as mapID, x, y, zone, subzone, areaID, or nil. A
 -- primary row answers with its alt fields (which carry no area ID); the alt copy
--- answers with the primary's.
+-- (isAltPosition, which may share the primary's map) answers with the primary's.
 function VendorData:GetOtherPosition(vendor)
     if not vendor or not vendor.altMapID then return nil end
     if vendor.endeavor and not ALT_POSITION_FOR_ENDEAVOR_VENDORS then return nil end
-    if vendor.mapID ~= vendor.altMapID then
+    if not vendor.isAltPosition then
         return vendor.altMapID, vendor.altX, vendor.altY, vendor.altZone or vendor.zone, vendor.altSubzone
     end
     local primary = vendor.endeavor
         and HA.EndeavorsData and HA.EndeavorsData.Vendors and HA.EndeavorsData.Vendors[vendor.npcID]
         or HA.VendorIdentity and HA.VendorIdentity:GetVendor(vendor.npcID)
+        or HA.EventSources and HA.EventSources.EventVendors and HA.EventSources.EventVendors[vendor.npcID]
     if primary then
         return primary.mapID, primary.x, primary.y, primary.zone, primary.subzone, primary.areaID
     end
@@ -890,11 +1036,34 @@ local function GetSecondPositionCopy(self, vendor)
     if vendor.endeavor then
         local atAlt = HA.EndeavorsData.ByMapID[vendor.altMapID]
         for _, entry in ipairs(atAlt or {}) do
-            if entry.npcID == vendor.npcID then return entry end
+            if entry.npcID == vendor.npcID then return ProjectVendorWithItems(self, entry) end
         end
         return nil
     end
-    return ProjectVendorWithItems(self, HA.VendorIdentity:GetAltCopy(vendor.npcID))
+    local eventSources = HA.EventSources
+    local eventPrimary = eventSources and eventSources.EventVendors and eventSources.EventVendors[vendor.npcID]
+    if eventPrimary then
+        -- The row asked about may be a projected copy, so which position it stands at comes from its fields.
+        local other = vendor.isAltPosition and eventPrimary or eventSources.EventVendorAltCopies[vendor.npcID]
+        return ProjectVendorWithItems(self, other)
+    end
+    local other = vendor.isAltPosition and HA.VendorIdentity:GetVendor(vendor.npcID)
+        or HA.VendorIdentity:GetAltCopy(vendor.npcID)
+    return ProjectVendorWithItems(self, other)
+end
+
+-- The row a surface that shows the vendor once hands this character. A vendor whose two positions share a map
+-- serves a faction at each, so it is the row at the position this character can use, and the primary row when it
+-- can use both or neither. Any other vendor answers with the row given: each of its rows stands on its own map.
+function VendorData:GetUsableSpot(vendor)
+    local otherMapID = vendor and self:GetOtherPosition(vendor)
+    if not otherMapID or otherMapID ~= vendor.mapID then return vendor end
+    local CanUsePosition = HA.VendorFilter.CanUseVendorPosition
+    local here, there = CanUsePosition(vendor, false), CanUsePosition(vendor, true)
+    local wantOther
+    if here == there then wantOther = vendor.isAltPosition else wantOther = there end
+    if not wantOther then return vendor end
+    return GetSecondPositionCopy(self, vendor) or vendor
 end
 
 -- Get all vendors in a specific map/zone
@@ -913,7 +1082,9 @@ function VendorData:GetVendorsInMap(mapID, anySeason)
             for _, vendor in ipairs(identityVendors) do
                 -- A vendor following a moving event is listed where it is now.
                 if not (trackedMapID and trackedMapID ~= mapID and vendor.npcID == tracker.NPC_ID) then
-                    result[#result + 1] = ProjectVendorWithItems(self, vendor)
+                    local row = ProjectVendorWithItems(self, vendor)
+                    if vendor.locations then row.isMapLocation = true end
+                    result[#result + 1] = row
                     if vendor.npcID then
                         addedNPCs[vendor.npcID] = true
                     end
@@ -936,7 +1107,7 @@ function VendorData:GetVendorsInMap(mapID, anySeason)
             for _, vendor in ipairs(endeavorVendors) do
                 if vendor.npcID and not addedNPCs[vendor.npcID]
                         and (anySeason or ShouldIncludeEndeavorVendorForDisplay(vendor)) then
-                    result[#result + 1] = vendor
+                    result[#result + 1] = ProjectVendorWithItems(self, vendor)
                     addedNPCs[vendor.npcID] = true
                 end
             end
@@ -955,7 +1126,7 @@ function VendorData:GetVendorsInMap(mapID, anySeason)
                 if vendor.npcID and not addedNPCs[vendor.npcID] then
                     -- Only while the holiday runs (unknown = off)
                     if anySeason or not self:IsHolidayVendorHidden(vendor.npcID) then
-                        result[#result + 1] = vendor
+                        result[#result + 1] = ProjectVendorWithItems(self, vendor)
                         addedNPCs[vendor.npcID] = true
                     end
                 end
@@ -970,23 +1141,20 @@ end
 function VendorData:GetVendorsForFaction(faction)
     local result = {}
 
-    -- Static identity vendors
-    local staticVendors = HA.VendorIdentity and HA.VendorIdentity.Vendors
-    if staticVendors then
-        for _, vendor in pairs(staticVendors) do
-            local vendorFaction = vendor.faction or "Neutral"
-            if vendorFaction == faction or vendorFaction == "Neutral" then
-                table.insert(result, ProjectVendorWithItems(self, vendor, vendor.npcID))
-            end
+    -- Static identity vendors, staged additions included
+    EachIdentityVendor(function(npcID, vendor)
+        local vendorFaction = vendor.faction or "Neutral"
+        if vendorFaction == faction or vendorFaction == "Neutral" then
+            table.insert(result, ProjectVendorWithItems(self, vendor, vendor.npcID or npcID))
         end
-    end
+    end)
 
     -- EndeavorsData vendors
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         for _, vendor in pairs(HA.EndeavorsData.Vendors) do
             local vendorFaction = vendor.faction or "Neutral"
             if vendorFaction == faction or vendorFaction == "Neutral" then
-                table.insert(result, vendor)
+                table.insert(result, ProjectVendorWithItems(self, vendor))
             end
         end
     end
@@ -1020,7 +1188,7 @@ local function IsHiddenVendor(vendor)
 end
 
 -- Hands each vendor selling the item to visit(self, out, kind, npcID, row), in listing order, and stops at
--- the first visit that returns true. kind is "copy" (a row GetVendor copies), "row" (listed as is) or "scan"
+-- the first visit that returns true. kind is "copy" (listed as a projected copy), "row" (listed as is) or "scan"
 -- (a saved scan record). seenNPCs must arrive empty.
 local function EachSeller(self, itemID, seenNPCs, visit, out)
     -- Priority 1: Static offer index (curated, authoritative)
@@ -1029,26 +1197,11 @@ local function EachSeller(self, itemID, seenNPCs, visit, out)
             if self:IsHolidayVendorHidden(npcID) then
                 seenNPCs[npcID] = true  -- a gated vendor must not re-enter below
             else
-                local vendor, copied, foundID = FindVendorRow(self, npcID)
+                local vendor, foundID = FindVendorRow(self, npcID)
                 if vendor then
                     seenNPCs[npcID] = true  -- a hidden vendor must not re-enter below
                     if not IsHiddenVendor(vendor)
-                            and visit(self, out, copied and "copy" or "row", foundID, vendor) then
-                        return true
-                    end
-                end
-            end
-        end
-    end
-
-    -- Priority 1b: EndeavorsData
-    if HA.EndeavorsData and HA.EndeavorsData.ByItemID and HA.EndeavorsData.ByItemID[itemID] then
-        for _, npcID in ipairs(HA.EndeavorsData.ByItemID[itemID]) do
-            if not seenNPCs[npcID] then
-                local vendor = HA.EndeavorsData.Vendors[npcID]
-                if vendor then
-                    seenNPCs[npcID] = true
-                    if not IsHiddenVendor(vendor) and visit(self, out, "row", npcID, vendor) then
+                            and visit(self, out, "copy", foundID, vendor) then
                         return true
                     end
                 end
@@ -1131,7 +1284,7 @@ local function AddSeller(self, result, kind, npcID, vendor)
     elseif kind == "scan" then
         vendor = ScannedVendorRecord(self, npcID, vendor)
     end
-    result[#result + 1] = vendor
+    result[#result + 1] = self:GetUsableSpot(vendor)
 end
 
 -- Get all vendors that sell a specific item
@@ -1194,6 +1347,7 @@ function VendorData:GetClosestVendorForItem(itemID)
     end
     local ownOnly = first ~= nil
     first = first or vendorList[1]
+    if first.locations then first = ProjectVendorWithItems(self, self:GetPreferredLocation(first)) end
 
     -- Get player's current map and position
     local playerMapID, playerPos = PlayerMapPosition()
@@ -1202,22 +1356,40 @@ function VendorData:GetClosestVendorForItem(itemID)
         return first
     end
 
-    local closestVendor = nil
-    local closestIsSecondPosition = false
-    local closestDistance = math.huge
+    -- Nearest position across vendors. A vendor whose two positions share a map serves a faction at each, so only
+    -- the position this character can use stands for it when the other is unusable; every vendor then competes on
+    -- distance alone.
+    local closestVendor, closestIsSecondPosition, closestDistance = nil, false, math.huge
+    local ancestorVendor
+    local CanUsePosition = HA.VendorFilter.CanUseVendorPosition
 
     for _, vendor in ipairs(vendorList) do repeat
         if ownOnly and not CanUse(vendor) then break end
+        if vendor.locations then
+            local location, isLocal = self:GetPreferredLocation(vendor)
+            if isLocal and location.mapID ~= playerMapID then
+                ancestorVendor = ancestorVendor or ProjectVendorWithItems(self, location)
+                break
+            end
+            if location.mapID ~= vendor.mapID then
+                vendor = ProjectVendorWithItems(self, location)
+            end
+        end
+        local otherMapID, otherX, otherY = self:GetOtherPosition(vendor)
+        local skipFirst, skipSecond = false, false
+        if otherMapID ~= nil and otherMapID == vendor.mapID then
+            local usableFirst, usableSecond = CanUsePosition(vendor, false), CanUsePosition(vendor, true)
+            skipFirst, skipSecond = usableSecond and not usableFirst, usableFirst and not usableSecond
+        end
         local distance = DistanceOnPlayerMap(playerMapID, playerPos, vendor.mapID, vendor.x, vendor.y)
-        if distance and distance < closestDistance then
+        if not skipFirst and distance and distance < closestDistance then
             closestDistance = distance
             closestVendor = vendor
             closestIsSecondPosition = false
         end
 
-        local otherMapID, otherX, otherY = self:GetOtherPosition(vendor)
         distance = DistanceOnPlayerMap(playerMapID, playerPos, otherMapID, otherX, otherY)
-        if distance and distance < closestDistance then
+        if not skipSecond and distance and distance < closestDistance then
             closestDistance = distance
             closestVendor = vendor
             closestIsSecondPosition = true
@@ -1228,7 +1400,7 @@ function VendorData:GetClosestVendorForItem(itemID)
         return GetSecondPositionCopy(self, closestVendor) or closestVendor
     end
 
-    return closestVendor or first
+    return closestVendor or ancestorVendor or first
 end
 
 -- Search vendors by name or zone
@@ -1241,28 +1413,33 @@ function VendorData:SearchVendors(searchText)
     local result = {}
     local addedNPCs = {}
 
-    -- Search static identity data
-    local staticVendors = HA.VendorIdentity and HA.VendorIdentity.Vendors
-    if staticVendors then
-        for npcID, vendor in pairs(staticVendors) do
-            local matched = false
-            if vendor.name and vendor.name:lower():find(lowerSearch, 1, true) then
-                matched = true
-            elseif vendor.zone and vendor.zone:lower():find(lowerSearch, 1, true) then
-                matched = true
-            elseif vendor.subzone and vendor.subzone:lower():find(lowerSearch, 1, true) then
-                matched = true
-            elseif vendor.notes and vendor.notes:lower():find(lowerSearch, 1, true) then
-                matched = true
-            end
-            if matched then
-                if not IsHiddenVendor(vendor) then
-                    result[#result + 1] = ProjectVendorWithItems(self, vendor, npcID)
+    -- Search static identity data, staged additions included
+    EachIdentityVendor(function(npcID, vendor)
+        local matched = false
+        if vendor.name and vendor.name:lower():find(lowerSearch, 1, true) then
+            matched = true
+        elseif vendor.zone and vendor.zone:lower():find(lowerSearch, 1, true) then
+            matched = true
+        elseif vendor.subzone and vendor.subzone:lower():find(lowerSearch, 1, true) then
+            matched = true
+        elseif vendor.notes and vendor.notes:lower():find(lowerSearch, 1, true) then
+            matched = true
+        end
+        if not matched and vendor.locations then
+            for _, site in ipairs(vendor.locations) do
+                if site.zone:lower():find(lowerSearch, 1, true) or site.subzone:lower():find(lowerSearch, 1, true) then
+                    matched = true
+                    break
                 end
-                addedNPCs[npcID] = true
             end
         end
-    end
+        if matched then
+            if not IsHiddenVendor(vendor) then
+                result[#result + 1] = ProjectVendorWithItems(self, vendor, npcID)
+            end
+            addedNPCs[npcID] = true
+        end
+    end)
 
     -- Search endeavor vendors
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
@@ -1280,7 +1457,7 @@ function VendorData:SearchVendors(searchText)
                 end
                 if matched and ShouldIncludeEndeavorVendorForDisplay(vendor) then
                     if not IsHiddenVendor(vendor) then
-                        result[#result + 1] = vendor
+                        result[#result + 1] = ProjectVendorWithItems(self, vendor, npcID)
                     end
                     addedNPCs[npcID] = true
                 end
@@ -1302,7 +1479,7 @@ function VendorData:SearchVendors(searchText)
                         matched = true
                     end
                     if matched and not IsHiddenVendor(vendor) then
-                        result[#result + 1] = vendor
+                        result[#result + 1] = ProjectVendorWithItems(self, vendor, npcID)
                         addedNPCs[npcID] = true
                     end
                 end
@@ -1314,7 +1491,7 @@ function VendorData:SearchVendors(searchText)
 end
 
 -- Get all vendors (includes active event vendors; anySeason adds the holiday vendors whose holiday is off)
-function VendorData:GetAllVendors(anySeason)
+function VendorData:GetAllVendors(anySeason, includeLocations)
     local result = {}
     local addedNPCs = {}
 
@@ -1322,7 +1499,17 @@ function VendorData:GetAllVendors(anySeason)
     local staticVendors = HA.VendorIdentity and HA.VendorIdentity:GetAllVendors()
     if staticVendors then
         for _, vendor in ipairs(staticVendors) do
-            result[#result + 1] = ProjectVendorWithItems(self, vendor)
+            local row = ProjectVendorWithItems(self, vendor)
+            result[#result + 1] = row
+            if includeLocations and vendor.locations then
+                row.isMapLocation = true
+                local rows = self:GetLocationRows(vendor)
+                for index = 2, #rows do
+                    local extra = ProjectVendorWithItems(self, rows[index])
+                    extra.isMapLocation = true
+                    result[#result + 1] = extra
+                end
+            end
             if vendor.npcID then
                 addedNPCs[vendor.npcID] = true
             end
@@ -1333,7 +1520,7 @@ function VendorData:GetAllVendors(anySeason)
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         for _, vendor in pairs(HA.EndeavorsData.Vendors) do
             if vendor.npcID and not addedNPCs[vendor.npcID] then
-                result[#result + 1] = vendor
+                result[#result + 1] = ProjectVendorWithItems(self, vendor)
                 addedNPCs[vendor.npcID] = true
             end
         end
@@ -1380,7 +1567,7 @@ function VendorData:GetVendorsByExpansion(expansion)
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         for _, vendor in pairs(HA.EndeavorsData.Vendors) do
             if vendor.expansion == expansion then
-                result[#result + 1] = vendor
+                result[#result + 1] = ProjectVendorWithItems(self, vendor)
             end
         end
     end
@@ -1422,80 +1609,70 @@ function VendorData:GetVendorsByDecorSourceName(vendorName)
     return vendors
 end
 
--- Build the reverse lookup table (called during initialization)
+-- Build the name lookup tables (called during initialization). The result is a
+-- new table: the shipped VendorNameToNPC lists are copied before anything is
+-- appended, so the literal is never written.
 function VendorData:BuildNameIndex()
-    -- Build set of NPC IDs already covered by manual entries
+    local source = self.VendorNameToNPC
+    local index = {}
+    -- NPC IDs already covered by manual entries
     local coveredNPCs = {}
 
-    for _, npcIDs in pairs(self.VendorNameToNPC) do
+    for name, npcIDs in pairs(source) do
         if type(npcIDs) == "table" then
-            for _, id in ipairs(npcIDs) do
+            local list = {}
+            for i, id in ipairs(npcIDs) do
+                list[i] = id
                 coveredNPCs[id] = true
             end
+            index[name] = list
         else
+            index[name] = npcIDs
             coveredNPCs[npcIDs] = true
         end
     end
 
-    -- Auto-populate VendorNameToNPC from static identity data for any vendors
-    -- not already in the manual table (preserves manual multi-NPC entries)
-    local staticVendors = HA.VendorIdentity and HA.VendorIdentity.Vendors
-    if staticVendors then
-        -- Add any vendor from the static authority not already covered
-        for npcID, vendor in pairs(staticVendors) do
-            if vendor.name and not coveredNPCs[npcID] then
-                local existing = self.VendorNameToNPC[vendor.name]
-                if existing then
-                    -- Name already mapped — append this NPC ID if not present
-                    if type(existing) == "table" then
-                        local found = false
-                        for _, id in ipairs(existing) do
-                            if id == npcID then found = true; break end
-                        end
-                        if not found then
-                            table.insert(existing, npcID)
-                        end
-                    else
-                        if existing ~= npcID then
-                            self.VendorNameToNPC[vendor.name] = {existing, npcID}
-                        end
-                    end
-                else
-                    self.VendorNameToNPC[vendor.name] = {npcID}
+    -- Map a vendor name to one more NPC ID, keeping manual multi-NPC entries
+    local function AddName(name, npcID)
+        local existing = index[name]
+        if existing then
+            -- Name already mapped — append this NPC ID if not present
+            if type(existing) == "table" then
+                local found = false
+                for _, id in ipairs(existing) do
+                    if id == npcID then found = true; break end
                 end
+                if not found then
+                    table.insert(existing, npcID)
+                end
+            elseif existing ~= npcID then
+                index[name] = {existing, npcID}
             end
+        else
+            index[name] = {npcID}
         end
     end
 
-    -- Also populate from EndeavorsData vendors
+    -- Auto-populate from static identity data (staged additions included) and
+    -- from EndeavorsData for any vendor not already in the manual table
+    EachIdentityVendor(function(npcID, vendor)
+        if vendor.name and not coveredNPCs[npcID] then
+            AddName(vendor.name, npcID)
+        end
+    end)
     if HA.EndeavorsData and HA.EndeavorsData.Vendors then
         for npcID, vendor in pairs(HA.EndeavorsData.Vendors) do
             if vendor.name and not coveredNPCs[npcID] then
-                local existing = self.VendorNameToNPC[vendor.name]
-                if existing then
-                    if type(existing) == "table" then
-                        local found = false
-                        for _, id in ipairs(existing) do
-                            if id == npcID then found = true; break end
-                        end
-                        if not found then
-                            table.insert(existing, npcID)
-                        end
-                    else
-                        if existing ~= npcID then
-                            self.VendorNameToNPC[vendor.name] = {existing, npcID}
-                        end
-                    end
-                else
-                    self.VendorNameToNPC[vendor.name] = {npcID}
-                end
+                AddName(vendor.name, npcID)
             end
         end
     end
 
+    self.VendorNameToNPC = index
+
     -- Build reverse lookup: NPC ID -> vendor name
     self.NPCToVendorName = {}
-    for name, npcIDs in pairs(self.VendorNameToNPC) do
+    for name, npcIDs in pairs(index) do
         if type(npcIDs) == "table" then
             for _, npcID in ipairs(npcIDs) do
                 self.NPCToVendorName[npcID] = name
@@ -1514,12 +1691,9 @@ end
 --   ScannedByItemID:   itemID -> {npcID, ...}
 --   ScannedItemsByNPC: npcID -> {itemID -> {item, ...}}  (ordered, original scan-array order)
 -- ScannedItemsByNPC's lists hold LIVE references into db.global.scannedVendors
--- item tables, not copies -- this is not a copy-on-read cache. In particular,
--- GetRequirements' requirement-normalizer (SourceManager.lua's
--- normalizeAndValidateRequirement) already rewrites unknown-type requirements'
--- .type/.faction/.standing fields in place through this same reference,
--- writing back into SavedVariables (pre-existing behavior, unchanged by this accessor) —
--- callers must not assume nothing writes back through it.
+-- item tables, not copies -- this is not a copy-on-read cache: a reader that
+-- wants a changed form of a saved row builds its own table (as GetRequirements'
+-- requirement normalizer does) and never writes back through it.
 function VendorData:BuildScannedIndex()
     self.ScannedByItemID = {}
     self.ScannedItemsByNPC = {}
@@ -1543,14 +1717,15 @@ function VendorData:BuildScannedIndex()
             for _, item in ipairs(items) do
                 local itemID = self:GetItemID(item)
                 if itemID then
-                    if not self.ScannedByItemID[itemID] then
-                        self.ScannedByItemID[itemID] = {}
-                        itemCount = itemCount + 1
-                    end
-                    table.insert(self.ScannedByItemID[itemID], npcID)
-
                     if not byItem[itemID] then
                         byItem[itemID] = {}
+                        if not self:IsOfferAwaitingMerchantConfirmation(npcID, itemID) then
+                            if not self.ScannedByItemID[itemID] then
+                                self.ScannedByItemID[itemID] = {}
+                                itemCount = itemCount + 1
+                            end
+                            table.insert(self.ScannedByItemID[itemID], npcID)
+                        end
                     end
                     table.insert(byItem[itemID], item)
                 end
@@ -1674,6 +1849,7 @@ function VendorData:Initialize()
 
     -- Build scanned vendor item index
     self:BuildScannedIndex()
+    self.isInitialized = true
 
     -- No VENDOR_SCANNED listener here: ScanPersistence:SaveVendorData already
     -- calls InvalidateVendorCaches() (which rebuilds this index) before firing
@@ -1694,6 +1870,21 @@ end
 -------------------------------------------------------------------------------
 -- Offer Data
 -------------------------------------------------------------------------------
+
+local LAMP_VENDOR_NPC = 105986
+local MAELSTROM_LAVA_LAMP = 257403
+
+-- Remove these display checks and their callers when the disputed offer is confirmed.
+function VendorData:IsOfferAwaitingMerchantConfirmation(npcID, itemID)
+    return itemID == MAELSTROM_LAVA_LAMP and npcID == LAMP_VENDOR_NPC and HA.VendorOffers
+        and HA.VendorOffers.Tombstones[npcID .. ":" .. itemID]
+end
+
+function VendorData:IsVendorSourceAwaitingMerchantConfirmation(itemID, vendorName)
+    if not self:IsOfferAwaitingMerchantConfirmation(LAMP_VENDOR_NPC, itemID) then return false end
+    local vendor = HA.VendorIdentity and HA.VendorIdentity.Vendors[LAMP_VENDOR_NPC]
+    return vendor and vendor.name == vendorName
+end
 
 -- Get the merged offer table for an NPC from VendorOffers.
 -- Returns {[itemID] = offerRecord, ...} with ManualOverrides winning over GeneratedBase,
@@ -1978,10 +2169,6 @@ function VendorData:GetOfferItemCount()
     return count
 end
 
-function VendorData:HasOfferForItem(itemID)
-    return self.OfferByItemID ~= nil and self.OfferByItemID[itemID] ~= nil
-end
-
 -- For an Endeavor vendor (a record or an NPC ID, scan-built records included), whether the running theme is
 -- its own: true only when the game has reported the theme; false for an unknown or unmapped theme. nil for any
 -- other vendor.
@@ -2012,10 +2199,8 @@ end
 -- ManualOverrides > GeneratedBase > StagedAdditions precedence merge (which
 -- source's offer record wins is irrelevant to itemID membership). The old
 -- version ran that full merge per npcID, then discarded everything but the
--- itemID keys. It also built a "npcID:itemID" string per item to check
--- against Tombstones, which currently holds exactly 2 pair-specific entries,
--- so building ~2,000 strings to check a 2-entry table was
--- pure waste. This still reads the raw tables directly and still applies
+-- itemID keys. It also built a "npcID:itemID" string per item for every
+-- vendor. This reads the raw tables directly and still applies
 -- both tombstone forms (bare itemID and "npcID:itemID"), so tombstoned
 -- pairs are excluded exactly as before; only npcIDs that actually carry a
 -- pair-specific tombstone pay for the string build.
@@ -2034,7 +2219,6 @@ function VendorData:BuildOfferIndexes()
             pairTombstoneNPCs[tonumber(npcIDText)] = true
         end
     end
-
     local seenNPCs = {}
     local function addNPC(npcID)
         if seenNPCs[npcID] then return end
@@ -2429,11 +2613,11 @@ function VendorData:GetVendorOrderName(vendor)
     return orderNames[npcID] or vendor.name
 end
 
--- The order of vendor lists: by the sort key of GetVendorOrderName, then by NPC ID so equal names keep one order.
+-- The order of vendor lists: by GetVendorOrderName in list order (HA.CompareNames), then by NPC ID so equal names keep one order.
 -- Sort lists when they are built.
 function VendorData:VendorNameBefore(a, b)
-    local na, nb = HA.NameSortKey(self:GetVendorOrderName(a) or ""), HA.NameSortKey(self:GetVendorOrderName(b) or "")
-    if na ~= nb then return na < nb end
+    local c = HA.CompareNames(self:GetVendorOrderName(a) or "", self:GetVendorOrderName(b) or "")
+    if c ~= 0 then return c < 0 end
     return (a.npcID or 0) < (b.npcID or 0)
 end
 
@@ -2466,6 +2650,10 @@ function VendorData:GetWorldDistance(mapID, pos, otherMapID, otherPos)
     local otherContinent, otherX, otherY = WorldPosition(otherMapID, otherPos)
     if otherContinent ~= continent then return nil end
     return (otherX - x) ^ 2 + (otherY - y) ^ 2
+end
+
+function VendorData:InvalidateScannedCaches()
+    self:BuildScannedIndex()
 end
 
 function VendorData:InvalidateVendorCaches()

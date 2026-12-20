@@ -93,12 +93,14 @@ local function UpdateMilestoneDisplayImpl()
         ownershipText = CreateOwnershipText(setFrame)
     end
 
+    local L = HA.L or {}
     -- Bar overlay: combined milestone text
     if barMilestoneText then
         if progress.allMilestonesComplete then
-            barMilestoneText:SetText("All Milestones Complete!")
+            barMilestoneText:SetText(L["All Milestones Complete!"] or "All Milestones Complete!")
         else
-            barMilestoneText:SetFormattedText("Next Milestone: %.0f / %d (%d needed)",
+            barMilestoneText:SetFormattedText(
+                L["Next Milestone: %.0f / %d (%d needed)"] or "Next Milestone: %.0f / %d (%d needed)",
                 progress.currentProgress,
                 progress.nextMilestoneAmount,
                 progress.remaining
@@ -126,23 +128,17 @@ local function UpdateMilestoneDisplayImpl()
         for _, item in ipairs(vendorItems) do
             local itemID = HA.VendorData:GetItemID(item)
             local isOwned, ownershipExcluded = false, false
-            if itemID and HA.SourceManager and HA.SourceManager.GetItemPresentation then
-                local presentation = HA.SourceManager:GetItemPresentation(itemID, {
-                    context = "housingDashboard",
-                    readOnlyOwnership = true,
-                })
-                isOwned = presentation and presentation.isOwned == true
-                ownershipExcluded = presentation and presentation.isOwnershipExcluded == true
-            elseif itemID and CS then
-                isOwned = CS:IsOwnedFresh(itemID, true) == true
-                ownershipExcluded = CS:IsOwnershipUnreported(itemID, isOwned)
+            if itemID and CS then
+                isOwned = CS.IsOwnedFresh and CS:IsOwnedFresh(itemID, true) == true or false
+                ownershipExcluded = CS.IsOwnershipUnreported
+                    and CS:IsOwnershipUnreported(itemID, isOwned) == true or false
             end
             if not ownershipExcluded then
                 total = total + 1
                 if isOwned then owned = owned + 1 end
             end
         end
-        ownershipText:SetFormattedText("%s: %d / %d items owned", vendor.name, owned, total)
+        ownershipText:SetFormattedText(L["%s: Collected %d/%d"] or "%s: Collected %d/%d", vendor.name, owned, total)
         ownershipText:Show()
     else
         if ownershipText then ownershipText:Hide() end
@@ -162,19 +158,22 @@ end
 -- Hook Registration (deferred to Blizzard_HousingDashboard load)
 -------------------------------------------------------------------------------
 
--- WoW engine event listener for real-time progress updates.
--- EndeavorsData's own event frame refreshes the cache first; this handler
--- only needs to update the display with the already-fresh data.
-local progressFrame = CreateFrame("Frame")
-progressFrame:RegisterEvent("NEIGHBORHOOD_INITIATIVE_UPDATED")
-progressFrame:SetScript("OnEvent", function()
+-- WoW engine event listener for real-time progress updates. Repaint on the
+-- next frame so the data module has consumed this event first; a burst of
+-- updates shares one repaint.
+local repaintPending = false
+
+local function RepaintNextFrame()
+    repaintPending = false
     UpdateMilestoneDisplay()
-end)
+end
 
 local function OnHousingDashboardLoaded()
     local frame = GetInitiativesFrame()
     if frame and frame.InitiativeSetFrame then
-        hooksecurefunc(frame.InitiativeSetFrame, "Show", UpdateMilestoneDisplay)
+        -- Script hook, not a method hook: secure hooks in a frame's own Show
+        -- slot have raised errors inside Blizzard's refresh.
+        frame.InitiativeSetFrame:HookScript("OnShow", UpdateMilestoneDisplay)
     end
 
     if HA.Events then
@@ -182,9 +181,22 @@ local function OnHousingDashboardLoaded()
     end
 end
 
--- Deferred registration — Blizzard_HousingDashboard is demand-loaded
-if C_AddOns.IsAddOnLoaded("Blizzard_HousingDashboard") then
-    OnHousingDashboardLoaded()
-else
-    _G.EventUtil.ContinueOnAddOnLoaded("Blizzard_HousingDashboard", OnHousingDashboardLoaded)
+if not HA.__collisionStandDown then
+    local progressFrame = CreateFrame("Frame")
+    progressFrame:RegisterEvent("NEIGHBORHOOD_INITIATIVE_UPDATED")
+    progressFrame:SetScript("OnEvent", function()
+        if repaintPending then return end
+        repaintPending = true
+        C_Timer.After(0, RepaintNextFrame)
+    end)
+
+    -- Deferred registration — Blizzard_HousingDashboard is demand-loaded
+    if C_AddOns.IsAddOnLoaded("Blizzard_HousingDashboard") then
+        OnHousingDashboardLoaded()
+    else
+        local eventUtil = _G and _G.EventUtil
+        if eventUtil and eventUtil.ContinueOnAddOnLoaded then
+            eventUtil.ContinueOnAddOnLoaded("Blizzard_HousingDashboard", OnHousingDashboardLoaded)
+        end
+    end
 end

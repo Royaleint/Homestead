@@ -82,8 +82,8 @@ Constants.ExcludedDecorItems = {
 -------------------------------------------------------------------------------
 -- Version Info
 -------------------------------------------------------------------------------
-Constants.VERSION = "2.18.0"
-Constants.RELEASE_DATE = "2026-11-20"   -- ISO YYYY-MM-DD. Bump alongside VERSION.
+Constants.VERSION = "2.20.2"
+Constants.RELEASE_DATE = "2026-12-13"   -- ISO YYYY-MM-DD. Bump alongside VERSION.
 Constants.ADDON_NAME = "Homestead"
 Constants.ADDON_SHORT = "HS"
 Constants.WELCOME_SEEN_VERSION_MAX = 4
@@ -130,13 +130,6 @@ Constants.Icons = {
     MINIMAP = Constants.TEXTURE_ROOT .. "HomesteadMinimap",
 }
 
--- Atlas-based icons (WoW 12.0+ housing atlases if available)
--- These will be checked and used if they exist
-Constants.Atlases = {
-    COLLECTED = "UI-HUD-MicroMenu-Questlog-Mouseover",  -- fallback atlas
-    NOT_COLLECTED = "UI-HUD-MicroMenu-Questlog-Disabled",
-}
-
 -- Source type badge atlases for catalog overlay (confirmed in 12.0.1 spike)
 Constants.SourceBadgeAtlas = {
     vendor      = "auctionhouse-icon-coin-gold",
@@ -146,6 +139,7 @@ Constants.SourceBadgeAtlas = {
     event       = "UI-HUD-Calendar-1-Up",
     drop        = "Crosshair_lootall_64",
     shop        = "hearthsteel-icon-32x32",
+    talebound   = "UI-HUD-MicroMenu-GameMenu-Mouseover",
     hearthsteel = "hearthsteel-icon-32x32",
     treasure    = "VignetteLoot",
 }
@@ -176,55 +170,6 @@ Constants.Colors = {
     -- UI colors
     HIGHLIGHT = { r = 1.0, g = 1.0, b = 1.0, a = 0.3 },
     BACKGROUND = { r = 0.0, g = 0.0, b = 0.0, a = 0.8 },
-}
-
--------------------------------------------------------------------------------
--- Text Strings (used for tooltip and UI text)
--- These can be localized later via the Locale system
--------------------------------------------------------------------------------
-Constants.Text = {
-    -- Collection status
-    COLLECTED = "Collected",
-    COLLECTED_PLACED = "Collected (Placed)",
-    NOT_COLLECTED = "Not Collected",
-
-    -- Source descriptions
-    SOURCE_VENDOR = "Available from vendor",
-    SOURCE_CRAFT = "Can be crafted",
-    SOURCE_ACHIEVEMENT = "Achievement reward",
-    SOURCE_DROP = "World drop",
-    SOURCE_QUEST = "Quest reward",
-    SOURCE_REPUTATION = "Reputation reward",
-
-    -- Special status
-    HAS_DYE_SLOTS = "Can be dyed",
-    COLORABLE = "Colorable",
-    WARBOUND = "Warbound",
-
-    -- Tooltip headers
-    TOOLTIP_HEADER = "|cFF00FF00[Housing Addon]|r",
-
-    -- UI labels
-    UI_DECOR_BROWSER = "Decor Browser",
-    UI_VENDOR_TRACER = "Vendor Tracer",
-    UI_COLOR_TRACKER = "Color Tracker",
-    UI_EXPORT = "Export Data",
-    UI_OPTIONS = "Options",
-}
-
--------------------------------------------------------------------------------
--- Source Types
--------------------------------------------------------------------------------
-Constants.SourceTypes = {
-    VENDOR = "vendor",
-    CRAFT = "craft",
-    ACHIEVEMENT = "achievement",
-    DROP = "drop",
-    QUEST = "quest",
-    REPUTATION = "reputation",
-    EVENT = "event",
-    PROMOTION = "promotion",
-    UNKNOWN = "unknown",
 }
 
 -------------------------------------------------------------------------------
@@ -434,6 +379,7 @@ Constants.ZoneToContinentMap = {
     [2541] = 2537, -- Arcantina (parent chain 2541;2537)
     [2576] = 2537, -- The Den / Harandar sub-zone (Midnight)
     [2599] = 2537, -- Umbral Base Camp (parent chain 2599;2405;2537, parent Founder's Point)
+    [2600] = 2537, -- Naigtal (Voidstorm)
     [2694] = 2537, -- Harandar (Midnight)
     [15958] = 2537, -- Voidstorm (Midnight)
 }
@@ -560,9 +506,6 @@ Constants.Overlay = {
 
     -- Update throttle (seconds between updates)
     UPDATE_THROTTLE = 0.1,
-
-    -- Frame strata for overlays
-    STRATA = "HIGH",
 
     -- Frame level offset from parent
     LEVEL_OFFSET = 10,
@@ -691,41 +634,6 @@ Constants.Defaults = {
         lastSeenVersion = "",        -- Last version player acknowledged in What's New
         suppressWhatsNewUntil = "",  -- Skip auto-popup for this specific version
     },
-}
-
--------------------------------------------------------------------------------
--- Events to Monitor
--------------------------------------------------------------------------------
-Constants.Events = {
-    -- Housing events
-    "HOUSING_STORAGE_UPDATED",
-    "HOUSING_DECOR_PLACE_SUCCESS",
-    "HOUSING_DECOR_REMOVED",
-
-    -- Endeavour events
-    "NEIGHBORHOOD_INITIATIVE_UPDATED",
-    "INITIATIVE_TASK_COMPLETED",
-    "INITIATIVE_COMPLETED",
-
-    -- UI events
-    "BAG_UPDATE",
-    "BAG_UPDATE_DELAYED",
-    "MERCHANT_SHOW",
-    "MERCHANT_CLOSED",
-    "AUCTION_HOUSE_SHOW",
-    "AUCTION_HOUSE_CLOSED",
-
-    -- Player events
-    "PLAYER_LOGIN",
-    "PLAYER_ENTERING_WORLD",
-}
-
--------------------------------------------------------------------------------
--- Slash Commands
--------------------------------------------------------------------------------
-Constants.SlashCommands = {
-    PRIMARY = "/hs",
-    SECONDARY = "/homestead",
 }
 
 -- Constants are attached to the addon namespace (HA)

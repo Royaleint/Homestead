@@ -79,19 +79,50 @@ local format = string.format
 -- Items whose name was asked for: true while the load is out, "loaded" or "failed" once the client answered.
 local itemNameLoads = {}
 
+-- The one listener for the loads asked for here, started by the first ask. Each answer is recorded, then announced
+-- to every surface as ITEM_NAME_ARRIVED (itemID, success); an item Homestead did not ask for, or one already
+-- answered, announces nothing.
+local nameFrame
+local function ListenForNames()
+    if nameFrame then return end
+    nameFrame = CreateFrame("Frame")
+    nameFrame:SetScript("OnEvent", function(_, _, itemID, success)
+        if HA.ItemNameArrived(itemID, success) then HA.Events:Fire("ITEM_NAME_ARRIVED", itemID, success) end
+    end)
+    nameFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+end
+
+-- Items asked for again after the client dropped a name it had answered. One ask per eviction: an item stays in
+-- this set from its re-ask until the client gives its name again, and answering success with the name still
+-- missing in that time marks it failed, so a redraw cannot ask forever.
+local reasked = {}
+
 -- An item's name from the client, or fallback; nil (and true as the second result) while a requested load is
--- still out. The load is requested once per item. The second result is false once the client reported it failed.
+-- still out. The load is requested once per item, and once more if the client evicts a name it had answered. The
+-- second result is false once the client reported it failed.
 function HA.GetItemName(itemID, fallback)
-    local name = C_Item.GetItemNameByID(itemID) or fallback
+    local clientName = C_Item.GetItemNameByID(itemID)
+    if clientName then reasked[itemID] = nil end
+    local name = clientName or fallback
     if name then return name, false end
-    if itemNameLoads[itemID] == nil then
+    local record = itemNameLoads[itemID]
+    if record == "loaded" then
+        if reasked[itemID] then
+            itemNameLoads[itemID] = "failed"
+        else
+            reasked[itemID] = true
+            itemNameLoads[itemID] = true
+            C_Item.RequestLoadItemDataByID(itemID)
+        end
+    elseif record == nil then
+        ListenForNames()
         itemNameLoads[itemID] = true
         C_Item.RequestLoadItemDataByID(itemID)
     end
     return nil, itemNameLoads[itemID] ~= "failed"
 end
 
--- The client answered a load GetItemName asked for; true when it was one of ours.
+-- The client answered a load GetItemName asked for; true when it was one of ours and not yet answered.
 function HA.ItemNameArrived(itemID, success)
     if itemNameLoads[itemID] ~= true then return false end
     itemNameLoads[itemID] = success == false and "failed" or "loaded"
@@ -131,6 +162,68 @@ function HA.NameSortKey(name)
     return key
 end
 
+local NAME_COLLATED = { koKR = true, ruRU = true, zhCN = true, zhTW = true }
+
+-- Negative, zero or positive for names a and b in list order. The Korean, Russian and Chinese clients order names
+-- with the client's own collation, as Blizzard's lists do; every other client compares HA.NameSortKey keys.
+local collated
+
+function HA.CompareNames(a, b)
+    if collated == nil then collated = NAME_COLLATED[GetLocale()] or false end
+    if collated then return strcmputf8i(a, b) end
+    local ka, kb = HA.NameSortKey(a), HA.NameSortKey(b)
+    if ka < kb then return -1 end
+    return ka > kb and 1 or 0
+end
+
+-- Forgets the client's collation, read once on the first comparison; for tests that switch locale.
+function HA.ResetNameCollation() collated = nil end
+
+-- True on a dev build (the dev addon is loaded, or this is the DevBuild with the
+-- dev addon disabled). Saved data that only dev tooling reads is recorded, and
+-- kept, only there. Read at call time: the dev addon sets HA.DevAddon at its
+-- own ADDON_LOADED.
+function HA.IsDevData()
+    return (HA.DevAddon or HA.__isDevBuild) and true or false
+end
+
+-- A deterministic text form of a value: sorted keys, nested tables in full,
+-- scalars tagged with their type.
+local function StructuralKey(value)
+    local kind = type(value)
+    if kind == "table" then
+        local parts = {}
+        for k, v in pairs(value) do
+            parts[#parts + 1] = StructuralKey(k) .. "=" .. StructuralKey(v)
+        end
+        table.sort(parts)
+        return "{" .. table.concat(parts, ",") .. "}"
+    elseif kind == "string" then
+        return "s" .. string.format("%q", value)
+    elseif kind == "number" then
+        return "n" .. string.format("%.17g", value)
+    end
+    return kind .. tostring(value)
+end
+
+-- Points every number-keyed row of tbl that is structurally equal to an earlier
+-- one at that earlier table, so identical shipped rows share one table after
+-- load. Rows are read-only: a field written onto one shared row shows on all.
+function HA.InternRows(tbl)
+    local seen = {}
+    for k, row in pairs(tbl) do
+        if type(k) == "number" and type(row) == "table" then
+            local key = StructuralKey(row)
+            local first = seen[key]
+            if first then
+                tbl[k] = first
+            else
+                seen[key] = row
+            end
+        end
+    end
+end
+
 -------------------------------------------------------------------------------
 -- Addon Lifecycle
 -------------------------------------------------------------------------------
@@ -142,10 +235,14 @@ function HousingAddon:OnInitialize()
     self.db = F.DB:New({ name = addonName, sv = "HomesteadDB", defaults = Constants.Defaults, defaultProfile = true })
 
     -- One-time migration: pin size default was too large for native pin system.
-    -- Old default was 20, runtime clamped to 18. Reset users at either value to 10.
+    -- Old default was 20, runtime clamped to 18. Reset users at either value to 10
+    -- once, then allow explicit user selections of 18 to persist.
     local vt = self.db.profile.vendorTracer
-    if vt and vt.pinIconSize and vt.pinIconSize >= 18 then
-        vt.pinIconSize = 10
+    if vt and not vt.pinIconSizeMigrated then
+        if vt.pinIconSize and vt.pinIconSize >= 18 then
+            vt.pinIconSize = 10
+        end
+        vt.pinIconSizeMigrated = true
     end
 
     -- Initialize minimap button.
@@ -185,19 +282,13 @@ function HousingAddon:OnInitialize()
         help = "Clear the current map waypoint.",
         handler = function() self:ClearWaypoint() end })
     cmd:Register({ name = "scan",
-        help = "Scan the catalog for owned items.",
+        help = "Scan the catalog for collected decor.",
         handler = function() self:ScanCatalog() end })
-    cmd:Register({ name = "vendors",
-        help = "Show scanned vendor data.",
-        handler = function() self:ShowScannedVendors() end })
-    cmd:Register({ name = "cache",
-        help = "Show ownership cache info.",
-        handler = function() self:ShowCacheInfo() end })
     cmd:Register({ name = "clearcache",
-        help = "Clear the ownership cache.",
+        help = "Clear Homestead's saved collection.",
         handler = function() self:ClearOwnershipCache() end })
     cmd:Register({ name = "panel",
-        help = "Toggle the detached vendor panel.",
+        help = "Toggle the Homestead Panel in its own window.",
         handler = function()
             if HA.MapSidePanel then
                 HA.MapSidePanel:ToggleDetached()
@@ -206,13 +297,6 @@ function HousingAddon:OnInitialize()
     cmd:Register({ name = "refreshmap",
         help = "Refresh world map pins.",
         handler = function() self:RefreshMapPins() end })
-    cmd:Register({ name = "clearscans",
-        help = "Clear all scanned vendor data.",
-        handler = function()
-            if HA.VendorScanner then
-                HA.VendorScanner:ClearScannedData()
-            end
-        end })
     cmd:Register({ name = "welcome",
         help = "Show the welcome screen.",
         handler = function()
@@ -242,7 +326,7 @@ function HousingAddon:OnInitialize()
                 self.db.profile.debug and (L["ON"] or "ON") or (L["OFF"] or "OFF")))
         end })
     -- The dev-only commands (memory diagnostics, geography,
-    -- vertical, parsertest, validate, export) register themselves from DevBuild-only
+    -- vertical, parsertest, validate) register themselves from DevBuild-only
     -- files this shipped module never references, once self.commands below
     -- exists and PLAYER_LOGIN has fired. Never registered here.
 
@@ -280,6 +364,12 @@ function HousingAddon:OnEnable()
     -- Initialize CatalogStore (must be before CatalogScanner)
     if HA.CatalogStore then
         HA.CatalogStore:Initialize()
+    end
+
+    -- Initialize VendorData early so SourceManager and startup events never
+    -- observe uninitialized vendor/offer/scanned indexes.
+    if HA.VendorData and HA.VendorData.Initialize then
+        HA.VendorData:Initialize()
     end
 
     -- Initialize CatalogScanner for bulk ownership scanning
@@ -418,8 +508,7 @@ function HousingAddon:InitializeMinimapButton()
                 local owned = C_HousingCatalog.GetDecorTotalOwnedCount()
                 local total = C_HousingCatalog.GetDecorMaxOwnedCount()
                 if owned and total and total > 0 then
-                    local percent = math.floor((owned / total) * 100)
-                    tooltip:AddLine(format(L["Collection: %d / %d (%d%%)"] or "Collection: %d / %d (%d%%)", owned, total, percent), 1, 1, 1)
+                    tooltip:AddLine(format(L["Collection: %d/%d"] or "Collection: %d/%d", owned, total), 1, 1, 1)
                 end
             end
 
@@ -429,7 +518,15 @@ function HousingAddon:InitializeMinimapButton()
                 if mapID then
                     local vendors = HA.VendorData:GetVendorsInMap(mapID)
                     if vendors then
-                        tooltip:AddLine(format(L["Vendors nearby: %d"] or "Vendors nearby: %d", #vendors), 1, 1, 1)
+                        local seen, nearby = {}, 0
+                        for _, vendor in ipairs(vendors) do
+                            local id = vendor.npcID
+                            if not id or not seen[id] then
+                                if id then seen[id] = true end
+                                nearby = nearby + 1
+                            end
+                        end
+                        tooltip:AddLine(format(L["Vendors nearby: %d"] or "Vendors nearby: %d", nearby), 1, 1, 1)
                     end
                 end
             end
@@ -445,14 +542,14 @@ function HousingAddon:InitializeMinimapButton()
 
             tooltip:AddLine(" ")
             if Constants.IsDecorBrowserAvailable() then
-                tooltip:AddLine(L["Left-Click: Toggle Decor Browser"] or "|cFFFFFFFFLeft-Click:|r Toggle Decor Browser")
+                tooltip:AddLine(L["Left-Click: Toggle Homestead Hub"] or "|cFFFFFFFFLeft-Click:|r Toggle Homestead Hub")
             else
                 tooltip:AddLine(L["Left-Click: Toggle options"] or "|cFFFFFFFFLeft-Click:|r Toggle options")
             end
             if Constants.IsDecorBrowserAvailable() then
                 tooltip:AddLine(L["Right-Click: Open options"] or "|cFFFFFFFFRight-Click:|r Open options")
             else
-                tooltip:AddLine(L["Right-Click: Detach/close vendor panel"] or "|cFFFFFFFFRight-Click:|r Detach/close vendor panel")
+                tooltip:AddLine(L["Right-Click: Toggle Homestead Panel in Own Window"] or "|cFFFFFFFFRight-Click:|r Toggle Homestead Panel in Own Window")
             end
         end,
     })
@@ -567,60 +664,15 @@ end
 -- Testing/Debugging
 -------------------------------------------------------------------------------
 
--- Show ownership cache information
-function HousingAddon:ShowCacheInfo()
-    local output = {}
-    table.insert(output, "=== Homestead Ownership Cache ===")
-    table.insert(output, "")
-
-    -- Use CatalogStore as primary data source
-    local count = HA.CatalogStore and HA.CatalogStore:GetOwnedCount() or 0
-    local items = {}
-
-    if HA.CatalogStore and self.db and self.db.global and self.db.global.catalogItems then
-        for itemID, record in pairs(self.db.global.catalogItems) do
-            if record.isOwned then
-                local name = record.name or ("ItemID: " .. itemID)
-                local lastSeen = record.lastSeen and date("%Y-%m-%d %H:%M", record.lastSeen) or "unknown"
-                table.insert(items, "  " .. name .. " (ID: " .. itemID .. ") - Last seen: " .. lastSeen)
-            end
-        end
-    else
-        table.insert(output, "CatalogStore unavailable: ownership data cannot be displayed.")
-    end
-
-    if count == 0 and #items == 0 then
-        table.insert(output, "No ownership cache data found.")
-        self:ShowCopyableText(table.concat(output, "\n"))
-        return
-    end
-
-    table.insert(output, "Total cached items: " .. count)
-    table.insert(output, "")
-    table.insert(output, "This cache persists across reloads as a backup for")
-    table.insert(output, "ownership detection via the Housing Catalog API.")
-    table.insert(output, "")
-
-    if #items > 0 then
-        table.insert(output, "Cached items:")
-        table.sort(items)
-        for _, item in ipairs(items) do
-            table.insert(output, item)
-        end
-    end
-
-    self:ShowCopyableText(table.concat(output, "\n"))
-end
-
--- Clear the ownership cache (delegates to CatalogStore which clears both tables)
+-- Mark all decor as not collected in the saved records (CatalogStore:ClearAll)
 function HousingAddon:ClearOwnershipCache()
     if HA.CatalogStore then
         local count = HA.CatalogStore:GetOwnedCount()
         HA.CatalogStore:ClearAll()
-        self:Print("Cleared ownership cache. Removed " .. count .. " cached items.")
-        self:Print("Use /hs scan to rebuild the cache.")
+        self:Print("Cleared Homestead's saved collection. Decor no longer marked as collected: " .. count .. ".")
+        self:Print("Use /hs scan to rescan. Only decor the game still reports as collected can be marked again.")
     else
-        self:Print("CatalogStore unavailable: cannot clear ownership cache.")
+        self:Print("Catalog data is unavailable, so the saved collection cannot be cleared.")
     end
 end
 
@@ -630,103 +682,9 @@ end
 -- never listed in Homestead.toc -- memory diagnostics are dev tooling, not a
 -- player-facing feature.
 
--- Show scanned vendor data
-function HousingAddon:ShowScannedVendors()
-    if not self.db or not self.db.global then
-        self:Print("SavedVariables not initialized.")
-        return
-    end
-
-    local scannedVendors = self.db.global.scannedVendors
-    if not scannedVendors then
-        self:Print("No vendors have been scanned yet.")
-        self:Print("Visit vendors to automatically scan their decor items.")
-        return
-    end
-
-    local count = 0
-    local totalItems = 0
-    for npcID, vendorData in pairs(scannedVendors) do
-        count = count + 1
-        local items = vendorData.items
-        local itemCount = items and #items or 0
-        totalItems = totalItems + itemCount
-        self:Print(string.format("  %s (NPC %d): %d decor items",
-            vendorData.name or "Unknown", npcID, itemCount))
-    end
-
-    if count == 0 then
-        self:Print("No vendors have been scanned yet.")
-        self:Print("Visit vendors to automatically scan their decor items.")
-    else
-        self:Print(string.format("Total: %d vendors scanned, %d decor items found.", count, totalItems))
-    end
-end
-
--- Show text in a copyable popup window
-function HousingAddon:ShowCopyableText(text)
-    -- Create frame if it doesn't exist
-    if not self.copyFrame then
-        local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-        frame:SetSize(500, 400)
-        frame:SetPoint("CENTER")
-        frame:SetBackdrop({
-            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-            tile = true, tileSize = 32, edgeSize = 32,
-            insets = { left = 8, right = 8, top = 8, bottom = 8 }
-        })
-        frame:SetMovable(true)
-        frame:EnableMouse(true)
-        frame:RegisterForDrag("LeftButton")
-        frame:SetScript("OnDragStart", frame.StartMoving)
-        frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-        frame:SetFrameStrata("DIALOG")
-
-        -- Title
-        local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOP", 0, -16)
-        title:SetText("Homestead - Output")
-
-        -- Close button
-        local closeBtn = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-        closeBtn:SetPoint("TOPRIGHT", -5, -5)
-
-        -- Scroll frame
-        local scrollFrame = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-        scrollFrame:SetPoint("TOPLEFT", 16, -40)
-        scrollFrame:SetPoint("BOTTOMRIGHT", -36, 50)
-
-        -- Edit box
-        local editBox = CreateFrame("EditBox", nil, scrollFrame)
-        editBox:SetMultiLine(true)
-        editBox:SetFontObject(GameFontHighlight)
-        editBox:SetWidth(440)
-        editBox:SetAutoFocus(false)
-        editBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end) -- luacheck: ignore 432
-        scrollFrame:SetScrollChild(editBox)
-
-        -- Select all button
-        local selectBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        selectBtn:SetSize(100, 22)
-        selectBtn:SetPoint("BOTTOMLEFT", 16, 16)
-        selectBtn:SetText("Select All")
-        selectBtn:SetScript("OnClick", function()
-            editBox:HighlightText()
-            editBox:SetFocus()
-        end)
-
-        -- Copy hint
-        local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        hint:SetPoint("BOTTOM", 0, 20)
-        hint:SetText("Press Ctrl+C to copy after selecting")
-
-        frame.editBox = editBox
-        self.copyFrame = frame
-    end
-
-    self.copyFrame.editBox:SetText(text)
-    self.copyFrame:Show()
+-- Show text in the copyable output window (dev diagnostics)
+function HousingAddon:ShowCopyableText(text, title)
+    HA.OutputWindow:Show(title or "Homestead - Output", text)
 end
 
 -------------------------------------------------------------------------------
@@ -836,11 +794,11 @@ end
 
 function HousingAddon:ToggleBrowser()
     if not Constants.IsDecorBrowserAvailable() then
-        self:Print(L["The Decor Browser is not available yet."] or "The Decor Browser is not available yet.")
+        self:Print(L["The Homestead Hub is not available yet."] or "The Homestead Hub is not available yet.")
     elseif HA.DecorBrowser and HA.DecorBrowser.Toggle then
         HA.DecorBrowser:Toggle()
     else
-        self:Print(L["The Decor Browser is not available yet."] or "The Decor Browser is not available yet.")
+        self:Print(L["The Homestead Hub is not available yet."] or "The Homestead Hub is not available yet.")
     end
 end
 
@@ -883,6 +841,71 @@ function HousingAddon:Print(...)
     end
     local msg = format("|cFF00FF00[Homestead]|r %s", table.concat(parts, " "))
     print(msg)
+end
+
+-- Shared combat-safe Escape close handler (matches Browser/Window.lua).
+-- Avoids UISpecialFrames taint and protects SetPropagateKeyboardInput during
+-- InCombatLockdown so dialogs never trigger ADDON_ACTION_BLOCKED or trap keys.
+-- Note: frames first built or left with propagation disabled during combat have
+-- keyboard input temporarily disabled until PLAYER_REGEN_ENABLED restores
+-- propagation and keyboard handling while open.
+local safeEscapeFrames = setmetatable({}, { __mode = "k" })
+local safeEscapeCombatFrame
+
+local function IsSafeEscapeInCombat()
+    return InCombatLockdown and InCombatLockdown()
+end
+
+local function SetSafeEscapePropagate(f, on)
+    if not IsSafeEscapeInCombat() then
+        f:SetPropagateKeyboardInput(on)
+    end
+end
+
+local function AssertSafeEscapePropagation(f)
+    if IsSafeEscapeInCombat() then
+        if f.GetPropagateKeyboardInput and not f:GetPropagateKeyboardInput() then
+            f:EnableKeyboard(false)
+        end
+        return
+    end
+    f:SetPropagateKeyboardInput(true)
+    f:EnableKeyboard(true)
+end
+
+function HA.EnableSafeEscapeClose(frame, onClose)
+    if not frame then return end
+
+    safeEscapeFrames[frame] = true
+    if not safeEscapeCombatFrame and CreateFrame then
+        safeEscapeCombatFrame = CreateFrame("Frame")
+        safeEscapeCombatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        safeEscapeCombatFrame:SetScript("OnEvent", function()
+            for f in pairs(safeEscapeFrames) do
+                AssertSafeEscapePropagation(f)
+            end
+        end)
+    end
+
+    AssertSafeEscapePropagation(frame)
+    frame:HookScript("OnShow", AssertSafeEscapePropagation)
+    frame:SetScript("OnKeyDown", function(self, key)
+        if key == "ESCAPE" then
+            SetSafeEscapePropagate(self, false)
+            if onClose then
+                onClose()
+            else
+                self:Hide()
+            end
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0, function()
+                    AssertSafeEscapePropagation(self)
+                end)
+            end
+        else
+            SetSafeEscapePropagate(self, true)
+        end
+    end)
 end
 
 -------------------------------------------------------------------------------

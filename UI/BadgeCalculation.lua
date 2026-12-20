@@ -21,6 +21,7 @@ local VF = HA.VendorFilter
 local Constants = HA.Constants
 local excludedDecorItems = Constants.ExcludedDecorItems or {}
 local MPP = HA.MapPinProvider
+local L = HA.L
 
 -------------------------------------------------------------------------------
 -- Zone to Parent Map Mapping (delegated to MapPinProvider)
@@ -242,7 +243,7 @@ local function IsOwnershipExcluded(itemID, presentation)
 end
 
 -- True when the item has no source types other than vendor-like
--- (vendor/event/shop). Approximation of "this vendor-NPC is the only path."
+-- (vendor/event/shop/talebound). Approximation of "this vendor-NPC is the only path."
 -- Moved here from VendorMapPins.lua so BuildVendorStats' item
 -- loop can produce the "Vendor-only" count from the same population as
 -- collected/total/locked, instead of a second differently-filtered pass over
@@ -260,11 +261,18 @@ local function IsItemVendorOnly(itemID, sources)
     if not sources or #sources == 0 then return true end
     for _, src in ipairs(sources) do
         local normalizedType = SM.NormalizeSourceType and SM:NormalizeSourceType(src.type) or src.type
-        if normalizedType ~= "vendor" and normalizedType ~= "event" and normalizedType ~= "shop" then
+        if normalizedType ~= "vendor" and normalizedType ~= "event" and normalizedType ~= "shop"
+                and normalizedType ~= "talebound" then
             return false
         end
     end
     return true
+end
+
+-- The one per-ware test for "this character may be able to get it now": ownership is known and not yet held, and
+-- the shown availability is purchasable. Whether the wallet covers the price is judged afterwards.
+local function IsCanGetCandidate(_, _, owned, excluded, availabilityState)
+    return not excluded and not owned and availabilityState == "purchasable"
 end
 
 -- Per-vendor accumulator state, extracted out of BuildVendorStats so
@@ -283,6 +291,7 @@ local function NewVendorStatsAccum()
         provisionalUnverified = 0,
         hasAnyVerifiableRequirements = false,
         lockedBlockerCounts = {},
+        candidates = {},
     }
 end
 
@@ -304,13 +313,23 @@ local function AccumulateVendorItem(accum, itemID, vendor, sourceFilter)
     local matchesSourceFilter = presentation and presentation.matchesSourceFilter
         or (not presentation and ItemMatchesSourceFilter(itemID, sourceFilter))
 
-    -- Tested ahead of everything else in the branch, unlike the
-    -- `unobtainable` divert below — that one comes after isOwned because
-    -- ownership is knowable and wins, whereas here it is unknowable and
-    -- consulting it is the thing being ruled out. hasMatchingItems stays
-    -- false too: a housing-only vendor that claimed matching items would
-    -- read "known, empty, all collected" instead of unknown.
-    if matchesSourceFilter and IsOwnershipExcluded(itemID, presentation) then
+    -- Badge recounts are an aggregate per-vendor-item loop —
+    -- this no-presentation fallback must stay cache-only the same way
+    -- the primary presentation.isOwned path is (SourceManager's
+    -- "badge" context), or it reintroduces the per-item API burst.
+    local isOwned = presentation and presentation.isOwned
+    if not presentation then
+        isOwned = HA.CatalogStore:IsOwned(itemID) == true
+    end
+    local leftOut = matchesSourceFilter and HA.CatalogStore:LeftOutReason(itemID, vendor.npcID, isOwned)
+
+    -- The shared rule leaves out an unowned promotion ware and a ware whose
+    -- ownership the game does not report; an owned ware still counts, except
+    -- a housing kind Homestead cannot read at all.
+    -- hasMatchingItems stays false for a left-out unknown ware: a
+    -- housing-only vendor that claimed matching items would read "known,
+    -- empty, all collected" instead of unknown.
+    if leftOut == "unknown" then
         accum.excluded = accum.excluded + 1
     elseif matchesSourceFilter then
         accum.hasMatchingItems = true
@@ -326,15 +345,6 @@ local function AccumulateVendorItem(accum, itemID, vendor, sourceFilter)
         -- never contradicts the collected/total numbers next to it.
         local isVendorOnlyItem = IsItemVendorOnly(itemID, presentation and presentation.allSources)
 
-        -- Badge recounts are an aggregate per-vendor-item loop —
-        -- this no-presentation fallback must stay cache-only the same way
-        -- the primary presentation.isOwned path is (SourceManager's
-        -- "badge" context), or it reintroduces the per-item API burst.
-        local isOwned = presentation and presentation.isOwned
-        if not presentation and HA.CatalogStore and HA.CatalogStore.IsOwned then
-            isOwned = HA.CatalogStore:IsOwned(itemID) == true
-        end
-
         if isOwned then
             -- Owned items always count toward collected/total, even if
             -- the underlying requirement (e.g. a promotion) is also
@@ -344,9 +354,9 @@ local function AccumulateVendorItem(accum, itemID, vendor, sourceFilter)
             if isVendorOnlyItem then
                 accum.vendorOnly = accum.vendorOnly + 1
             end
-        elseif state == "unobtainable" then
-            -- Unowned unobtainable items
-            -- (promotion-gated, live or expired) are EXCLUDED from total
+        elseif leftOut == "promotion" then
+            -- Unowned promotion items
+            -- (live or expired) are EXCLUDED from total
             -- so collected/total can reach completion. This must be
             -- checked before the locked/purchasable split below.
             accum.unobtainable = accum.unobtainable + 1
@@ -354,6 +364,10 @@ local function AccumulateVendorItem(accum, itemID, vendor, sourceFilter)
             accum.total = accum.total + 1
             if isVendorOnlyItem then
                 accum.vendorOnly = accum.vendorOnly + 1
+            end
+
+            if IsCanGetCandidate(itemID, vendor, isOwned, false, presentation and presentation.availabilityState) then
+                accum.candidates[#accum.candidates + 1] = itemID
             end
 
             if isUnverified then
@@ -431,6 +445,7 @@ local function FinalizeVendorStatsAccum(accum)
         blockers = blockers,
         total = accum.total,
         vendorOnly = accum.vendorOnly,
+        candidates = accum.candidates,
     }
 end
 
@@ -494,6 +509,56 @@ function BadgeCalculation:PeekVendorStats(vendor, sourceFilter)
     return vendorStatsCache[cacheKey]
 end
 
+-- Before the collection can be read: a vendor's stats from the saved record, for the Decor Browser. Kept out of
+-- vendorStatsCache, which the map pins peek, so a pin keeps its placeholder. Wiped with it.
+local unreadStatsCache = {}
+function BadgeCalculation:UnreadVendorStats(vendor, sourceFilter)
+    if not vendor or not vendor.npcID then return UNKNOWN_VENDOR_STATS end
+    local key = BuildVendorFilterCacheKey(vendor, sourceFilter)
+    local stats = vendorStatsCache[key] or unreadStatsCache[key]
+    if not stats then
+        stats = BuildVendorStats(vendor, sourceFilter)
+        unreadStatsCache[key] = stats
+    end
+    return stats
+end
+
+-- Sorts ids in place into the vendor window's order: wares this character's scan placed first, then wares with a
+-- shipped slot, then the rest as listed.
+local function VendorOrder(vendor, ids)
+    local VD = HA.VendorData
+    if not (ids and ids[2] and vendor and vendor.npcID and VD and VD.GetOffers and VD.GetScannedVendorRecord) then
+        return ids
+    end
+    local scanned, record = {}, VD:GetScannedVendorRecord(vendor)
+    for _, row in ipairs(record and record.items or EMPTY_ITEM_IDS) do
+        local id, slot = row.itemID, row.merchantSlot
+        if id and slot and (not scanned[id] or slot < scanned[id]) then scanned[id] = slot end
+    end
+    local offers = VD:GetOffers(vendor.npcID) or EMPTY_ITEM_IDS
+    local keys = {}
+    for i, id in ipairs(ids) do
+        local offer, group, slot = offers[id], 3, 0
+        if scanned[id] then
+            group, slot = 1, scanned[id]
+        elseif offer and offer.merchantSlot then
+            group, slot = 2, offer.merchantSlot
+        end
+        keys[i] = { group, slot, i, id }
+    end
+    table.sort(keys, function(a, b)
+        if a[1] ~= b[1] then return a[1] < b[1] end
+        if a[2] ~= b[2] then return a[2] < b[2] end
+        return a[3] < b[3]
+    end)
+    for i, key in ipairs(keys) do ids[i] = key[4] end
+    return ids
+end
+
+function BadgeCalculation:VendorOrder(vendor, ids)
+    return VendorOrder(vendor, ids)
+end
+
 -- The wares that count toward a vendor's collected and total under the "all" filter, in the vendor's
 -- order: the wares the catalog store's rule counts (CatalogStore:LeftOutReason, the pins' rule read without the
 -- full item presentation). Second, the wares left out, in the same order: { promotion = unowned promotion
@@ -513,6 +578,7 @@ function BadgeCalculation:GetCountedItemIDs(vendor)
     local itemIDs = HA.VendorData:GetMergedItemIDs(vendor) or EMPTY_ITEM_IDS
     local left = { promotion = {}, unknown = {} }
     counted = HA.PerformanceTrace:Measure("vendor_counted_wares", #itemIDs, function()
+        VendorOrder(vendor, itemIDs)
         local out = {}
         for _, itemID in ipairs(itemIDs) do
             local reason = store:LeftOutReason(itemID, vendor.npcID)
@@ -677,12 +743,10 @@ end
 
 -- Format the tooltip summary line: "Collected: X/Y | Locked: Z".
 -- Adds the line directly to the given tooltip. Shared by all vendor/zone tooltips.
--- Optional unverified count shown on a second line when > 0.
-function BadgeCalculation.AddSummaryLine(tooltip, collected, total, locked, unverified)
+function BadgeCalculation.AddSummaryLine(tooltip, collected, total, locked)
     collected = collected or 0
     total = total or 0
     locked = locked or 0
-    unverified = unverified or 0
 
     if total == 0 then return end
 
@@ -697,10 +761,340 @@ function BadgeCalculation.AddSummaryLine(tooltip, collected, total, locked, unve
             collected, total
         ), 1, 1, 1)
     end
+end
 
-    if unverified > 0 then
-        tooltip:AddLine(string.format("(%d unverified)", unverified), 1.0, 0.82, 0.0)
+-------------------------------------------------------------------------------
+-- Wallet
+-------------------------------------------------------------------------------
+
+-- What this character carries, each key read once until reset or re-read: gold in copper, cur[id] (false without
+-- currency info), item[id] in bags and reagent bank as the merchant counts. The generation moves whenever a
+-- value changes, so a consumer that cached verdicts can tell.
+local wallet = { cur = {}, item = {} }
+local walletGen = 0
+local WALLET_NONE, WALLET_KINDS = {}, { currencies = "cur", items = "item" }
+
+local function Have(kind, id)
+    local n = wallet[kind][id]
+    if n == nil then
+        n = HA.SourceManager:GetWalletCount(kind, id)
+        wallet[kind][id] = n
     end
+    return n
+end
+
+-- Whether this currency (any currency when nil) has been read.
+function BadgeCalculation:WalletHasRead(currencyID)
+    if currencyID == nil then return next(wallet.cur) ~= nil end
+    return wallet.cur[currencyID] ~= nil
+end
+
+function BadgeCalculation:WalletGen()
+    return walletGen
+end
+
+function BadgeCalculation:WalletReset()
+    walletGen = walletGen + 1
+    wallet.gold = nil
+    wipe(wallet.cur)
+    wipe(wallet.item)
+end
+
+-- Re-reads the keys already held, in place: all of them, or only one kind ("gold", "cur" or "item"). Returns
+-- whether a value changed, and then moves the generation.
+function BadgeCalculation:WalletReread(kind)
+    local SM = HA.SourceManager
+    local changed = false
+    if wallet.gold and (kind == nil or kind == "gold") then
+        local gold = SM:GetWalletGold()
+        changed = gold ~= wallet.gold
+        wallet.gold = gold
+    end
+    for _, k in pairs(WALLET_KINDS) do
+        if kind == nil or kind == k then
+            local held = wallet[k]
+            for id, old in pairs(held) do
+                local n = SM:GetWalletCount(k, id)
+                held[id] = n
+                changed = changed or n ~= old
+            end
+        end
+    end
+    if changed then walletGen = walletGen + 1 end
+    return changed
+end
+
+-- "paid" when every part is checked and covered; "short" when a checked part isn't, which outweighs the rest;
+-- else "unknown": no part, or one with no id, no amount or no currency info. out gathers the short parts;
+-- onShort(currencyID) is told of each short currency part.
+function BadgeCalculation:WalletPayBundle(cost, out, onShort)
+    local parts, short, unknown = 0, false, false
+    local gold = cost.gold or 0
+    if gold > 0 then
+        wallet.gold = wallet.gold or HA.SourceManager:GetWalletGold()
+        parts, short = 1, wallet.gold < gold
+        if short and out then out.gold = gold end
+    end
+    for key, kind in pairs(WALLET_KINDS) do
+        for _, c in ipairs(cost[key] or WALLET_NONE) do
+            parts = parts + 1
+            local have = c.id and c.amount and Have(kind, c.id)
+            if not have then
+                unknown = true
+            elseif have < c.amount then
+                short = true
+                if onShort and kind == "cur" then onShort(c.id) end
+                if out then out[key] = out[key] or {} table.insert(out[key], c) end
+            end
+        end
+    end
+    if short then return "short" end
+    return (unknown or parts == 0) and "unknown" or "paid"
+end
+
+-- With alternatives: paid when any option is, short only when every option is, else unknown. The shared
+-- splitter says which options exist (an unresolved cost has none). onShort is only told on the second pass,
+-- when no option paid.
+function BadgeCalculation:WalletPay(cost, out, onShort)
+    if not cost then return "unknown" end
+    if not (cost.alternatives and cost.alternatives[1]) then return self:WalletPayBundle(cost, out, onShort) end
+    local views = HA.VendorData:SplitCostOptions(cost)
+    if not views then return "unknown" end
+    local paid, short = false, true
+    for _, view in ipairs(views) do
+        local verdict = self:WalletPayBundle(view)
+        paid = paid or verdict == "paid"
+        short = short and verdict == "short"
+    end
+    if paid then return "paid" end
+    if onShort then
+        for _, view in ipairs(views) do self:WalletPayBundle(view, nil, onShort) end
+    end
+    return short and "short" or "unknown"
+end
+
+local function GoldOnlyBundle(cost)
+    return (cost.gold or 0) > 0 and not (cost.currencies and cost.currencies[1])
+        and not (cost.items and cost.items[1])
+end
+
+-- The smallest gold-only option, or nil. With payable, only options this character can pay count (a single option always counts).
+function BadgeCalculation:LowGold(cost, payable)
+    if not cost then return nil end
+    if not (cost.alternatives and cost.alternatives[1]) then
+        return GoldOnlyBundle(cost) and cost.gold or nil
+    end
+    local low
+    for _, v in ipairs(HA.VendorData:SplitCostOptions(cost) or WALLET_NONE) do
+        if GoldOnlyBundle(v) and (not low or v.gold < low) and (not payable or self:WalletPayBundle(v) == "paid") then low = v.gold end
+    end
+    return low
+end
+
+-------------------------------------------------------------------------------
+-- Row Description
+--
+-- One description of a vendor or drop row for every window: the state, its words, the counts and the count
+-- text. It reads the saved ownership record only and writes nothing.
+-------------------------------------------------------------------------------
+
+-- The base colour of a row's count line: white for a count, grey for the words that stand in for one. The inline
+-- escapes colour the numbers only, so both windows draw the rest of the line in this colour.
+BadgeCalculation.COUNT_COLORS = { number = { 1, 1, 1 }, words = { 0.5, 0.5, 0.5 } }
+
+BadgeCalculation.ROW_WORDS = {
+    faction = L["%s only"], idle = L["Not Active"], counting = L["Counting…"],
+    allDone = "", some = L["%d can get now"], live = L["Active Now"],
+}
+
+local FACTION_NAMES = { Alliance = L["Alliance"], Horde = L["Horde"] }
+
+-- The words for a row state; "" for nil. faction takes the faction name and some takes the count.
+function BadgeCalculation.StateWords(state, arg)
+    local words = state and BadgeCalculation.ROW_WORDS[state]
+    if not words then return "" end
+    if state == "faction" or state == "some" then return words:format(arg) end
+    return words
+end
+
+-- "Alliance", "Horde" or both, for a vendor this character can use at none of its positions; nil when it can
+-- use one.
+function BadgeCalculation:FactionLabel(vendor)
+    local usable, a, b = VF.CanUseVendor(vendor)
+    if usable then return nil end
+    a = FACTION_NAMES[a] or a
+    return b and L["%s, %s"]:format(a, FACTION_NAMES[b] or b) or a
+end
+
+-- A vendor that is not hidden by its NPC and not confirmed to sell no decor.
+function BadgeCalculation:IsListedVendor(vendor)
+    if not vendor then return false end
+    return not HA.VendorData:IsVendorHiddenByNpcID(vendor.npcID) and not VF.IsConfirmedNoDecor(vendor)
+end
+
+-- Whether a vendor scan's record can change what the vendor lists show: any record with housing, or a vendor in
+-- the shipped data.
+function BadgeCalculation:ScanMatters(record)
+    if type(record) ~= "table" or record.hasHousing then return true end
+    return HA.VendorData:GetVendor(record.npcID) ~= nil
+end
+
+-- A listed vendor that is selling now: a holiday vendor in its season, an Endeavor vendor while its theme runs.
+function BadgeCalculation:VendorOnSale(vendor)
+    return self:IsListedVendor(vendor) and HA.VendorData:IsVendorSellingNow(vendor)
+end
+
+-- Why a ware cannot be had at a vendor, before ownership: "idle" when the vendor is not selling, "faction" when
+-- this character can use it at no position, else the availability state itself. availabilityState is an
+-- already-read value for the last step.
+function BadgeCalculation:WareState(itemID, vendor, availabilityState)
+    if not self:VendorOnSale(vendor) then return "idle" end
+    if not VF.CanUseVendor(vendor) then return "faction" end
+    return availabilityState or HA.SourceManager:GetVendorItemAvailabilityState(itemID, vendor.npcID, true)
+end
+
+local WARE_PAY = { paid = "can", short = "short", unknown = "unpriced" }
+
+-- One ware at one vendor from the saved record: "unknown", "owned", "promotion", the state WareState gives, or
+-- for a purchasable ware "can", "short" or "unpriced" by the wallet.
+function BadgeCalculation:WareVerdict(itemID, vendor)
+    local store = HA.CatalogStore
+    if store:IsOwnershipUnreported(itemID) then return "unknown" end
+    if store:IsOwned(itemID) == true then return "owned" end
+    if store:LeftOutReason(itemID, vendor.npcID, false) == "promotion" then return "promotion" end
+    local state = self:WareState(itemID, vendor)
+    if not IsCanGetCandidate(itemID, vendor, false, false, state) then
+        return state == "unobtainable" and "promotion" or state
+    end
+    local cost = HA.SourceManager:GetVendorItemCost(itemID, vendor)
+    return WARE_PAY[self:WalletPay(cost)]
+end
+
+-- Per stats table: each candidate's cost, resolved once, and the paid count with the wallet generation it was
+-- counted at. Kept beside the stats so a stats table is never written to.
+local canGetMemo = setmetatable({}, { __mode = "k" })
+
+-- How many of a vendor's counted wares under the filter this character can get now. nil while the stats are
+-- cold under peek. Peek "unread" builds the stats from the saved record, outside the map pins' cache, and is never nil.
+function BadgeCalculation:VendorCanGet(vendor, filter, peek)
+    if not vendor or not vendor.npcID then return 0 end
+    if not self:VendorOnSale(vendor) or not VF.CanUseVendor(vendor) then return 0 end
+    filter = filter or "all"
+    local stats
+    if peek == "unread" then stats = self:UnreadVendorStats(vendor, filter)
+    elseif peek then
+        stats = self:PeekVendorStats(vendor, filter)
+        if not stats then return nil end
+    else
+        stats = self:GetVendorStats(vendor, filter)
+    end
+    local candidates = stats.candidates
+    if not candidates or not candidates[1] then return 0 end
+
+    local gen = walletGen
+    local memo = canGetMemo[stats]
+    if memo and memo.gen == gen then return memo.can end
+    if not memo then
+        local SM = HA.SourceManager
+        local costs = {}
+        for i, itemID in ipairs(candidates) do
+            costs[i] = SM:GetVendorItemCost(itemID, vendor) or false
+        end
+        memo = { costs = costs }
+        canGetMemo[stats] = memo
+    end
+    local can = 0
+    for i = 1, #candidates do
+        if self:WalletPay(memo.costs[i] or nil) == "paid" then can = can + 1 end
+    end
+    memo.gen, memo.can = walletGen, can
+    return can
+end
+
+-- Why a row with nothing counted says so.
+local function EmptyText(filter, allTotal, leftUnknown, leftPromotion)
+    if filter ~= "all" and allTotal > 0 then return L["Nothing to show here."] end
+    if leftUnknown then return L["Collection unknown"] end
+    if leftPromotion then return L["Promotion"] end
+    return L["No decor"]
+end
+
+-- The state of a vendor row, first match wins.
+local function VendorState(self, vendor, readState, known, total, collected, canGet)
+    local label = self:FactionLabel(vendor)
+    if label then return "faction", label end
+    if not self:VendorOnSale(vendor) then return "idle" end
+    if readState == "counting" then return "counting" end
+    if known and total > 0 and collected == total then return "allDone" end
+    if canGet > 0 then return "some", canGet end
+    local VD = HA.VendorData
+    local event = VD:GetHolidayEvent(vendor.npcID)
+    if (event and HA.CalendarDetector and HA.CalendarDetector:IsHolidayActive(event) == true)
+        or VD:IsEndeavorVendorActive(vendor) == true then
+        return "live"
+    end
+end
+
+local NO_OPTIONS = {}
+
+-- One row's description. subject is { vendor = record } or { records = { { itemID = n }, ... }, kind = "drops" }.
+-- options: filter (counting filter, default "all"), readState (the catalog read state, default "ready"; counts
+-- are known only when ready) and peek (vendor stats from the cache only; a cold vendor reports cold = true;
+-- "unread" builds them from the saved record, outside the map pins' cache, and is never cold).
+-- Returns a fresh table: state, stateArg, words, collected (nil when counts are not known), total, locked,
+-- canGet, empty, countText, countColor, cold.
+function BadgeCalculation:DescribeRow(subject, options)
+    options = options or NO_OPTIONS
+    local filter = NormalizeSourceFilter(options.filter)
+    local readState = options.readState or "ready"
+    local peek = options.peek
+    local vendor, records = subject.vendor, subject.records
+    local row = { locked = 0, canGet = 0, cold = false }
+
+    local stats, counted, left
+    local known = readState == "ready"
+    if vendor then
+        counted, left = self:GetCountedItemIDs(vendor)
+        if known and peek == "unread" then stats = self:UnreadVendorStats(vendor, filter)
+        elseif known then
+            if peek then stats = self:PeekVendorStats(vendor, filter) else stats = GetVendorStats(vendor, filter) end
+            if not stats then row.cold, known = true, false end
+        end
+    elseif known then
+        stats = self:GetDropGroupStats(records)
+    end
+
+    if known then
+        row.collected, row.total, row.locked = stats.collected or 0, stats.total or 0, stats.locked or 0
+        if vendor then row.canGet = self:VendorCanGet(vendor, filter, peek) or 0 end
+    else
+        row.total = vendor and #counted or #records
+    end
+    row.empty = row.total == 0
+    row.countColor = row.empty and BadgeCalculation.COUNT_COLORS.words or BadgeCalculation.COUNT_COLORS.number
+
+    if vendor then
+        row.state, row.stateArg = VendorState(self, vendor, readState, known, row.total, row.collected, row.canGet)
+    elseif readState == "counting" then
+        row.state = "counting"
+    elseif known and row.total > 0 and row.collected == row.total then
+        row.state = "allDone"
+    end
+    row.words = self.StateWords(row.state, row.stateArg)
+
+    if row.empty then
+        if vendor then
+            row.countText = EmptyText(filter, #counted, left and left.unknown[1],
+                left and left.promotion[1])
+        else
+            row.countText = EmptyText("all", 0, known and stats.excluded > 0, known and stats.unobtainable > 0)
+        end
+    elseif not known then
+        row.countText = L["%d decor"]:format(row.total)
+    else
+        row.countText = self.FormatCountText(row.collected, row.total, row.locked)
+    end
+    return row
 end
 
 -------------------------------------------------------------------------------
@@ -723,6 +1117,7 @@ end
 function BadgeCalculation:InvalidateAllCaches()
     vendorStatsCacheGeneration = vendorStatsCacheGeneration + 1
     wipe(vendorStatsCache)
+    wipe(unreadStatsCache)
     wipe(countedWaresCache)
     wipe(dropGroupStatsCache)
     self:InvalidateBadgeCache()
@@ -747,6 +1142,11 @@ function BadgeCalculation:InvalidateVendorCache(npcID)
                 vendorStatsCache[key] = nil
             end
         end
+        for key in pairs(unreadStatsCache) do
+            if type(key) == "string" and key:sub(1, #prefix) == prefix then
+                unreadStatsCache[key] = nil
+            end
+        end
         for key in pairs(countedWaresCache) do
             if key:sub(1, #prefix) == prefix then
                 countedWaresCache[key] = nil
@@ -763,6 +1163,7 @@ end
 function BadgeCalculation:GetDebugCacheTables()
     return {
         vendorStatsCache = vendorStatsCache,
+        unreadStatsCache = unreadStatsCache,
         countedWaresCache = countedWaresCache,
         dropGroupStatsCache = dropGroupStatsCache,
         cachedZoneBadges = cachedZoneBadges,
@@ -778,7 +1179,8 @@ end
 
 -- Adds one countable vendor to zoneCounts[zoneMapID], creating the entry on
 -- first use. Shared by the continent zone badges and the child-map badges.
-local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter, isOpposite)
+-- oppositeFaction: the faction an opposite-faction spot serves, nil otherwise.
+local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter, oppositeFaction)
     local entry = zoneCounts[zoneMapID]
     if not entry then
         local mapInfo = C_Map.GetMapInfo(zoneMapID)
@@ -811,12 +1213,10 @@ local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter
     if (stats.total or 0) > 0 then
         entry.vendorCount = entry.vendorCount + 1
 
-        if isOpposite then
+        if oppositeFaction then
             entry.oppositeFactionCount = entry.oppositeFactionCount + 1
-            -- Track the opposite faction for this zone
-            if vendor.faction then
-                entry.dominantFaction = vendor.faction
-            end
+            -- A "Neutral" vendor in a faction zone serves that zone's faction.
+            entry.dominantFaction = oppositeFaction
         end
 
         local hasUncollectedState = stats.hasUncollectedState
@@ -840,6 +1240,14 @@ local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter
     end
 end
 
+local function NewLocationContribution(seen, vendor, mapID)
+    if not vendor.locations then return true end
+    local key = vendor.npcID .. ":" .. mapID
+    if seen[key] then return false end
+    seen[key] = true
+    return true
+end
+
 function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
     sourceFilter = NormalizeSourceFilter(sourceFilter)
     local cacheKey = tostring(continentMapID) .. "|" .. sourceFilter .. "|" .. GetAvailabilityDateStamp()
@@ -848,7 +1256,8 @@ function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
     local zoneCounts = {}
     if not HA.VendorData then return zoneCounts end
 
-    local allVendors = HA.VendorData:GetAllVendors()
+    local allVendors = HA.VendorData:GetAllVendors(nil, true)
+    local seen = {}
     local showOpposite = VF.ShouldShowOppositeFaction()
 
     for _, vendor in ipairs(allVendors) do
@@ -863,12 +1272,14 @@ function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
                 local continent = BadgeCalculation.GetContinentForZone(zoneMapID)
 
                 if continent == continentMapID then
-                    local canAccess = VF.CanAccessVendor(vendor)
-                    local isOpposite = VF.IsOppositeFaction(vendor)
+                    local spot = HA.VendorData:GetUsableSpot(vendor)
+                    local canAccess = VF.CanAccessVendor(spot)
+                    local isOpposite = VF.IsOppositeFaction(spot)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
-                    if canAccess or (isOpposite and showOpposite) then
-                        AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter, isOpposite)
+                    if (canAccess or (isOpposite and showOpposite)) and NewLocationContribution(seen, vendor, zoneMapID) then
+                        AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter,
+                            isOpposite and VF.GetEffectiveFaction(spot) or nil)
                     end
                 end
             end
@@ -926,7 +1337,8 @@ function BadgeCalculation:GetChildMapVendorCounts(viewMapID, sourceFilter)
 
     local showOpposite = VF.ShouldShowOppositeFaction()
 
-    for _, vendor in ipairs(HA.VendorData:GetAllVendors()) do
+    local seen = {}
+    for _, vendor in ipairs(HA.VendorData:GetAllVendors(nil, true)) do
         if ShouldIncludeVendorInBadgeCounts(vendor)
                 and not VF.ShouldHideVendor(vendor) then
             local coords, mapID = VF.GetBestVendorCoordinates(vendor)
@@ -935,10 +1347,12 @@ function BadgeCalculation:GetChildMapVendorCounts(viewMapID, sourceFilter)
             if coords and mapID and not pinned[mapID] and not pinned[vendor.mapID] then
                 local childMapID = GetDirectChildOf(viewMapID, vendor.badgeMapID or mapID)
                 if childMapID then
-                    local canAccess = VF.CanAccessVendor(vendor)
-                    local isOpposite = VF.IsOppositeFaction(vendor)
-                    if canAccess or (isOpposite and showOpposite) then
-                        AddVendorToZoneCounts(childCounts, childMapID, vendor, sourceFilter, isOpposite)
+                    local spot = HA.VendorData:GetUsableSpot(vendor)
+                    local canAccess = VF.CanAccessVendor(spot)
+                    local isOpposite = VF.IsOppositeFaction(spot)
+                    if (canAccess or (isOpposite and showOpposite)) and NewLocationContribution(seen, vendor, childMapID) then
+                        AddVendorToZoneCounts(childCounts, childMapID, vendor, sourceFilter,
+                            isOpposite and VF.GetEffectiveFaction(spot) or nil)
                     end
                 end
             end
@@ -986,25 +1400,29 @@ function BadgeCalculation:GetContinentVendorCounts(sourceFilter)
     local continentCounts = {}
     if not HA.VendorData then return continentCounts end
 
-    local allVendors = HA.VendorData:GetAllVendors()
+    local allVendors = HA.VendorData:GetAllVendors(nil, true)
+    local seen = {}
     local showOpposite = VF.ShouldShowOppositeFaction()
 
     for _, vendor in ipairs(allVendors) do
         if ShouldIncludeVendorInBadgeCounts(vendor)
                 and not VF.ShouldHideVendor(vendor) then
-            -- Get best coordinates (scanned preferred over static)
-            local coords, zoneMapID = VF.GetBestVendorCoordinates(vendor)
+            -- Same zone the zone badges count it under (badgeMapID, roll-up).
+            local coords, zoneMapID = BadgeCalculation.GetVendorBadgeZone(vendor)
 
             -- Only count vendors with valid coordinates
             if coords and zoneMapID then
                 local continentMapID = BadgeCalculation.GetContinentForZone(zoneMapID)
 
                 if continentMapID then
-                    local canAccess = VF.CanAccessVendor(vendor)
-                    local isOpposite = VF.IsOppositeFaction(vendor)
+                    local spot = HA.VendorData:GetUsableSpot(vendor)
+                    local canAccess = VF.CanAccessVendor(spot)
+                    local isOpposite = VF.IsOppositeFaction(spot)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
-                    if canAccess or (isOpposite and showOpposite) then
+                    local rollup = BadgeCalculation.continentMergesInto[continentMapID]
+                        or BadgeCalculation.continentZoneBadgesOnParent[continentMapID] or continentMapID
+                    if (canAccess or (isOpposite and showOpposite)) and NewLocationContribution(seen, vendor, rollup) then
                         if not continentCounts[continentMapID] then
                             local mapInfo = C_Map.GetMapInfo(continentMapID)
                             continentCounts[continentMapID] = {
@@ -1590,6 +2008,12 @@ end)
 
 if HA.Events then
     HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", function()
+        BadgeCalculation:InvalidateAllCaches()
+    end)
+
+    -- An Endeavor vendor's wares read as not selling until the running theme is known, and the stats keep
+    -- the can-get candidates found at build time, so they are rebuilt when the theme changes.
+    HA.Events:RegisterCallback("ACTIVE_ENDEAVOR_CHANGED", function()
         BadgeCalculation:InvalidateAllCaches()
     end)
 

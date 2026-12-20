@@ -68,6 +68,7 @@ local BADGE_PADDING = 2
 local ATLAS_SIZE_OVERRIDE = {
     [SourceBadgeAtlas.profession] = 30,
     [SourceBadgeAtlas.drop] = 30,
+    [SourceBadgeAtlas.talebound] = 30,
 }
 
 -- Accessibility glow colors: {r, g, b, alpha}
@@ -554,9 +555,6 @@ UpdateEntryOverlay = function(entryFrame)
     -- rebind to an already-seen item costs a lookup, not a re-resolve.
     local verdict = itemVerdictCache[itemID]
     if not verdict then
-        -- Resolve sourceText once (frame entryInfo → API fallback) for badge + glow
-        local sourceText = ResolveSourceText(entryInfo, itemID)
-
         -- Badge: look up source atlas (static data first, then sourceText).
         -- Every item with a treasure sourceText also
         -- carries a vendor/profession source Blizzard's catalog API resolves
@@ -570,19 +568,28 @@ UpdateEntryOverlay = function(entryFrame)
         -- only applies when the static lookup comes back empty.
         local presentation = GetCatalogPresentation(itemID)
         local staticAtlas = GetSourceBadgeAtlas(itemID, presentation)
-        local parsedSources = ParseSourceTextBlocks(sourceText)
-        local fallbackAtlas = GetSourceBadgeFromSourceText(sourceText, parsedSources)
         local isOwned = presentation and presentation.catalogGlowState == "owned"
 
-        local atlas
-        if not isOwned and SourceTextHasTreasureSource(parsedSources) then
-            atlas = SourceBadgeAtlas.treasure
+        local atlas, glowState
+        if isOwned and staticAtlas then
+            -- An owned item with a static badge is fully decided: the source
+            -- text could only change the badge of an unowned item or stand in
+            -- for a missing static one, so it is neither fetched nor parsed.
+            atlas = staticAtlas
+            glowState = "owned"
         else
-            atlas = staticAtlas or fallbackAtlas
-        end
+            -- Resolve sourceText once (frame entryInfo → API fallback) for badge + glow
+            local sourceText = ResolveSourceText(entryInfo, itemID)
+            local parsedSources = ParseSourceTextBlocks(sourceText)
+            if not isOwned and SourceTextHasTreasureSource(parsedSources) then
+                atlas = SourceBadgeAtlas.treasure
+            else
+                atlas = staticAtlas or GetSourceBadgeFromSourceText(sourceText, parsedSources)
+            end
 
-        -- Glow: determine accessibility state
-        local glowState = GetAccessibilityState(itemID, sourceText, presentation)
+            -- Glow: determine accessibility state
+            glowState = GetAccessibilityState(itemID, sourceText, presentation)
+        end
 
         verdict = {atlas or false, glowState or false}
         itemVerdictCache[itemID] = verdict
@@ -634,7 +641,8 @@ end
 -- rebound by the ScrollBox while closed otherwise never repaints).
 local function RepaintKnownFrames()
     for entryFrame in pairs(hookedFrames) do
-        if entryFrame:IsShown() then
+        -- IsVisible, not IsShown: a frame shown inside a hidden tab is not on screen.
+        if entryFrame:IsVisible() then
             UpdateEntryOverlay(entryFrame)
         end
     end
@@ -704,7 +712,7 @@ end
 --     broadcasting version would restart the badge prewarm on every vendor
 --     visit — an over-invalidation). It announces VENDOR_SCANNED
 --     instead, which is why that is wired below.
---   * The /hs clear* commands wipe the memo through ScanPersistence's
+--   * The developer-tool data clears wipe the memo through ScanPersistence's
 --     RefreshMapPins. That one now uses the broadcasting variant, so it
 --     arrives as SOURCE_CACHES_INVALIDATED and needs no separate wiring here.
 --
@@ -722,33 +730,42 @@ end
 -- module's internals to save three table wipes on a path where the catalog is
 -- almost always closed (RefreshVisibleOverlays skips the repaint entirely
 -- then). Getting such a gate wrong reintroduces precisely the staleness above.
-if HA.Events then
-    HA.Events:RegisterCallback("OWNERSHIP_UPDATED", RefreshVisibleOverlays)
-    HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", RefreshAvailabilityOverlays)
-    HA.Events:RegisterCallback("VENDOR_SCANNED", RefreshVisibleOverlays)
-    HA.Events:RegisterCallback("ACTIVE_ENDEAVOR_CHANGED", RefreshAvailabilityOverlays)
-end
+if not HA.__collisionStandDown then
+    if HA.Events then
+        HA.Events:RegisterCallback("OWNERSHIP_UPDATED", RefreshVisibleOverlays)
+        HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", RefreshAvailabilityOverlays)
+        HA.Events:RegisterCallback("VENDOR_SCANNED", RefreshVisibleOverlays)
+        HA.Events:RegisterCallback("ACTIVE_ENDEAVOR_CHANGED", RefreshAvailabilityOverlays)
+        -- An owned item with no saved record reads live, and a cold catalog's live
+        -- read is a stale zero. When the catalog turns warm nothing else may fire,
+        -- so repaint then (once or twice a session; the repaint is idempotent).
+        HA.Events:RegisterCallback("HS_CATALOG_TRUE_WARM", RefreshVisibleOverlays)
+    end
 
--- Not wired, and not an oversight: CatalogStore:SetSources (the sourceText
--- parse pipeline) fires CATALOG_ITEM_UPDATED rather than any of the above, so
--- a fresh parse can lag this cache. That lag is pre-existing and deferred with
--- rationale in SourceManager.lua's allSourcesCache note — the memo
--- there has the same gap — and useParsedSources defaults false.
+    -- Not wired, and not an oversight: CatalogStore:SetSources (the sourceText
+    -- parse pipeline) fires CATALOG_ITEM_UPDATED rather than any of the above, so
+    -- a fresh parse can lag this cache until the next repaint trigger above. That
+    -- lag is pre-existing and is this cache's alone: SourceManager drops the
+    -- written item's source list at the write. useParsedSources defaults false.
 
--- Register external refresher so Overlay:RefreshAll() also updates catalog overlays
-if HA.Overlay then
-    HA.Overlay:RegisterExternalRefresher("catalogBadges", RefreshVisibleOverlays)
-end
+    -- Register external refresher so a full Overlay:RefreshAll() also updates
+    -- catalog overlays. Scoped "full": the ownership pass is already covered by
+    -- the OWNERSHIP_UPDATED subscription above, and the badges do not depend on
+    -- the bag icon size or anchor.
+    if HA.Overlay then
+        HA.Overlay:RegisterExternalRefresher("catalogBadges", RefreshVisibleOverlays, "full")
+    end
 
--------------------------------------------------------------------------------
--- Deferred Initialization
--------------------------------------------------------------------------------
+    ---------------------------------------------------------------------------
+    -- Deferred Initialization
+    ---------------------------------------------------------------------------
 
-if C_AddOns.IsAddOnLoaded("Blizzard_HousingDashboard") then
-    OnHousingDashboardLoaded()
-else
-    local eventUtil = _G and _G.EventUtil
-    if eventUtil and eventUtil.ContinueOnAddOnLoaded then
-        eventUtil.ContinueOnAddOnLoaded("Blizzard_HousingDashboard", OnHousingDashboardLoaded)
+    if C_AddOns.IsAddOnLoaded("Blizzard_HousingDashboard") then
+        OnHousingDashboardLoaded()
+    else
+        local eventUtil = _G and _G.EventUtil
+        if eventUtil and eventUtil.ContinueOnAddOnLoaded then
+            eventUtil.ContinueOnAddOnLoaded("Blizzard_HousingDashboard", OnHousingDashboardLoaded)
+        end
     end
 end

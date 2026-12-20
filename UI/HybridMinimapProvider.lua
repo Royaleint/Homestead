@@ -30,10 +30,6 @@ local PinFrameFactory = HA.PinFrameFactory
 local FPU = HA.FramePoolUtils
 
 local ipairs = ipairs
-local math_max = math.max
-local format = string.format
-
-local BoolToKey = FPU.BoolToKey
 
 local AcquirePooledFrame = FPU.AcquirePooledFrame
 local ReleasePooledFrame = FPU.ReleasePooledFrame
@@ -47,14 +43,12 @@ local refreshPending = false
 
 -------------------------------------------------------------------------------
 -- Plain-frame HybridMinimap wrappers.
--- Mirrors UI/MapPinProvider.lua's proven world-map technique (own tables --
--- never shared with MapPinProvider's, since the world map and HybridMinimap
+-- Mirrors UI/MapPinProvider.lua's proven world-map technique (own pool
+-- instance -- never shared with MapPinProvider's, since the world map and HybridMinimap
 -- can both be showing at the same time and must not fight over pooled
 -- frames).
 -------------------------------------------------------------------------------
 
-local nativePins = {}      -- active wrapper frames
-local nativePinPool = {}   -- recycled wrapper frames
 local vendorFramePool = {} -- HA.FramePoolUtils bucket table, keyed by faction
 local activeVendorFrames = {}
 
@@ -77,156 +71,55 @@ local function GetCanvasAndContainer()
     return canvas, container
 end
 
-local function AcquireNativePin()
-    local canvas, container = GetCanvasAndContainer()
-    if not canvas or not container then return nil end
-
-    local wrapper = table.remove(nativePinPool)
-    if not wrapper then
-        wrapper = CreateFrame("Frame", nil, canvas)
-    end
-    wrapper:SetParent(canvas)
-    if wrapper.SetIgnoreParentScale then
-        wrapper:SetIgnoreParentScale(false)
-    end
-    local canvasEffectiveScale = canvas:GetEffectiveScale() or 1
-    local uiEffectiveScale = UIParent:GetEffectiveScale() or 1
-    if canvasEffectiveScale > 0 then
-        wrapper:SetScale(uiEffectiveScale / canvasEffectiveScale)
-    else
-        wrapper:SetScale(1)
-    end
-
-    -- Strata/level: inherit the canvas's own strata (no explicit
-    -- SetFrameStrata call -- CreateFrame's default child behavior) and set
-    -- the level relative to the canvas's own live level, re-read on every
-    -- acquire since wrapper frames are pooled/reparented. HybridMinimap is
-    -- frameStrata="BACKGROUND"/fixedFrameStrata="true" and MapCanvas is
-    -- useParentLevel="true" (Blizzard_HybridMinimap.xml:5,25) -- Blizzard
-    -- deliberately keeps this whole cluster under the minimap's own UI, so
-    -- copying MapPinProvider's world-map-tuned MEDIUM/2023 constant here
-    -- would put pins above border art and cluster elements it has no
-    -- business outranking. HybridMinimap has no comparable native pin
-    -- content at the plain-frame layer to outrank either way (its own
-    -- content goes through the separate, managed
-    -- GetPinFrameLevelsManager() system this module never touches).
+-- Strata/level: inherit the canvas's own strata (no explicit
+-- SetFrameStrata call -- CreateFrame's default child behavior) and set
+-- the level relative to the canvas's own live level, re-read on every
+-- acquire since wrapper frames are pooled/reparented. HybridMinimap is
+-- frameStrata="BACKGROUND"/fixedFrameStrata="true" and MapCanvas is
+-- useParentLevel="true" (Blizzard_HybridMinimap.xml:5,25) -- Blizzard
+-- deliberately keeps this whole cluster under the minimap's own UI, so
+-- copying MapPinProvider's world-map-tuned MEDIUM/2023 constant here
+-- would put pins above border art and cluster elements it has no
+-- business outranking. HybridMinimap has no comparable native pin
+-- content at the plain-frame layer to outrank either way (its own
+-- content goes through the separate, managed
+-- GetPinFrameLevelsManager() system this module never touches).
+local function ApplyHybridLayer(wrapper, canvas)
     local canvasLevel = canvas:GetFrameLevel() or 0
     wrapper:SetFrameLevel(canvasLevel + 1)
-
-    wrapper:Show()
-    nativePins[#nativePins + 1] = wrapper
-    return wrapper
 end
 
-local function PositionWrapper(wrapper, normX, normY)
-    local canvas = wrapper:GetParent()
-    if not canvas then
-        wrapper:Hide()
-        return false
-    end
-    local width = canvas:GetWidth()
-    local height = canvas:GetHeight()
-    if not width or not height or width <= 0 or height <= 0 then
-        wrapper:Hide()
-        return false
-    end
-    local pinScale = wrapper:GetScale()
-    if not pinScale or pinScale <= 0 then pinScale = 1 end
-    wrapper:ClearAllPoints()
-    wrapper:SetPoint("CENTER", canvas, "TOPLEFT",
-        (width * normX) / pinScale,
-        -(height * normY) / pinScale)
-    wrapper:Show()
-    return true
-end
-
-local function ReleaseAllNativePins()
-    for i = #nativePins, 1, -1 do
-        local wrapper = nativePins[i]
-        if wrapper.icon then
-            wrapper.icon:Hide()
-            wrapper.icon:SetParent(UIParent)
-            wrapper.icon:ClearAllPoints()
-            wrapper.icon = nil
-        end
-        wrapper:Hide()
-        wrapper:ClearAllPoints()
-        wrapper:SetParent(UIParent)
-        nativePinPool[#nativePinPool + 1] = wrapper
-        nativePins[i] = nil
-    end
-end
-
--- Place a plain-frame HybridMinimap pin. Same technique as
--- MapPinProvider.PlaceNativePin (verbatim math): the wrapper is the thing
--- anchored to the canvas's (x, y) via normalized coordinates and scale
--- counter-normalized to real screen pixels; the content frame (the vendor
--- icon) is reparented onto it so hover/click hit-rects track the icon.
-local function PlaceNativePin(frame, x, y, iconOffsetX, iconOffsetY)
-    local wrapper = AcquireNativePin()
-    if not wrapper then return nil end
-
-    local iconW = frame and frame.GetWidth and frame:GetWidth() or 1
-    local iconH = frame and frame.GetHeight and frame:GetHeight() or 1
-    local iconScale = frame and frame.GetScale and frame:GetScale() or 1
-    wrapper:SetSize(math_max(1, iconW * iconScale), math_max(1, iconH * iconScale))
-
-    wrapper.icon = frame
-    frame:SetParent(wrapper)
-    frame:ClearAllPoints()
-    frame:SetPoint("CENTER", wrapper, "CENTER", iconOffsetX or 0, iconOffsetY or 0)
-    if frame.SetFrameStrata then frame:SetFrameStrata(wrapper:GetFrameStrata()) end
-    if frame.SetFrameLevel then frame:SetFrameLevel(wrapper:GetFrameLevel() + 1) end
-    frame:Show()
-
-    PositionWrapper(wrapper, x, y)
-    return wrapper
-end
+-- Norm coords are kept even when the canvas has no size yet, so a later
+-- restyle can place the pin.
+local wrapperPool = FPU.NewCanvasWrapperPool({
+    getCanvas = GetCanvasAndContainer,
+    applyLayer = ApplyHybridLayer,
+    storeNormBeforeSizeCheck = true,
+})
+local nativePins = wrapperPool.active
 
 -------------------------------------------------------------------------------
 -- Vendor pin frame pool
 -------------------------------------------------------------------------------
 
--- Mirrors HomesteadWorldMapProvider.lua's GetVendorFramePoolKey exactly (same
--- shape, same fix history): PinFrameFactory:CreateVendorPinFrame bakes icon
--- size, color, and the professionShop gold tint into the frame permanently
--- at creation time, and this module does a full release-then-reacquire pass
--- every refresh (DoRefresh), never an in-place restyle -- so any of those
--- properties left out of the key means a style change (or a vendorType
--- mismatch on frame reuse) sticks on already-live frames until /reload,
--- with nothing to flush the stale ones. Faction/vendorType join the key for
--- the same reason PinFrameFactory bakes them in.
-local function BuildVendorPinStyleKey()
-    local size = PinFrameFactory:GetPinIconSize()
-    local isCustom = PinFrameFactory:IsCustomPinColor()
-    local r, g, b = PinFrameFactory:GetPinColor()
-    return format("ws%d|c%s|%.3f|%.3f|%.3f", size, BoolToKey(isCustom), r, g, b)
-end
+-- One bucket: every vendor pin frame is built the same way. Size, colour,
+-- faction and vendor type are style, set by PinFrameFactory:ApplyWorldPinStyle
+-- each time a frame is handed out (the same rule the world map pools follow),
+-- so a style change reuses pooled frames instead of stranding them.
+local VENDOR_POOL_KEY = "vendor"
 
-local function GetVendorFramePoolKey(entry)
-    local factionKey = "neutral"
-    if entry.isOppositeFaction and entry.vendor and entry.vendor.faction then
-        factionKey = entry.vendor.faction
-    end
-
-    local vendorTypeKey = (entry.vendor and entry.vendor.vendorType) or "none"
-
-    return format("%s|o%s|f%s|vt%s",
-        BuildVendorPinStyleKey(),
-        BoolToKey(entry.isOppositeFaction),
-        factionKey,
-        vendorTypeKey)
+local function CreateVendorFrame(entry)
+    return PinFrameFactory:CreateVendorPinFrame(entry.vendor, entry.isOppositeFaction, "all")
 end
 
 local function AcquireVendorFrame(entry)
-    local poolKey = GetVendorFramePoolKey(entry)
-    local frame = AcquirePooledFrame(vendorFramePool, poolKey, function()
-        return PinFrameFactory:CreateVendorPinFrame(entry.vendor, entry.isOppositeFaction)
-    end)
+    local frame = AcquirePooledFrame(vendorFramePool, VENDOR_POOL_KEY, CreateVendorFrame, entry)
     frame.vendor = entry.vendor
     frame.isOppositeFaction = entry.isOppositeFaction
+    -- Style first: the count text is sized from the frame.
+    PinFrameFactory:ApplyWorldPinStyle(frame)
     if PinFrameFactory.RefreshVendorPinCount then
-        PinFrameFactory:RefreshVendorPinCount(frame, entry.vendor)
+        PinFrameFactory:RefreshVendorPinCount(frame, entry.vendor, nil, "all")
     end
     return frame
 end
@@ -245,17 +138,58 @@ function Provider:RenderEntries(vendorPins)
     for _, entry in ipairs(vendorPins) do
         local frame = AcquireVendorFrame(entry)
         if frame then
-            PlaceNativePin(frame, entry.x, entry.y, entry.nudgeX, entry.nudgeY)
+            wrapperPool.Place(frame, entry.x, entry.y, entry.nudgeX, entry.nudgeY)
             activeVendorFrames[#activeVendorFrames + 1] = frame
         end
     end
 end
 
+-- A tooltip left on a released pin would outlive it; close it only when it
+-- belongs to one of these pins, so a world map pin tooltip stays open.
+local function CloseTooltipOnActivePins()
+    local VMP = HA.VendorMapPins
+    if not (VMP and VMP.IsPinTooltipOwner) then return end
+    for _, frame in ipairs(activeVendorFrames) do
+        if VMP:IsPinTooltipOwner(frame) then
+            VMP:HidePinTooltip()
+            return
+        end
+    end
+end
+
+function Provider:GetActiveVendorFrames()
+    return activeVendorFrames
+end
+
 function Provider:RemoveAllData()
-    ReleaseAllNativePins()
+    CloseTooltipOnActivePins()
+    wrapperPool.ReleaseAll()
     for i = #activeVendorFrames, 1, -1 do
         ReleasePooledFrame(vendorFramePool, activeVendorFrames[i], FlushVendorFrame)
         activeVendorFrames[i] = nil
+    end
+end
+
+-- Restyles the pins on screen in their own frames after a UI scale or
+-- display size change: the same vendors stand in the same places, so nothing
+-- is looked up, released or re-rendered, and an open pin tooltip stays open.
+function Provider:RestyleActivePins()
+    local canvas = GetCanvasAndContainer()
+    if not canvas then return end
+    for _, wrapper in ipairs(nativePins) do
+        local frame = wrapper.icon
+        if frame then
+            -- Style first: the count text is sized from the frame.
+            PinFrameFactory:ApplyWorldPinStyle(frame)
+            if PinFrameFactory.RefreshVendorPinCount then
+                PinFrameFactory:RefreshVendorPinCount(frame, frame.vendor, nil, "all")
+            end
+            FPU.ApplyWrapperScale(wrapper, canvas)
+            FPU.SizeWrapperToIcon(wrapper, frame)
+            if wrapper.__hsNormX and wrapper.__hsNormY then
+                wrapperPool.Position(wrapper, wrapper.__hsNormX, wrapper.__hsNormY)
+            end
+        end
     end
 end
 
@@ -301,11 +235,9 @@ local function DoRefresh()
         return
     end
 
-    local renderState = VMP:BuildWorldMapRenderState(mapID)
+    local vendorPins = VMP:BuildHybridMinimapVendorPins(mapID)
     Provider:RemoveAllData()
-    if renderState and renderState.vendorPins then
-        Provider:RenderEntries(renderState.vendorPins)
-    end
+    Provider:RenderEntries(vendorPins)
 end
 
 -- Public entry point. Every VendorMapPins-side poke and every canvas-dispatch
@@ -384,6 +316,28 @@ function providerMethods:RemoveAllData()
     -- unregister.
     Provider:RemoveAllData()
 end
+
+-- A UI scale or display size change resizes the pins (their icon and count
+-- text are sized against the UI scale) and no canvas callback fires for it.
+-- The pins on screen are restyled where they stand, one frame later so a
+-- burst of these events is handled once and the new scale has settled.
+local scaleRestylePending = false
+
+local function OnScaleRestyle()
+    scaleRestylePending = false
+    if isRegistered and #activeVendorFrames > 0 then
+        Provider:RestyleActivePins()
+    end
+end
+
+local scaleEventFrame = CreateFrame("Frame")
+scaleEventFrame:RegisterEvent("UI_SCALE_CHANGED")
+scaleEventFrame:RegisterEvent("DISPLAY_SIZE_CHANGED")
+scaleEventFrame:SetScript("OnEvent", function()
+    if not isRegistered or scaleRestylePending then return end
+    scaleRestylePending = true
+    C_Timer.After(0, OnScaleRestyle)
+end)
 
 -------------------------------------------------------------------------------
 -- Registration
