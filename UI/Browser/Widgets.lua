@@ -614,7 +614,7 @@ W.rowKind = {
 }
 
 -- A decor quest row: { itemID, name, icon, quality, state, quest (name), start (fn to the giver's words or nil),
--- where (third line), onQuest, onMap (nil: no Map button) }. Its icon has the catalog tile's clicks and tooltip.
+-- where (third line), onQuest, onMap (nil: no Map Pin button) }. Its icon has the catalog tile's clicks and tooltip.
 local function MeasureQuestRow()
     local h = W.TextHeight("body")
     return 2 * R.pad + math.max(3 * h + 2 * R.gap, S.ware.size, 2 * (h + SP.s) + SP.xs)
@@ -642,7 +642,6 @@ local function SetQuestRow(row, d)
     row.quest:SetWidth(w)
     row.map:SetWidth(w)
     row.map:SetShown(d.onMap ~= nil)
-    row.map:SetEnabled(not B.State.inCombat)
     t[1]:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(w + 2 * SP.s), -R.pad)
     t[2]:SetPoint("TOPRIGHT", t[1], "BOTTOMRIGHT", 0, -R.gap)
     t[3]:SetPoint("TOPRIGHT", t[2], "BOTTOMRIGHT", 0, -R.gap)
@@ -660,12 +659,7 @@ W.questKind = {
         row.quest = W.NewButton(row, L["Quest"], function() row.d.onQuest() end)
         row.quest:SetScript("OnEnter", function(self) row.d.onQuestTip(self) end)
         row.quest:SetScript("OnLeave", HideTip)
-        row.map = W.NewButton(row, L["Map"], function() row.d.onMap() end)
-        row.map:SetMotionScriptsWhileDisabled(true)
-        row.map:SetScript("OnEnter", function(self)
-            if not self:IsEnabled() then W.TextTip(self, "ANCHOR_LEFT", L["Not available in combat"]) end
-        end)
-        row.map:SetScript("OnLeave", HideTip)
+        row.map = W.NewButton(row, L["Map Pin"], function() row.d.onMap() end)
         row.quest:SetPoint("TOPRIGHT", -SP.s, -R.pad)
         row.map:SetPoint("BOTTOMRIGHT", -SP.s, R.pad)
         row.lines = {}
