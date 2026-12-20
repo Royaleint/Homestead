@@ -355,6 +355,7 @@ local function BuildCallbacks()
             end
         end,
         stats = function() if Shown() then B.RequestRefresh(true) end end,
+        quests = function() if Shown() and curRoute and curRoute.kind == "overview" then B.RequestRefresh(true) end end,
         names = function()
             arrived = false
             RequestNames()
@@ -413,6 +414,7 @@ local function OnShow()
     HA.Events:RegisterCallback("VENDOR_SCANNED", callbacks.scan)
     HA.Events:RegisterCallback("HS_VENDOR_STATS_WARMED", callbacks.stats)
     HA.Events:RegisterCallback("NPC_NAMES_ARRIVED", callbacks.names)
+    HA.Events:RegisterCallback("DECOR_QUESTS_CHANGED", callbacks.quests)
     HA.Events:RegisterCallback("ITEM_NAME_ARRIVED", callbacks.itemName)
     HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", B.CanGet.ResetFactionOnly)
     B.CanGet.ResetFactionOnly()
@@ -441,6 +443,7 @@ local function OnHide()
     HA.Events:UnregisterCallback("VENDOR_SCANNED", callbacks.scan)
     HA.Events:UnregisterCallback("HS_VENDOR_STATS_WARMED", callbacks.stats)
     HA.Events:UnregisterCallback("NPC_NAMES_ARRIVED", callbacks.names)
+    HA.Events:UnregisterCallback("DECOR_QUESTS_CHANGED", callbacks.quests)
     HA.Events:UnregisterCallback("ITEM_NAME_ARRIVED", callbacks.itemName)
     HA.Events:UnregisterCallback("SOURCE_CACHES_INVALIDATED", B.CanGet.ResetFactionOnly)
     events:UnregisterAllEvents()
