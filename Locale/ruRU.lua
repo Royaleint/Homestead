@@ -100,6 +100,7 @@ L["Version-check notifications: %s"] = "Уведомления о проверк
 -------------------------------------------------------------------------------
 L["All"] = "Все" -- human-translated
 L["Vendors"] = "Торговцы" -- human-translated
+L["Decor (search)"] = "Декор"
 L["Zone Collection Progress"] = "Прогресс коллекции зоны" -- human-translated
 L["Continent Collection Progress"] = "Прогресс коллекции континента" -- human-translated
 L["Global Collection Progress"] = "Общий прогресс коллекции" -- human-translated

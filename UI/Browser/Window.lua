@@ -436,7 +436,6 @@ local function BuildHeader(f)
     search:SetMaxLetters(50)
     search:HookScript("OnEditFocusGained", function() hooks.Focus() end)
     search:SetPoint("RIGHT", help, "LEFT", -SP.m, 0)
-    search:HookScript("OnEnterPressed", function(self) hooks.Search(self:GetText()) end)
     Win.hideNA, Win.help, Win.search = hide, help, search
 end
 

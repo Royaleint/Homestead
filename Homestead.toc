@@ -110,6 +110,7 @@ UI\MinimapPinCollect.lua
 UI\BadgeCalculation.lua
 UI\BadgeEmission.lua
 UI\SearchProvider.lua
+UI\SearchSuggest.lua
 UI\MapSidePanel.lua
 UI\VendorPinTooltips.lua
 UI\VendorMapPins.lua

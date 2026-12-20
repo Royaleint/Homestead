@@ -1,16 +1,15 @@
--- The side panel engine ranks matches. Enter searches immediately, typing after DELAY.
--- Only the first query adds history. Clearing goes Back.
+-- Search: typing lists the best few matches under the header box; Show all lists every result, vendors then
+-- decor by source. A Browser that searched gives the engine's index back when it hides.
 local _, HA = ...
 
 local B, L = HA.DecorBrowser, HA.L
 local S, W, D, CG, Facts = B.Style, B.Widgets, B.Data, B.CanGet, B.Facts
 local LO = S.layout
 
-local DELAY = 0.3
 local OPTIONS = { includeItemResults = true, anyFaction = true }
 
 local Page = {}
-local host, list, empty, results, rev, timer, closedAt
+local host, list, empty, results, rev, suggest, closedAt
 local query, active, searched, fill = "", false, false, false
 
 local function Engine()
@@ -24,9 +23,8 @@ local function Run()
     results, rev, searched = E:Search(query, OPTIONS), E:GetRevision(), true
 end
 
-local function Stop()
-    if timer then timer:Cancel() end
-    timer = nil
+local function Hidden(r)
+    return B.State.hideNA and CG.HiddenBy(r.vendor and { vendor = r.vendor } or r.itemID)
 end
 
 local function ItemRow(r)
@@ -79,7 +77,7 @@ local function Draw(keep)
     local hidden = { kind = "foot", hidden = 0, collected = 0, faction = 0, onShow = B.ShowHidden }
     for _, r in ipairs(results) do
         local v = r.vendor
-        local why = B.State.hideNA and CG.HiddenBy(v and { vendor = v } or r.itemID)
+        local why = Hidden(r)
         if why then
             hidden.hidden = hidden.hidden + 1
             hidden[why] = hidden[why] + 1
@@ -88,10 +86,10 @@ local function Draw(keep)
                 seen[label] = (seen[label] or 0) + 1
             end
         else
-            local t = v and "vendor" or r.sourceType
+            local t = v and "vendor" or r.section or r.sourceType
             if t ~= group then
                 group = t
-                data[#data + 1] = { kind = "header", text = S.sourceLabel[t .. "s"] or S.sourceLabel[t] }
+                data[#data + 1] = { kind = "header", text = S.sourceLabel[t .. "s"] or S.sourceLabel[t] or L["Decor (search)"] }
             end
             data[#data + 1] = { kind = "row", r = r }
         end
@@ -110,52 +108,45 @@ local function Draw(keep)
     list:SetData(data, keep)
 end
 
--- Back, falling back to Overview.
-local function Leave()
-    if not B.Back() then B.GoTop({ kind = "overview" }) end
+function B.SearchNow(text)
+    B.Go({ kind = "search", key = text, seed = { search = text } })
 end
 
--- Enter, and the typing delay's end.
-function B.SearchNow(text)
-    Stop()
-    if not text:match("%S") then return end
-    if not active then
-        B.Go({ kind = "search", seed = { search = text } })
-        return
-    end
-    query = text
-    Run()
-    Draw(false)
+-- A pick is a history step even over another vendor's card; the box keeps its words.
+local function Pick(r, text)
+    B.Go(r.vendor and { kind = "vendor", id = r.vendor.npcID, list = { kind = "allVendors" }, step = true }
+        or { kind = "item", id = r.itemID })
+    B.Window.SetSearch(text)
+end
+
+-- Attached on first use, so Enter and Escape are the list's from then on.
+local function Attached()
+    suggest = suggest or HA.SearchSuggest.Attach(B.Window.search, {
+        options = OPTIONS, keep = function(r) return not Hidden(r) end, pick = Pick, showAll = B.SearchNow,
+        searched = function() searched = true end,
+    })
+    return suggest
 end
 
 function B.SearchTyped(text)
-    Stop()
-    if text:match("%S") then
-        timer = C_Timer.NewTimer(DELAY, function()
-            timer = nil
-            B.SearchNow(B.Window.search:GetText())
-        end)
-    elseif active then
-        Leave()
-    end
+    Attached():Typed(text)
 end
 
 function B.SearchFocus()
     Engine():PreWarm()
+    if not suggest then Attached():Typed(B.Window.search:GetText()) end
 end
 
 function Page:Closed()
-    Stop()
     if searched then
         -- Alt+Z returns via Refresh. Save the offset before replacing the provider.
         closedAt = active and list.box:GetDerivedScrollOffset() or nil
         results, rev, searched = nil, nil, false
-        list:SetData({})
+        if list then list:SetData({}) end
         HA.SearchProvider:Invalidate()
     end
 end
 
--- Build the list on first use.
 function Page:Build(parent)
     host = parent
 end

@@ -33,6 +33,7 @@ read_globals = {
 
     -- WoW constants
     "BANK_CONTAINER",
+    "MIN_CHARACTER_SEARCH", -- search letter threshold, 1 in koKR, zhCN and zhTW
     "MERCHANT_ITEMS_PER_PAGE",
     "RETRIEVING_ITEM_INFO",
 
@@ -135,6 +136,7 @@ read_globals = {
     "GetServerTime",
     "HaveQuestData",
     "GetTime",
+    "strlenutf8",
     "HideUIPanel",
     "InCombatLockdown",
     "HousingModelPreviewFrame",
@@ -182,6 +184,6 @@ files["Locale/enUS.lua"] = {
         "BROWSE_NO_RESULTS", "FACTION_ALLIANCE", "FACTION_HORDE", "WORLD_MAP",
         "HOUSING_CATALOG_FILTERS_FIRST_ACQUISITION", "HOUSING_DECOR_FIRST_ACQUISITION_AVAILABLE",
         "ZONE_COLON", "LOCATION_COLON", "CRITERIA_COMPLETED", "INCOMPLETE",
-        "ACCOUNT_QUEST_LABEL",
+        "ACCOUNT_QUEST_LABEL", "SEARCH_RESULTS_SHOW_COUNT",
     },
 }
