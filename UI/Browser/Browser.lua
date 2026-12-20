@@ -3,7 +3,7 @@
 -- Page contract: Show(route, saved) gets saved only on Back. Hide tears down transient state, resets render
 -- keys and keeps the route. Refresh may follow Hide without Show (UI restore) and must restore what Hide tore
 -- down. Optional page hooks: Has(route) (a gone target falls back to its list home on Go, is dropped from Back,
--- and replaces the route with no history step on Refresh) and Closed() (the Browser hid, whatever page was up). The
+-- and replaces the route with no history step on Refresh) and Closed() (the Browser hid; once per built page). The
 -- header box belongs to the search page (Search.lua).
 -- A route may carry list, the route it sits over (a vendor card over its list). Moving between a route and its
 -- list, or between two routes over one list, on one page hides nothing and leaves the header box alone. Such a
@@ -40,7 +40,8 @@ local State = {
 }
 B.State = State
 
-local kindPage, kinds, frames, history = {}, {}, {}, {}
+local kindPage, kinds, frames, history, pages, built = {}, {}, {}, {}, {}, {}
+local LATE = { item = true, source = true }
 local curRoute
 
 local function Current()
@@ -76,7 +77,7 @@ function B.Walk()
 end
 
 -- page = { Build(parent), Show(route, saved), Hide(), Refresh(reason), SetCombat(on), Save(), Has(route)? };
--- built once however many kinds it serves.
+-- built once per page; a LATE kind's page on first visit.
 function B.RegisterPage(kind, page)
     if not kindPage[kind] then kinds[#kinds + 1] = kind end
     kindPage[kind] = page
@@ -100,8 +101,7 @@ local function Gone(route)
     return page and page.Has and not page:Has(route)
 end
 
--- A route whose target is gone becomes the list it sits over, else its tree home, or Overview when that is
--- gone too.
+-- A route whose target is gone becomes the list it sits over, else its tree home, else Overview.
 local function Resolved(route)
     if not Gone(route) then return route end
     local home = route.list and not Gone(route.list) and route.list or B.Home(route)[1]
@@ -135,9 +135,23 @@ local function Over(route)
     return route.list or route
 end
 
+local function Make(kind)
+    if frames[kind] then return end
+    local page = kindPage[kind]
+    if not built[page] then
+        local frame = CreateFrame("Frame", nil, Win.host)
+        frame:SetAllPoints()
+        frame:Hide()
+        built[page], pages[#pages + 1] = frame, page
+        page:Build(frame)
+    end
+    frames[kind] = built[page]
+end
+
 local function Transition(route, saved)
     local page = kindPage[route.kind]
     if not page then error("no page for the route kind " .. tostring(route.kind), 2) end
+    Make(route.kind)
     if page.ListOf then route.list = page:ListOf(route) end
     local old = Current()
     -- A card and its list share a page: moving between them leaves the page and the header box as they are.
@@ -159,7 +173,7 @@ local function Transition(route, saved)
     return keep
 end
 
--- top: a jump to the top of a hierarchy (tree row, crumb) starts fresh, so Back shows only after going into something.
+-- top: a jump to the top of a hierarchy (tree row, crumb) starts fresh; Back shows only after going in.
 local function GoNow(route, top)
     route = Resolved(route)
     if top then wipe(history) end
@@ -223,14 +237,7 @@ end
 
 local function SetCombat(inCombat)
     State.inCombat = inCombat
-    local done = {}
-    for _, kind in ipairs(kinds) do
-        local page = kindPage[kind]
-        if not done[page] then
-            done[page] = true
-            page:SetCombat(inCombat)
-        end
-    end
+    for _, page in ipairs(pages) do page:SetCombat(inCombat) end
 end
 
 function B.SetHideNA(on)
@@ -451,7 +458,7 @@ local function OnHide()
     EventRegistry:UnregisterCallback(TEXT_SCALE_EVENT, textScaleOwner)
     ClearPending()
     B.CanGet.CancelJob()
-    for _, page in pairs(kindPage) do
+    for _, page in ipairs(pages) do
         if page.Closed then page:Closed() end
     end
     Win.closing = false
@@ -476,17 +483,8 @@ local function Build()
     })
     events = CreateFrame("Frame", nil, f)
     events:SetScript("OnEvent", OnEvent)
-    local built = {}
     for _, kind in ipairs(kinds) do
-        local page = kindPage[kind]
-        if not built[page] then
-            local frame = CreateFrame("Frame", nil, Win.host)
-            frame:SetAllPoints()
-            frame:Hide()
-            built[page] = frame
-            page:Build(frame)
-        end
-        frames[kind] = built[page]
+        if not LATE[kind] then Make(kind) end
     end
     local s = B.Saved()
     State.hideNA = s and s.hideNA == true or false
