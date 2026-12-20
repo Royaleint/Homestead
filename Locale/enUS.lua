@@ -512,6 +512,26 @@ L["Gold only, no requirements left"] = "Gold only, no requirements left"
 L["No requirements left"] = "No requirements left"
 L["Reading your collection"] = "Reading your collection"
 L["Your Collection Status"] = "Your Collection Status"
+L["Decor quests"] = "Decor quests"
+L["Your decor quests and where you stand."] = "Your decor quests and where you stand."
+L["Daily"] = "Daily"
+L["Weekly"] = "Weekly"
+L["Done today"] = "Done today"
+L["Done this week"] = "Done this week"
+L["Not done"] = "Not done"
+L["In progress"] = "In progress"
+L["Ready to turn in"] = "Ready to turn in"
+L["Ask The Last Architect"] = "Ask The Last Architect"
+L["%d of %d hunt decor still to find"] = "%d of %d hunt decor still to find"
+L["All %d hunt decor collected"] = "All %d hunt decor collected"
+L["%d of %d gift decor not collected"] = "%d of %d gift decor not collected"
+L["All %d gift decor collected"] = "All %d gift decor collected"
+L["From The Last Architect"] = "From The Last Architect"
+L["Resets in %s"] = "Resets in %s"
+L["No decor quests to show right now."] = "No decor quests to show right now."
+L["All of today's decor quests are done. New ones at the next reset."] = "All of today's decor quests are done. New ones at the next reset."
+L["Decor Treasure Hunt"] = "Decor Treasure Hunt" -- untranslated
+L["A Curated Gift"] = "A Curated Gift" -- untranslated
 -- end: Summary
 
 -------------------------------------------------------------------------------
