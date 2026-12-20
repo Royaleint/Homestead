@@ -120,9 +120,9 @@ State.searchEditBox = nil
 State.searchBar = nil
 State.searchText = ""
 State.searchResults = nil            -- Array from SearchProvider or nil
-State.searchDebounceTimer = nil      -- C_Timer.NewTimer handle (cancelable)
 State.searchResultsRevision = nil    -- Tracks which index revision results came from
-State.suppressTextChanged = false    -- Prevents debounce on programmatic SetText
+State.listRevision = nil             -- The index revision the suggestion list last searched at
+State.suppressTextChanged = false    -- Programmatic SetText is not typing
 
 local SOURCE_FILTER_LABELS = {
     all = L["All"] or "All",
@@ -1394,6 +1394,8 @@ local function RenderItemRow(row, rec)
         if loading then WatchItemName(itemID) end
     end
     local itemIcon = C_Item.GetItemIconByID(itemID)
+    -- A vendor-sold row names the vendor the search chose; the item's own record for it is what the presentation matches.
+    result.sourceData = HA.SearchProvider.SourceOf(result)
     local presentation = GetPanelItemPresentation(itemID, nil, sourceFilter, result)
     local displaySources = presentation and presentation.displaySources or GetDisplaySourcesForItem(itemID, sourceFilter)
     local preferredSource = presentation and presentation.displaySource or GetPreferredDisplaySource(result, displaySources)
@@ -1447,21 +1449,52 @@ end
 -- Search Helpers
 -------------------------------------------------------------------------------
 
-local function ExecuteSearch()
-    State.searchDebounceTimer = nil
-    local SP = HA.SearchProvider
-    if not SP then return end
-    local query = State.searchEditBox and State.searchEditBox:GetText() or ""
-    query = query:match("^%s*(.-)%s*$") or ""  -- trim
-    State.searchText = query
-    if query == "" then
+-- Whether the results page lists a search result: every item, and the vendors this panel lists. The suggestion list
+-- keeps the same results, so what it counts is what the page shows.
+local function ListsResult(result)
+    return result.resultType == "item"
+        or BC:IsListedVendor(result.vendor) and not VendorFilter.IsOffPanel(result.vendor)
+end
+
+-- Moves the world map to the vendor's zone, at a position this character can use.
+local function ShowVendorZone(vendor)
+    local VF = HA.VendorFilter
+    if VF then
+        local _, vendorMapID = VF.GetUsableVendorCoordinates(vendor)
+        if vendorMapID and WorldMapFrame and not InCombatLockdown() then
+            if not WorldMapFrame:IsShown() then
+                WorldMapFrame:Show()
+            end
+            WorldMapFrame:SetMapID(vendorMapID)
+        end
+    end
+end
+
+-- Shows the results of a search: the full list, or with a pick the row opened and scrolled to. Empty text goes back
+-- to the zone view. The box keeps its text.
+local function ShowSearch(text, results, pick)
+    text = text:match("^%s*(.-)%s*$") or ""
+    State.searchText = text
+    if text == "" then
         State.searchResults = nil
         State.searchResultsRevision = nil
     else
-        State.searchResults = SP:Search(query, SEARCH_OPTIONS)
-        State.searchResultsRevision = SP:GetRevision()
+        State.searchResults = results
+        State.searchResultsRevision = State.listRevision
+    end
+    local pred
+    if pick and pick.vendor then
+        local npcID = pick.vendor.npcID
+        State.expandedVendorID = npcID
+        ShowVendorZone(pick.vendor)
+        pred = function(d) return d.kind == "vendor" and d.vendor.npcID == npcID end
+    elseif pick then
+        local itemID = pick.itemID
+        State.expandedItemID = itemID
+        pred = function(d) return d.kind == "item" and d.itemID == itemID end
     end
     MapSidePanel:RefreshContent()
+    if pred then State.listScrollBox:ScrollToElementDataByPredicate(pred, ScrollBoxConstants.AlignBegin) end
 end
 
 local function ClearSearch(refreshNow)
@@ -1469,7 +1502,7 @@ local function ClearSearch(refreshNow)
     State.searchResults = nil
     State.searchResultsRevision = nil
     State.expandedItemID = nil
-    if State.searchDebounceTimer then State.searchDebounceTimer:Cancel(); State.searchDebounceTimer = nil end
+    if State.suggest then State.suggest:Hide() end
     if State.searchEditBox then
         State.suppressTextChanged = true
         State.searchEditBox:SetText("")
@@ -1547,20 +1580,8 @@ local function CreateVendorRow(parent)
             State.expandedVendorID = nil
         else
             State.expandedVendorID = npcID
-            -- Search mode: also navigate the world map to the vendor's zone, at a
-            -- position this character can use.
-            if self.searchMode then
-                local VF = HA.VendorFilter
-                if VF then
-                    local _, vendorMapID = VF.GetUsableVendorCoordinates(self.vendor)
-                    if vendorMapID and WorldMapFrame and not InCombatLockdown() then
-                        if not WorldMapFrame:IsShown() then
-                            WorldMapFrame:Show()
-                        end
-                        WorldMapFrame:SetMapID(vendorMapID)
-                    end
-                end
-            end
+            -- Search mode: also navigate the world map to the vendor's zone.
+            if self.searchMode then ShowVendorZone(self.vendor) end
         end
         MapSidePanel:RefreshContent()
     end)
@@ -2328,31 +2349,39 @@ local function CreatePanel()
     State.searchEditBox:SetPoint("BOTTOMRIGHT", State.searchBar, "BOTTOMRIGHT", 0, 0)
     State.searchEditBox:SetMaxLetters(50)
 
+    -- The list opens above the box, over the panel. Attached first: it sets the box's Enter and Escape.
+    State.suggest = HA.SearchSuggest.Attach(State.searchEditBox, {
+        options = SEARCH_OPTIONS,
+        keep = ListsResult,
+        above = true,
+        room = function() return (State.headerFrame:GetTop() or 0) - (State.searchEditBox:GetTop() or 0) end,
+        searched = function() State.listRevision = HA.SearchProvider:GetRevision() end,
+        pick = function(r, text, results) ShowSearch(text, results, r) end,
+        showAll = function(text, results) ShowSearch(text, results) end,
+        escape = function()
+            ClearSearch(true)
+            State.searchEditBox:ClearFocus()
+        end,
+    })
+
     State.searchEditBox.Instructions:SetText("Search decor, vendors...")
     State.searchEditBox.clearButton:HookScript("OnClick", function()
         ClearSearch(true)
         State.searchEditBox:ClearFocus()
     end)
 
-    State.searchEditBox:HookScript("OnTextChanged", function()
+    -- Emptying the box by hand goes back to the zone view; fewer letters than a search takes leaves the results up.
+    State.searchEditBox:HookScript("OnTextChanged", function(self, userInput)
         if State.suppressTextChanged then return end
-        if State.searchDebounceTimer then State.searchDebounceTimer:Cancel() end
-        State.searchDebounceTimer = C_Timer.NewTimer(0.3, ExecuteSearch)
+        local text = self:GetText()
+        State.suggest:Typed(text)
+        if userInput and not text:find("%S") and (State.searchResults or State.searchText ~= "") then ShowSearch("") end
     end)
 
     State.searchEditBox:HookScript("OnEditFocusGained", function()
         if HA.SearchProvider then
             HA.SearchProvider:PreWarm()
         end
-    end)
-
-    State.searchEditBox:HookScript("OnEscapePressed", function(self)
-        ClearSearch(true)
-        self:ClearFocus()
-    end)
-
-    State.searchEditBox:HookScript("OnEnterPressed", function(self)
-        self:ClearFocus()
     end)
 
     -- Back navigation bar (between header and progress bar / scroll area)
@@ -3250,13 +3279,14 @@ function MapSidePanel:RefreshSearchResults()
         rows[#rows + 1] = {
             kind = "header",
             height = Layout.SEARCH_HEADER_HEIGHT,
-            label = HA.DecorBrowser.Style.sourceLabel[sectionKey .. "s"] or HA.DecorBrowser.Style.sourceLabel[sectionKey] or sectionKey,
+            label = HA.DecorBrowser.Style.sourceLabel[sectionKey .. "s"] or HA.DecorBrowser.Style.sourceLabel[sectionKey]
+                or sectionKey == "vendorItem" and L["Decor (search)"] or sectionKey,
         }
     end
 
     for _, result in ipairs(State.searchResults) do
         if result.resultType == "item" then
-            EmitHeader(result.sourceType or "drop")
+            EmitHeader(result.section or result.sourceType or "drop")
             itemCount = itemCount + 1
 
             local itemID = result.itemID
@@ -3274,7 +3304,7 @@ function MapSidePanel:RefreshSearchResults()
                 isExpanded = isExpanded,
                 sourceCount = sourceCount,
             }
-        elseif BC:IsListedVendor(result.vendor) and not VendorFilter.IsOffPanel(result.vendor) then
+        elseif ListsResult(result) then
             EmitHeader("vendor")
             vendorCount = vendorCount + 1
             local vendor = result.vendor

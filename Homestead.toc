@@ -54,6 +54,7 @@ Data\ProfessionSources.lua
 Data\ReagentIndex.lua
 Data\EventSources.lua
 Data\DropSources.lua
+Data\DecorQuests.lua
 Data\ShopSources.lua
 Data\TaleboundSources.lua
 Data\PrerequisiteSources.lua
@@ -69,6 +70,7 @@ Modules\CatalogScanner.lua
 Modules\SourceTextScanner.lua
 Modules\CalendarDetector.lua
 Modules\DreamsurgeTracker.lua
+Modules\DecorQuests.lua
 Modules\VendorTracer.lua
 Modules\DecorClassifier.lua
 Modules\ScanPersistence.lua
@@ -108,6 +110,7 @@ UI\MinimapPinCollect.lua
 UI\BadgeCalculation.lua
 UI\BadgeEmission.lua
 UI\SearchProvider.lua
+UI\SearchSuggest.lua
 UI\MapSidePanel.lua
 UI\VendorPinTooltips.lua
 UI\VendorMapPins.lua
