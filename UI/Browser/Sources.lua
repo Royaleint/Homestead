@@ -1,7 +1,5 @@
--- Sources: the vendor lists (all vendors, one expansion), the seven other source lists, the vendor card and the
--- page of one other source. One page serves the sources, vendors, allVendors and vendor routes: the vendor
--- route is a card over its list, beside it in a narrowed list or, when the page is too narrow for both, over it.
--- Rows are keyed by Facts.SourceKey.
+-- Sources and vendor routes share a page. The vendor card sits beside the list or covers it on narrow screens.
+-- Facts.SourceKey identifies each source.
 local _, HA = ...
 
 local B = HA.DecorBrowser
@@ -41,7 +39,7 @@ local LINK = Facts.LINK
 local Page = {}
 local st = { type = "achievements" }
 local now, wide = nil, false
-local head, list, empty, torn, asked, cs, static, vend, vendVer, collapse, expand
+local head, list, empty, torn, asked, cs, static, staticGen, vend, vendVer, collapse, expand
 local well, shown, vid
 local Vend, V = {}, {}
 local P, colNow, slide
@@ -67,9 +65,10 @@ local function Continent(mapID)
     return id and conts[id] or nil
 end
 
+-- Rebuilt on the next read after the source data changes.
 local function Statics()
-    if static then return static end
-    static = {}
+    if static and staticGen == CG.SourcesGen() then return static end
+    static, staticGen = {}, CG.SourcesGen()
     for _, t in ipairs(TYPES) do
         local bucket, kind = { by = {} }, KIND[t]
         static[t] = bucket
@@ -139,28 +138,52 @@ local function StartWords(g)
     return g.kind == "object" and g.name or HA.VendorData:GetNpcName(g.id, g.name) or g.name
 end
 
+-- A list row is a stub until anything but its kind, key, item, source and height is read: the list describes only
+-- the rows it draws. Its marks (selected, narrow) are its own, never read through.
+local Describe = {}
+local MARKS = { selected = true, narrow = true }
+local LAZY = { __index = function(d, k)
+    if MARKS[k] then return nil end
+    local full = rawget(d, "full")
+    if not full then
+        full = Describe[rawget(d, "kind")](d)
+        rawset(d, "full", full)
+    end
+    return full[k]
+end }
+
+local function Lazy(d)
+    return setmetatable(d, LAZY)
+end
+
 -- One row per decor item of a quest. The giver's name is read when a row draws.
+function Describe.quest(d)
+    local s, q, id = d.src, d.q, d.itemID
+    local e = CG.Entry(id)
+    local info = e and e.info
+    local giver, at = q.giver, q.at
+    return {
+        name = DecorName(id), quality = info and info.quality or C_Item.GetItemQualityByID(id),
+        icon = D.ItemIcon(id), state = B.ItemState(id), quest = s.title, where = q.where,
+        start = giver and function() return StartWords(giver) end or nil,
+        onQuest = function() B.Go({ kind = "source", key = "quests", id = s.key }) end,
+        onQuestTip = function(owner) B.ShowLinkTooltip(owner, LINK.quests(s)) end,
+        onMap = at and function()
+            HA.Waypoints:Set(at.mapID, at.x, at.y, { title = s.title })
+            OpenWorldMap(at.mapID)
+        end or nil,
+    }
+end
+
 local function QuestRows(s, data)
     local SM = HA.SourceManager
-    local giver = SM:GetQuestStarter(s.questID)
     local at = SM:GetTreasureSpot(s.questID) or SM:GetQuestStart(s.questID)
     local where = at and s.where and s.where .. " " .. HA.Waypoints:FormatCoords(at.x, at.y) or s.sub
     if s.line then where = L["%s · %s"]:format(s.line, where) end
+    local q = { giver = SM:GetQuestStarter(s.questID), at = at, where = where }
     table.sort(s.pick)
     for _, id in ipairs(s.pick) do
-        local e = CG.Entry(id)
-        local info = e and e.info
-        data[#data + 1] = {
-            kind = "quest", key = s.key, itemID = id, name = DecorName(id), quality = info and info.quality or C_Item.GetItemQualityByID(id),
-            icon = D.ItemIcon(id), state = B.ItemState(id), quest = s.title, where = where,
-            start = giver and function() return StartWords(giver) end or nil,
-            onQuest = function() B.Go({ kind = "source", key = "quests", id = s.key }) end,
-            onQuestTip = function(owner) B.ShowLinkTooltip(owner, LINK.quests(s)) end,
-            onMap = at and function()
-                HA.Waypoints:Set(at.mapID, at.x, at.y, { title = s.title })
-                OpenWorldMap(at.mapID)
-            end or nil,
-        }
+        data[#data + 1] = Lazy({ kind = "quest", key = s.key, itemID = id, src = s, q = q })
     end
 end
 
@@ -280,6 +303,18 @@ local function RowData(s)
     }
 end
 
+function Describe.row(d)
+    return RowData(d.src)
+end
+
+-- A source's stub row, marked as RowData marks a row. Its height needs only whether it is the one-line kind with no
+-- second line.
+local function SourceRow(s)
+    local oneLine = s.type ~= "vendors" and s.type ~= "drops"
+    return Lazy({ kind = "row", key = s.key, src = s, iconRow = oneLine and not (s.where or s.line),
+        selected = vid ~= nil and s.key == vid or nil, narrow = Narrow() or nil })
+end
+
 -- A vendor's row on another page's list, read as this page reads its own; it opens the card over all vendors.
 -- fill: a missing count may ask for the counts again, once per draw of that list.
 function B.VendorRow(v, fill)
@@ -381,7 +416,7 @@ local function Extent(d)
         return d.text and W.TextHeight("body", d.text, w - 2 * SP.s) + W.TextHeight("body") + 3 * SP.s
             or W.FooterHeight(d, w)
     end
-    return d.iconsOf and not d.line2 and W.IconRowHeight() or W.RowHeight()
+    return rawget(d, "iconRow") and W.IconRowHeight() or W.RowHeight()
 end
 
 local footKind = {
@@ -426,8 +461,14 @@ local function PaintShopNote(note)
     if note then W.footerKind.init(shopNote, note) end
 end
 
--- Returns the index of the header of the zone (a map id) when given and the list has a vendor in it, then
--- the index of the open card's row.
+-- Keep the scroll offset for Alt+Z.
+local closedAt, populated
+
+local function ReleaseRows()
+    if populated == tiles then tiles:Clear() else list:SetData({}) end
+    populated = nil
+end
+
 local function BuildList(keep, zone)
     asked, cs = false, D.ReadState()
     local t, hide = wide and "vendors" or st.type, B.State.hideNA
@@ -458,7 +499,8 @@ local function BuildList(keep, zone)
                 if why then
                     hidden.hidden = hidden.hidden + 1
                     hidden[why] = hidden[why] + 1
-                    if why == "faction" then seen[""] = (seen[""] or 0) + 1 end
+                    local f = why == "faction" and (CG.FactionLabel(id) or "")
+                    if f then seen[f] = (seen[f] or 0) + 1 end
                 else
                     s.pick[#s.pick + 1] = id
                 end
@@ -553,7 +595,7 @@ local function BuildList(keep, zone)
         end
         if zone and not zoneAt and Near(s) then zoneAt = headAt end
         if not (shut or topShut) and not grid then
-            if t == "quests" then QuestRows(s, data) else data[#data + 1] = RowData(s) end
+            if t == "quests" then QuestRows(s, data) else data[#data + 1] = SourceRow(s) end
             if vid and s.key == vid then openAt = #data end
         end
     end
@@ -561,19 +603,25 @@ local function BuildList(keep, zone)
     for k in pairs(keys) do canOpen = canOpen or folded[k] ~= nil end
     local note = hidden.hidden > 0 and hidden or nil
     if note and #out > 0 and not grid then data[#data + 1] = note end
+    -- Only one box owns rows. Switching boxes or showing an empty state retires the old provider.
+    local nextBox = #out > 0 and (grid and tiles or list) or nil
+    if populated and populated ~= nextBox then ReleaseRows() end
+    populated = nextBox
     shown = grid and out or data
     list:SetShown(#out > 0 and not grid)
     tiles:SetShown(#out > 0 and grid)
     PaintShopNote(grid and #out > 0 and note or nil)
-    if #out > 0 then
+    if populated then
         empty:Hide()
-        if grid then tiles:SetData(out, keep) else list:SetData(data, keep) end
+        populated:SetData(shown, keep)
+        if keep and closedAt then populated.box:ScrollToOffset(closedAt, true) end
     else
         local text = L["Nothing to show here."]
         empty:Set("noResults", {
             title = L["No results"], text = note and text .. " " .. W.FooterText(note) or text, onShow = note and ShowHidden,
         })
     end
+    closedAt = nil
     collapse:SetShown((wide or tops) and true or false)
     expand:SetShown(collapse:IsShown())
     collapse:SetEnabled(fold and canShut and true or false)
@@ -864,6 +912,16 @@ end
 -- Closes the open card onto its list: Escape, and clicking the selected row.
 function Page:CloseCard()
     return vid ~= nil and B.CloseOver()
+end
+
+-- Rebuild on the next visit.
+function Page:Closed()
+    static, staticGen = nil, nil
+    -- Every Sources page shares these: the first to close lets them go.
+    if not populated then return end
+    closedAt = populated.box:GetDerivedScrollOffset()
+    shown = {}
+    ReleaseRows()
 end
 
 function Page:Hide()

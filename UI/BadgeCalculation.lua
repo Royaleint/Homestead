@@ -1179,7 +1179,8 @@ end
 
 -- Adds one countable vendor to zoneCounts[zoneMapID], creating the entry on
 -- first use. Shared by the continent zone badges and the child-map badges.
-local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter, isOpposite)
+-- oppositeFaction: the faction an opposite-faction spot serves, nil otherwise.
+local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter, oppositeFaction)
     local entry = zoneCounts[zoneMapID]
     if not entry then
         local mapInfo = C_Map.GetMapInfo(zoneMapID)
@@ -1212,12 +1213,10 @@ local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter
     if (stats.total or 0) > 0 then
         entry.vendorCount = entry.vendorCount + 1
 
-        if isOpposite then
+        if oppositeFaction then
             entry.oppositeFactionCount = entry.oppositeFactionCount + 1
-            -- Track the opposite faction for this zone
-            if vendor.faction then
-                entry.dominantFaction = vendor.faction
-            end
+            -- A "Neutral" vendor in a faction zone serves that zone's faction.
+            entry.dominantFaction = oppositeFaction
         end
 
         local hasUncollectedState = stats.hasUncollectedState
@@ -1241,6 +1240,14 @@ local function AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter
     end
 end
 
+local function NewLocationContribution(seen, vendor, mapID)
+    if not vendor.locations then return true end
+    local key = vendor.npcID .. ":" .. mapID
+    if seen[key] then return false end
+    seen[key] = true
+    return true
+end
+
 function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
     sourceFilter = NormalizeSourceFilter(sourceFilter)
     local cacheKey = tostring(continentMapID) .. "|" .. sourceFilter .. "|" .. GetAvailabilityDateStamp()
@@ -1249,7 +1256,8 @@ function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
     local zoneCounts = {}
     if not HA.VendorData then return zoneCounts end
 
-    local allVendors = HA.VendorData:GetAllVendors()
+    local allVendors = HA.VendorData:GetAllVendors(nil, true)
+    local seen = {}
     local showOpposite = VF.ShouldShowOppositeFaction()
 
     for _, vendor in ipairs(allVendors) do
@@ -1269,8 +1277,9 @@ function BadgeCalculation:GetZoneVendorCounts(continentMapID, sourceFilter)
                     local isOpposite = VF.IsOppositeFaction(spot)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
-                    if canAccess or (isOpposite and showOpposite) then
-                        AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter, isOpposite)
+                    if (canAccess or (isOpposite and showOpposite)) and NewLocationContribution(seen, vendor, zoneMapID) then
+                        AddVendorToZoneCounts(zoneCounts, zoneMapID, vendor, sourceFilter,
+                            isOpposite and VF.GetEffectiveFaction(spot) or nil)
                     end
                 end
             end
@@ -1328,7 +1337,8 @@ function BadgeCalculation:GetChildMapVendorCounts(viewMapID, sourceFilter)
 
     local showOpposite = VF.ShouldShowOppositeFaction()
 
-    for _, vendor in ipairs(HA.VendorData:GetAllVendors()) do
+    local seen = {}
+    for _, vendor in ipairs(HA.VendorData:GetAllVendors(nil, true)) do
         if ShouldIncludeVendorInBadgeCounts(vendor)
                 and not VF.ShouldHideVendor(vendor) then
             local coords, mapID = VF.GetBestVendorCoordinates(vendor)
@@ -1340,8 +1350,9 @@ function BadgeCalculation:GetChildMapVendorCounts(viewMapID, sourceFilter)
                     local spot = HA.VendorData:GetUsableSpot(vendor)
                     local canAccess = VF.CanAccessVendor(spot)
                     local isOpposite = VF.IsOppositeFaction(spot)
-                    if canAccess or (isOpposite and showOpposite) then
-                        AddVendorToZoneCounts(childCounts, childMapID, vendor, sourceFilter, isOpposite)
+                    if (canAccess or (isOpposite and showOpposite)) and NewLocationContribution(seen, vendor, childMapID) then
+                        AddVendorToZoneCounts(childCounts, childMapID, vendor, sourceFilter,
+                            isOpposite and VF.GetEffectiveFaction(spot) or nil)
                     end
                 end
             end
@@ -1389,14 +1400,15 @@ function BadgeCalculation:GetContinentVendorCounts(sourceFilter)
     local continentCounts = {}
     if not HA.VendorData then return continentCounts end
 
-    local allVendors = HA.VendorData:GetAllVendors()
+    local allVendors = HA.VendorData:GetAllVendors(nil, true)
+    local seen = {}
     local showOpposite = VF.ShouldShowOppositeFaction()
 
     for _, vendor in ipairs(allVendors) do
         if ShouldIncludeVendorInBadgeCounts(vendor)
                 and not VF.ShouldHideVendor(vendor) then
-            -- Get best coordinates (scanned preferred over static)
-            local coords, zoneMapID = VF.GetBestVendorCoordinates(vendor)
+            -- Same zone the zone badges count it under (badgeMapID, roll-up).
+            local coords, zoneMapID = BadgeCalculation.GetVendorBadgeZone(vendor)
 
             -- Only count vendors with valid coordinates
             if coords and zoneMapID then
@@ -1408,7 +1420,9 @@ function BadgeCalculation:GetContinentVendorCounts(sourceFilter)
                     local isOpposite = VF.IsOppositeFaction(spot)
 
                     -- Include vendor if accessible OR if opposite faction and setting enabled
-                    if canAccess or (isOpposite and showOpposite) then
+                    local rollup = BadgeCalculation.continentMergesInto[continentMapID]
+                        or BadgeCalculation.continentZoneBadgesOnParent[continentMapID] or continentMapID
+                    if (canAccess or (isOpposite and showOpposite)) and NewLocationContribution(seen, vendor, rollup) then
                         if not continentCounts[continentMapID] then
                             local mapInfo = C_Map.GetMapInfo(continentMapID)
                             continentCounts[continentMapID] = {

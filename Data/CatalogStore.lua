@@ -15,8 +15,8 @@
       SetSources()       — _save() + CATALOG_ITEM_UPDATED
       SetRequirements()  — _save() + CATALOG_ITEM_UPDATED
       Save()             — _save() + CATALOG_ITEM_UPDATED
-      OWNERSHIP_UPDATED carries the items changed so far when the change names them, else nothing;
-      TakeOwnershipChanges() hands a listener the same set and starts the next one.
+      OWNERSHIP_UPDATED carries the items changed in that dispatch when the change names them, else nothing;
+      TakeOwnershipChanges() hands a listener the items changed since the last drain and starts the next set.
 
     Batch mode (BeginBatch/EndBatch):
       All per-item events suppressed. EndBatch fires one of each if needed.
@@ -43,7 +43,9 @@ local pcall = pcall
 
 -- Internal state
 local ci = nil              -- shorthand for db.global.catalogItems (set on Initialize)
-local decorToItemID = {}    -- reverse index: decorID → itemID
+-- decorID → itemID pairs that differ from HA.DecorMapping (saved records only;
+-- the static map itself is read directly, see GetItemIDFromDecorID)
+local decorOverlay = {}
 local itemIDToDecor = {}    -- forward index: itemID → decorID (for byRecordID fallback probes)
 local roomToItemID = {}     -- reverse index: roomRecordID -> itemID (static RoomMapping only)
 local itemIDToRoom = {}     -- forward index: itemID -> roomRecordID
@@ -97,32 +99,45 @@ local housingSubclassCache = {}
 local unreported = {}
 local clearFirePending = false
 
--- Session-only: the items whose ownership changed since TakeOwnershipChanges was last called, so a listener that
--- keeps per-item answers can redo only those. A change that names no item (the unreported set, ClearAll) or
--- more items than the cap is a change of everything and keeps none.
-local changedSet, changedCount, changedAll = {}, 0, false
+-- Session-only ownership delta tracking, split between two bounded accumulators:
+--   1. Per-event payload (eventSet/eventCount/eventAll): items changed in the upcoming OWNERSHIP_UPDATED
+--      dispatch, consumed on every dispatch so zero-drainer sessions always receive precise event payloads
+--      and never latch eventAll across dispatches.
+--   2. Drain accumulator (drainSet/drainCount/drainAll): items changed since TakeOwnershipChanges() was last
+--      called, capped at CHANGED_CAP and preserving unknown/all invalidations (unreported set, ClearAll, cap)
+--      until drained.
 local CHANGED_CAP = 256
+local eventSet, eventCount, eventAll = {}, 0, false
+local drainSet, drainCount, drainAll = {}, 0, false
 
-local function NoteChanged(itemID)
-    if changedAll then return end
+local function NoteInto(itemID, set, count, all)
+    if all then return set, count, true end
     if itemID then
-        if changedSet[itemID] then return end
-        changedSet[itemID], changedCount = true, changedCount + 1
-        if changedCount <= CHANGED_CAP then return end
+        if set[itemID] then return set, count, false end
+        set[itemID], count = true, count + 1
+        if count <= CHANGED_CAP then return set, count, false end
     end
-    changedSet, changedCount, changedAll = {}, 0, true
+    return {}, 0, true
 end
 
--- What OWNERSHIP_UPDATED carries: the changed items so far, nil when they are not known item by item.
+local function NoteChanged(itemID)
+    eventSet, eventCount, eventAll = NoteInto(itemID, eventSet, eventCount, eventAll)
+    drainSet, drainCount, drainAll = NoteInto(itemID, drainSet, drainCount, drainAll)
+end
+
+-- What OWNERSHIP_UPDATED carries: the changed items for this dispatch, nil when not known item by item.
+-- Resets the per-event accumulator for the next dispatch.
 local function ChangedItems()
-    return not changedAll and changedCount > 0 and changedSet or nil
+    local items = not eventAll and eventCount > 0 and eventSet or nil
+    eventSet, eventCount, eventAll = {}, 0, false
+    return items
 end
 
 -- The items whose ownership changed since the last call, or nil when that is not known item by item (a change of
 -- the unreported set, ClearAll, a long run of changes, or an update that named none). Starts the next set.
 function CatalogStore:TakeOwnershipChanges()
-    local items = ChangedItems()
-    changedSet, changedCount, changedAll = {}, 0, false
+    local items = not drainAll and drainCount > 0 and drainSet or nil
+    drainSet, drainCount, drainAll = {}, 0, false
     return items
 end
 
@@ -144,10 +159,17 @@ local function _save(itemID, fields)
         record[k] = v
     end
 
-    -- Update decor index (both directions) if decorID present
-    if fields.decorID and fields.decorID ~= 0 then
-        decorToItemID[fields.decorID] = itemID
-        itemIDToDecor[itemID] = fields.decorID
+    -- Update decor index (both directions) if decorID present. The forward
+    -- overlay keeps only pairs the static map does not already give; a
+    -- static-agreeing save clears a stale overlay entry.
+    local decorID = fields.decorID
+    if decorID and decorID ~= 0 then
+        itemIDToDecor[itemID] = decorID
+        if HA.DecorMapping and HA.DecorMapping[decorID] == itemID then
+            decorOverlay[decorID] = nil
+        else
+            decorOverlay[decorID] = itemID
+        end
     end
 end
 
@@ -191,6 +213,8 @@ function CatalogStore:SetOwned(itemID, name, decorID)
             batchOwnershipChanged = true
         elseif HA.Events then
             HA.Events:Fire("OWNERSHIP_UPDATED", ChangedItems())
+        else
+            ChangedItems()
         end
     end
 end
@@ -203,6 +227,24 @@ end
 -- rawSourceText is optional and dev-only (used by a dev-addon source export
 -- diagnostic) — SourceTextScanner passes it only when HA.DevAddon is loaded,
 -- so it never affects a normal player's SavedVariables size.
+-- A record's parsed sources and requirements feed SourceManager's merged
+-- requirement lists. Its memo of those lists is wiped here, at the write, and
+-- not from CATALOG_ITEM_UPDATED: inside a batch that event waits for EndBatch
+-- and comes after OWNERSHIP_UPDATED, so a reader in between would get the
+-- list from before the write.
+-- sourcesItemID: the item whose parsed sources were written, if any. Its
+-- memoized source list reads them (a vendor row's parsed price), so it goes
+-- too.
+local function WipeRequirementLists(sourcesItemID)
+    local SourceManager = HA.SourceManager
+    if SourceManager and SourceManager.InvalidateRequirementsCache then
+        SourceManager:InvalidateRequirementsCache()
+    end
+    if sourcesItemID and SourceManager and SourceManager.InvalidateSourcesFor then
+        SourceManager:InvalidateSourcesFor(sourcesItemID)
+    end
+end
+
 function CatalogStore:SetSources(itemID, sources, rawSourceText)
     if not ci or not itemID or excludedDecorItems[itemID] then return end
 
@@ -210,6 +252,7 @@ function CatalogStore:SetSources(itemID, sources, rawSourceText)
         sources = sources,
         rawSourceText = rawSourceText,
     })
+    WipeRequirementLists(itemID)
 
     if batchDepth > 0 then
         batchDataChanged = true
@@ -225,6 +268,7 @@ function CatalogStore:SetRequirements(itemID, requirements)
     _save(itemID, {
         requirements = requirements,
     })
+    WipeRequirementLists()
 
     if batchDepth > 0 then
         batchDataChanged = true
@@ -238,6 +282,9 @@ function CatalogStore:Save(itemID, fields)
     if not ci or not itemID or not fields or excludedDecorItems[itemID] then return end
 
     _save(itemID, fields)
+    if fields.sources ~= nil or fields.requirements ~= nil then
+        WipeRequirementLists(fields.sources ~= nil and itemID or nil)
+    end
 
     if batchDepth > 0 then
         batchDataChanged = true
@@ -284,13 +331,14 @@ function CatalogStore:EndBatch()
         return
     end
 
-    if HA.Events then
-        if batchOwnershipChanged then
-            HA.Events:Fire("OWNERSHIP_UPDATED", ChangedItems())
+    if batchOwnershipChanged then
+        local items = ChangedItems()
+        if HA.Events then
+            HA.Events:Fire("OWNERSHIP_UPDATED", items)
         end
-        if batchDataChanged then
-            HA.Events:Fire("CATALOG_ITEM_UPDATED")
-        end
+    end
+    if batchDataChanged and HA.Events then
+        HA.Events:Fire("CATALOG_ITEM_UPDATED")
     end
 
     batchOwnershipChanged = false
@@ -299,8 +347,9 @@ end
 
 local function FireClearedUnreported()
     clearFirePending = false
+    local items = ChangedItems()
     if HA.Events then
-        HA.Events:Fire("OWNERSHIP_UPDATED", ChangedItems())
+        HA.Events:Fire("OWNERSHIP_UPDATED", items)
     end
 end
 
@@ -326,7 +375,7 @@ end
 -- This is Blizzard's exact ownership contract: GetEntryTotalOwned(entryInfo) =
 -- totalNumStored + remainingRedeemable + totalNumPlaced, styled "owned" when > 0
 -- (Blizzard_HousingCatalogEntry.lua). totalNumStored/totalNumPlaced are the
--- source-confirmed field names; the older quantity/numPlaced are current aliases.
+-- source-confirmed field names.
 -- firstAcquisitionBonus is display-only (a tooltip favor line) and is 0 for both
 -- owned items AND new décor that carry no favor — it is NOT an ownership signal.
 -- These count fields are stale-0 cold (before storage data loads), so a cold
@@ -341,7 +390,7 @@ end
 --      the item's housing subclass is Decor or unresolved. ci also holds
 --      room-plan records, which are never decor.
 --   2. itemIDToDecor[itemID] — the static DecorMapping index (seeded at
---      Initialize, ~1710 known decor itemIDs) is a second positive gate; it
+--      Initialize, ~2490 known decor itemIDs) is a second positive gate; it
 --      also covers the byItem-gap items that GetCatalogEntryInfoByItem
 --      can return nil for even when owned.
 --   3. identityPositiveCache[itemID] — session-only positive memo for decor
@@ -582,11 +631,7 @@ function CatalogStore:IsOwnedFresh(itemID, readOnly)
             found = true
             -- Ownership = GetEntryTotalOwned > 0 (Blizzard's contract)
             if self:ComputeOwnedFromInfo(info) then
-                local recordID = nil
-                if info.entryID and type(info.entryID) == "table" then
-                    recordID = info.entryID.recordID
-                end
-                self:SetOwned(itemID, info.name, recordID)
+                self:SetOwned(itemID, info.name, info.recordID)
                 return true
             end
         end
@@ -646,8 +691,11 @@ function CatalogStore:SetUnreported(itemIDs)
     NoteChanged()
     if batchDepth > 0 then
         batchOwnershipChanged = true
-    elseif HA.Events then
-        HA.Events:Fire("OWNERSHIP_UPDATED")
+    else
+        local items = ChangedItems()
+        if HA.Events then
+            HA.Events:Fire("OWNERSHIP_UPDATED", items)
+        end
     end
 end
 
@@ -671,22 +719,26 @@ function CatalogStore:ReadOwnershipEntry(itemID)
     return "notOwned", info
 end
 
--- Get decorID for an item
+-- Get decorID for an item (same answer as GetDecorIDFromItemID: a saved
+-- record keeps no decorID the static map already gives)
 function CatalogStore:GetDecorID(itemID)
-    if not ci or not itemID or excludedDecorItems[itemID] then return nil end
-    local record = ci[itemID]
-    return record and record.decorID
+    if not ci then return nil end
+    return self:GetDecorIDFromItemID(itemID)
 end
 
--- Reverse lookup: decorID → itemID
+-- Reverse lookup: decorID → itemID (saved overlay first, then static map)
 function CatalogStore:GetItemIDFromDecorID(decorID)
     if not decorID then return nil end
-    return decorToItemID[decorID]
+    local itemID = decorOverlay[decorID]
+    if itemID then return itemID end
+    itemID = HA.DecorMapping and HA.DecorMapping[decorID]
+    if itemID and not excludedDecorItems[itemID] then return itemID end
+    return nil
 end
 
 -- Forward lookup: itemID → decorID (checks runtime record first, then static index)
 function CatalogStore:GetDecorIDFromItemID(itemID)
-    if not itemID then return nil end
+    if not itemID or excludedDecorItems[itemID] then return nil end
     if ci then
         local record = ci[itemID]
         if record and record.decorID and record.decorID ~= 0 then
@@ -856,15 +908,24 @@ end
 -------------------------------------------------------------------------------
 
 -- Clear all ownership data. The only path from collected back to not
--- collected, reached only from the player's /hs clearcache. Records, names and
--- decor IDs stay.
+-- collected, reached only from the player's /hs clearcache. Names, sources,
+-- requirements and decor IDs the static map lacks stay; a record left with
+-- nothing in it is removed. The decor indexes need no rebuild: the stripped
+-- decor IDs are exactly the static ones.
 function CatalogStore:ClearAll()
-    -- Clear catalogItems ownership flags
+    -- Clear catalogItems ownership flags (in place: ci is the saved table)
     if ci then
-        for _, record in pairs(ci) do
-            record.isOwned = false
+        local staticMapping = HA.DecorMapping
+        for itemID, record in pairs(ci) do
+            record.isOwned = nil
             record.firstSeen = nil
             record.lastSeen = nil
+            if record.decorID and staticMapping and staticMapping[record.decorID] == itemID then
+                record.decorID = nil
+            end
+            if next(record) == nil then
+                ci[itemID] = nil
+            end
         end
     end
 
@@ -875,8 +936,9 @@ function CatalogStore:ClearAll()
     negativeGeneration = negativeGeneration + 1
     NoteChanged()
 
+    local items = ChangedItems()
     if HA.Events then
-        HA.Events:Fire("OWNERSHIP_UPDATED")
+        HA.Events:Fire("OWNERSHIP_UPDATED", items)
     end
 end
 
@@ -912,10 +974,11 @@ function CatalogStore:LeftOutReason(itemID, npcID, owned)
     end
 end
 
--- Rebuild decorID ↔ itemID indexes (both directions)
--- Seeds from static DecorMapping first, then overlays runtime discoveries
+-- Rebuild the decor indexes. itemID → decorID is seeded from the static
+-- DecorMapping; the decorID → itemID direction reads the static map directly
+-- and keeps only the saved pairs that differ from it in decorOverlay.
 function CatalogStore:BuildDecorIndex()
-    decorToItemID = {}
+    decorOverlay = {}
     itemIDToDecor = {}
     decorItemIDs = nil
 
@@ -924,7 +987,6 @@ function CatalogStore:BuildDecorIndex()
     if staticMapping then
         for decorID, itemID in pairs(staticMapping) do
             if not excludedDecorItems[itemID] then
-                decorToItemID[decorID] = itemID
                 itemIDToDecor[itemID] = decorID
             end
         end
@@ -933,9 +995,12 @@ function CatalogStore:BuildDecorIndex()
     -- Overlay runtime discoveries from catalogItems (may contain newer data)
     if ci then
         for itemID, record in pairs(ci) do
-            if not excludedDecorItems[itemID] and record.decorID and record.decorID ~= 0 then
-                decorToItemID[record.decorID] = itemID
-                itemIDToDecor[itemID] = record.decorID
+            local decorID = record.decorID
+            if not excludedDecorItems[itemID] and decorID and decorID ~= 0 then
+                if not (staticMapping and staticMapping[decorID] == itemID) then
+                    decorOverlay[decorID] = itemID
+                end
+                itemIDToDecor[itemID] = decorID
             end
         end
     end
@@ -965,12 +1030,11 @@ function CatalogStore:ProbeByDecorID(decorID)
 
     local ok, info = pcall(CHC.GetCatalogEntryInfoByRecordID, 1, decorID, true)
     if ok and info then
-        -- Cache the result in catalogItems if we can resolve the itemID
-        local itemID = decorToItemID[decorID]
+        -- Cache an owned result in catalogItems if we can resolve the itemID.
+        -- An unowned result writes nothing: the itemID came from this decorID.
+        local itemID = self:GetItemIDFromDecorID(decorID)
         if itemID and self:ComputeOwnedFromInfo(info) then
             self:SetOwned(itemID, info.name, decorID)
-        elseif itemID then
-            _save(itemID, { decorID = decorID })
         end
         return info
     end
@@ -1301,6 +1365,131 @@ local function Migration_7_to_8(db)
     end
 end
 
+-- A cost-evidence witness that settles older readings: a complete listing
+-- (every row complete with a quantity) that showed more than one bundle.
+local function IsCompleteMultiBundleWitness(w)
+    if type(w.coverage) ~= "table" or w.coverage.complete ~= true then return false end
+    if type(w.bundles) ~= "table" or #w.bundles <= 1 then return false end
+    if type(w.rows) ~= "table" then return false end
+    for _, row in ipairs(w.rows) do
+        if type(row) ~= "table" or row.complete ~= true or row.quantity == nil then return false end
+    end
+    return true
+end
+
+local function IsGroupedWitness(w)
+    return type(w) == "table" and type(w.group) == "table" and type(w.observedAt) == "number"
+end
+
+local function SameReader(a, b)
+    return a.origin == b.origin and a.context == b.context and a.environment == b.environment
+end
+
+-- Migration 8→9: trim saved data no player surface reads. Every level is
+-- type-checked: this runs first in OnEnable, outside any pcall.
+--   1. Unowned catalog records drop isOwned = false and a decorID the static
+--      map already gives; a record left empty is removed. Owned records stay.
+--   2. Player builds only: no-decor marks for vendors with no saved scan, and
+--      the coordinate and locale-name lookups, are emptied. Skipped when the
+--      build cannot be told.
+--   3. Unresolved cost witnesses older than a newer complete multi-bundle
+--      witness from the same install, character and environment are removed,
+--      as a new such listing does when it is saved.
+local function Migration_8_to_9(db)
+    local global = db.global
+
+    local items = global.catalogItems
+    if type(items) == "table" then
+        local staticMapping = HA.DecorMapping
+        for itemID, record in pairs(items) do
+            if type(record) == "table" and record.isOwned ~= true then
+                if record.isOwned == false then
+                    record.isOwned = nil
+                end
+                if record.decorID and staticMapping and staticMapping[record.decorID] == itemID then
+                    record.decorID = nil
+                end
+                if next(record) == nil then
+                    items[itemID] = nil
+                end
+            end
+        end
+    end
+
+    if HA.IsDevData and not HA.IsDevData() then
+        local scanned = global.scannedVendors
+        if type(scanned) ~= "table" then scanned = {} end
+        local noDecor = global.noDecorVendors
+        if type(noDecor) == "table" then
+            for npcID in pairs(noDecor) do
+                if scanned[npcID] == nil then
+                    noDecor[npcID] = nil
+                end
+            end
+        else
+            global.noDecorVendors = {}
+        end
+        for _, key in ipairs({ "coordsUpdates", "vendorNameByLocale" }) do
+            if type(global[key]) == "table" then
+                wipe(global[key])
+            else
+                global[key] = {}
+            end
+        end
+    end
+
+    local evidence = global.vendorCostEvidence
+    if type(evidence) == "table" then
+        local changedEntries = {}
+        for _, byItem in pairs(evidence) do
+            if type(byItem) == "table" then
+                for _, entry in pairs(byItem) do
+                    local unresolved = type(entry) == "table" and entry.unresolved
+                    if type(unresolved) == "table" then
+                        local anchors = {}
+                        for _, w in pairs(unresolved) do
+                            if IsGroupedWitness(w) and IsCompleteMultiBundleWitness(w) then
+                                anchors[#anchors + 1] = w
+                            end
+                        end
+                        local removed = false
+                        if #anchors > 0 then
+                            for claimKey, w in pairs(unresolved) do
+                                if IsGroupedWitness(w) then
+                                    for _, anchor in ipairs(anchors) do
+                                        if w.observedAt < anchor.observedAt
+                                                and SameReader(w.group, anchor.group) then
+                                            unresolved[claimKey] = nil
+                                            removed = true
+                                            break
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                        if removed then
+                            changedEntries[#changedEntries + 1] = entry
+                        end
+                    end
+                end
+            end
+        end
+        local counters = global.costEvidenceCounters
+        if #changedEntries > 0 and type(counters) == "table" and type(counters.mergeSerial) == "number" then
+            counters.mergeSerial = counters.mergeSerial + 1
+            for _, entry in ipairs(changedEntries) do
+                entry.changed = counters.mergeSerial
+            end
+        end
+    end
+
+    global.schemaVersion = 9
+
+    if HA.Addon then
+        HA.Addon:Debug("CatalogStore: Migration 8→9 complete")
+    end
+end
+
 function CatalogStore:RunMigrations()
     if not HA.Addon or not HA.Addon.db then return end
     local db = HA.Addon.db
@@ -1331,9 +1520,9 @@ function CatalogStore:RunMigrations()
     -- throws instead of returning (Foundry.lua:44-51), so this `return` is only
     -- reached on release builds; a dev build fails loud out of Initialize by
     -- design, same precedent as core.lua:264.
-    if version > 8 then
+    if version > 9 then
         F:RaiseDevError("CatalogStore: SavedVariables schemaVersion " .. version
-            .. " is newer than this build supports (8); migrations skipped.")
+            .. " is newer than this build supports (9); migrations skipped.")
         return
     end
     if version < 6 then
@@ -1367,6 +1556,10 @@ function CatalogStore:RunMigrations()
     if version < 8 then
         Migration_7_to_8(db)
     end
+
+    if version < 9 then
+        Migration_8_to_9(db)
+    end
 end
 
 function CatalogStore:Initialize()
@@ -1383,6 +1576,8 @@ function CatalogStore:Initialize()
 
     -- Initialize owned count from full table scan (one-time at startup)
     ownedCount = 0
+    local debugStartup = HA.Addon and HA.Addon.db
+        and HA.Addon.db.profile and HA.Addon.db.profile.debug
     local totalItems = 0
     if ci then
         for itemID, record in pairs(ci) do
@@ -1395,20 +1590,20 @@ function CatalogStore:Initialize()
         end
     end
 
-    local staticCount = 0
-    if HA.DecorMapping then
-        for _ in pairs(HA.DecorMapping) do staticCount = staticCount + 1 end
-    end
+    if debugStartup then
+        local staticCount = 0
+        if HA.DecorMapping then
+            for _ in pairs(HA.DecorMapping) do staticCount = staticCount + 1 end
+        end
 
-    local indexSize = 0
-    for _ in pairs(decorToItemID) do indexSize = indexSize + 1 end
+        local indexSize = 0
+        for _ in pairs(decorOverlay) do indexSize = indexSize + 1 end
 
-    local roomIndexSize = 0
-    for _ in pairs(itemIDToRoom) do roomIndexSize = roomIndexSize + 1 end
+        local roomIndexSize = 0
+        for _ in pairs(itemIDToRoom) do roomIndexSize = roomIndexSize + 1 end
 
-    if HA.Addon then
         HA.Addon:Debug("CatalogStore: Initialized with", totalItems, "items,",
-            ownedCount, "owned,", indexSize, "decorID mappings (" .. staticCount .. " static),",
+            ownedCount, "owned,", indexSize, "saved decorID overrides (" .. staticCount .. " static),",
             roomIndexSize, "room mappings,",
             "schema v" .. (HA.Addon.db.global.schemaVersion or 1))
     end
@@ -1418,8 +1613,8 @@ end
 -- cache holds an OWNERSHIP SIGNAL worth computing badge stats from. Record
 -- presence is not that signal: a cold full scan writes name-only records for
 -- every item ("Checked: 1624 Owned: 0"), and the /hs clearcache
--- command empties isOwned on every record while leaving the records in
--- place — under a mere next(ci) check both states let a prewarm confidently
+-- command clears isOwned on every record while leaving every record that
+-- still holds a name or sources in place — under a mere next(ci) check both states let a prewarm confidently
 -- cache "0 owned" everywhere for a player who owns plenty. ownedCount > 0 is
 -- the O(1) truth the counters already maintain. The escape hatch admits the
 -- one other state where a zero is CONFIRMED true rather than unknown:

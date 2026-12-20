@@ -202,3 +202,9 @@ for npcID, vendor in pairs(HA.EventSources.EventVendors) do
         table.insert(HA.EventSources.EventVendorsByMapID[altMapID], copy)
     end
 end
+
+-- Identical item rows share one table after load (number keys only; the named
+-- tables above are not rows).
+if HA.InternRows then
+    HA.InternRows(HA.EventSources)
+end

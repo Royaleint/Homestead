@@ -131,13 +131,19 @@ end
 -- the Init path, GetElementData().data.recipeInfo on the live-repaint path);
 -- both expose recipeID, learned, and craftable. Returns shouldBadge (bool),
 -- itemID, entry. Smart-filter short-circuit order:
---   1. resolves to décor (else no badge)
---   2. can craft now: recipeInfo.learned == true AND recipeInfo.craftable == true
+--   1. master overlay toggle (profile.overlay.enabled)
+--   2. resolves to décor (else no badge)
+--   3. can craft now: recipeInfo.learned == true AND recipeInfo.craftable == true
 --      — read straight off the row's recipeInfo, ZERO extra C calls. `learned`
 --      subsumes the old profession+skillTier gate, so IsSourceAvailableNow (and
 --      its PlayerMeetsSkillLevel allocation) is no longer on the hot path.
---   3. doesn't own output: not IsOwned(itemID) — cache-only
+--   4. doesn't own output: not IsOwned(itemID) — cache-only
 function M:ShouldBadgeRecipe(recipeInfo)
+    local overlayCfg = HA.Addon and HA.Addon.db and HA.Addon.db.profile and HA.Addon.db.profile.overlay
+    if overlayCfg and overlayCfg.enabled == false then
+        return false
+    end
+
     local recipeID = recipeInfo and recipeInfo.recipeID
     local itemID, entry = self:ResolveDecorForRecipe(recipeID)
     if not itemID then
@@ -213,14 +219,18 @@ end
 -- Recycle-safe: called every Init, no per-row persistent state beyond the
 -- weak-cached texture; the show/hide decision is recomputed from scratch.
 local function EvaluateRow(rowButton, recipeInfo)
-    if not recipeInfo then
-        -- Not a recipe row (or recipeInfo unavailable): ensure any stale badge
-        -- from a prior occupant of this recycled frame is hidden.
+    if not recipeInfo or not M:ShouldBadgeRecipe(recipeInfo) then
+        -- Not a recipe row, or not badgeable: hide any existing badge without
+        -- allocating a Texture for rows that never need one.
         local existing = badgeTextures[rowButton]
         if existing then existing:Hide() end
         return
     end
-    GetBadge(rowButton):SetShown(M:ShouldBadgeRecipe(recipeInfo))
+    GetBadge(rowButton):Show()
+end
+
+local function EvaluateRowFromNode(rowButton, node)
+    EvaluateRow(rowButton, ResolveNodeRecipeInfo(node))
 end
 
 -- Post-hook handler installed on ProfessionsRecipeListRecipeMixin.Init.
@@ -228,9 +238,7 @@ end
 -- Wrapped in pcall so one malformed row can't error the entire list redraw.
 local function OnRecipeRowInit(self, node)
     if not self then return end
-    local ok, err = pcall(function()
-        EvaluateRow(self, ResolveNodeRecipeInfo(node))
-    end)
+    local ok, err = pcall(EvaluateRowFromNode, self, node)
     if not ok and HA.Addon and HA.Addon.Debug then
         HA.Addon:Debug("ProfessionOverlay: row Init handler error:", tostring(err))
     end
@@ -316,6 +324,25 @@ end
 -- scroll) that the Init hook alone misses; the every-Init recompute remains the
 -- backstop for scrolled rows. Optionally runs a bounded IsOwnedFresh reconcile
 -- (used once on window open to catch décor already owned at open time).
+local function RepaintRowsBody(frames, reconcileFresh, store)
+    for _, frame in ipairs(frames) do
+        local recipeInfo = ResolveFrameRecipeInfo(frame)
+        if recipeInfo then
+            -- Bounded fresh reconcile: only on window open, only for rows that
+            -- resolve to décor, and only the live probe (no per-scroll storm).
+            if reconcileFresh then
+                local itemID = M:ResolveDecorForRecipe(recipeInfo.recipeID)
+                if itemID and store and store.IsOwnedFresh then
+                    store:IsOwnedFresh(itemID)  -- writes ownership through on success
+                end
+            end
+            EvaluateRow(frame, recipeInfo)
+        else
+            EvaluateRow(frame, nil)  -- hide any stale badge on a non-recipe row
+        end
+    end
+end
+
 RepaintVisibleRows = function(reconcileFresh)
     local scrollBox = GetRecipeScrollBox()
     if not scrollBox then return end
@@ -338,24 +365,7 @@ RepaintVisibleRows = function(reconcileFresh)
     -- The reconcile body runs protected so an error in any row can never skip
     -- EndBatch below — a leaked BeginBatch depth would suppress ownership
     -- events for the rest of the session.
-    local ok, bodyErr = pcall(function()
-        for _, frame in ipairs(frames) do
-            local recipeInfo = ResolveFrameRecipeInfo(frame)
-            if recipeInfo then
-                -- Bounded fresh reconcile: only on window open, only for rows that
-                -- resolve to décor, and only the live probe (no per-scroll storm).
-                if reconcileFresh then
-                    local itemID = M:ResolveDecorForRecipe(recipeInfo.recipeID)
-                    if itemID and store and store.IsOwnedFresh then
-                        store:IsOwnedFresh(itemID)  -- writes ownership through on success
-                    end
-                end
-                EvaluateRow(frame, recipeInfo)
-            else
-                EvaluateRow(frame, nil)  -- hide any stale badge on a non-recipe row
-            end
-        end
-    end)
+    local ok, bodyErr = pcall(RepaintRowsBody, frames, reconcileFresh, store)
 
     if batched then
         pcall(store.EndBatch, store)  -- fires at most one trailing OWNERSHIP_UPDATED
@@ -380,30 +390,34 @@ end
 -- Index build (file load) + deferred hook install
 -------------------------------------------------------------------------------
 
-BuildIndex()
+if not HA.__collisionStandDown then
+    BuildIndex()
 
-if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Blizzard_Professions") then
-    InstallHook()
-else
-    local eventUtil = _G and _G.EventUtil
-    if eventUtil and eventUtil.ContinueOnAddOnLoaded then
-        eventUtil.ContinueOnAddOnLoaded("Blizzard_Professions", InstallHook)
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Blizzard_Professions") then
+        InstallHook()
+    else
+        local eventUtil = _G and _G.EventUtil
+        if eventUtil and eventUtil.ContinueOnAddOnLoaded then
+            eventUtil.ContinueOnAddOnLoaded("Blizzard_Professions", InstallHook)
+        end
     end
-end
 
--------------------------------------------------------------------------------
--- Event-driven repaint (no new WoW event frame — inter-module only)
--------------------------------------------------------------------------------
+    ---------------------------------------------------------------------------
+    -- Event-driven repaint (no new WoW event frame — inter-module only)
+    ---------------------------------------------------------------------------
 
--- OWNERSHIP_UPDATED fires when a décor is acquired/removed; SOURCE_CACHES_INVALIDATED
--- fires when profession/availability caches change (SourceManager owns the single
--- WoW event frame). We only repaint — no duplicate WoW event registration.
-if HA.Events then
-    HA.Events:RegisterCallback("OWNERSHIP_UPDATED", Repaint)
-    HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", Repaint)
-end
+    -- OWNERSHIP_UPDATED fires when a décor is acquired/removed; SOURCE_CACHES_INVALIDATED
+    -- fires when profession/availability caches change (SourceManager owns the single
+    -- WoW event frame). We only repaint — no duplicate WoW event registration.
+    if HA.Events then
+        HA.Events:RegisterCallback("OWNERSHIP_UPDATED", Repaint)
+        HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", Repaint)
+    end
 
--- Let Overlay:RefreshAll() also drive profession-window badges.
-if HA.Overlay then
-    HA.Overlay:RegisterExternalRefresher("professionBadges", Repaint)
+    -- Let a full Overlay:RefreshAll() also drive profession-window badges.
+    -- Scoped "full": the OWNERSHIP_UPDATED subscription above already covers
+    -- the ownership pass, and the badges do not depend on the bag icon style.
+    if HA.Overlay then
+        HA.Overlay:RegisterExternalRefresher("professionBadges", Repaint, "full")
+    end
 end

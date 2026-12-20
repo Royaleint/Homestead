@@ -42,9 +42,16 @@ local function BuildBadgeData(mapID, zoneName, zoneData)
     }
 end
 
+-- Vendor pins switched off in the map filter menu take every vendor badge
+-- with them: portal, zone and continent badges all count vendors.
+local function VendorPinsShown()
+    return HA.VendorMapPins:IsMapFilterSourceEnabled("vendor")
+end
+
 function BadgeEmission:EmitPortalBadges(mapID, renderState)
     -- Portal badge pass: draw entrance markers for Order Hall vendors
     -- accessible via this map. Gated to vendor/all filters by CollectSourcePins.
+    if not VendorPinsShown() then return end
     local sourceFilter = HA.VendorMapPins:GetActiveSourceFilter()
     local allVendors = HA.VendorData:GetAllVendors()
     for _, vendor in ipairs(allVendors) do
@@ -65,6 +72,7 @@ function BadgeEmission:EmitPortalBadges(mapID, renderState)
 end
 
 function BadgeEmission:ShowZoneBadges(continentMapID, renderState)
+    if not VendorPinsShown() then return end
     local sourceFilter = HA.VendorMapPins:GetActiveSourceFilter()
     local zoneCounts = BC:GetZoneVendorCounts(continentMapID, sourceFilter)
 
@@ -145,7 +153,7 @@ end
 function BadgeEmission:ShowChildMapBadges(viewMapID, renderState)
     local sourceFilter = HA.VendorMapPins:GetActiveSourceFilter()
     if sourceFilter ~= "all" and sourceFilter ~= "vendor" then return end
-    if not HA.VendorMapPins:IsMapFilterSourceEnabled("vendor") then return end
+    if not VendorPinsShown() then return end
 
     for childMapID, childData in pairs(BC:GetChildMapVendorCounts(viewMapID, sourceFilter)) do
         if childData.vendorCount > 0 then
@@ -229,6 +237,7 @@ function BadgeEmission:ShowZoneBadgesOnWorldMap(renderState)
 end
 
 function BadgeEmission:ShowContinentBadges(renderState)
+    if not VendorPinsShown() then return end
     -- Toggle: zone-level badges spread across continents vs single continent totals
     if HA.Addon and HA.Addon.db and HA.Addon.db.profile.vendorTracer.worldMapZoneBadges then
         self:ShowZoneBadgesOnWorldMap(renderState)

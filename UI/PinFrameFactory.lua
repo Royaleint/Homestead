@@ -112,18 +112,13 @@ end
 -- Vendor Pin Frame (zone-level individual vendor pins)
 -------------------------------------------------------------------------------
 
-function PinFrameFactory:CreateVendorPinFrame(vendor, isOppositeFaction)
+function PinFrameFactory:CreateVendorPinFrame(vendor, isOppositeFaction, sourceFilterOverride)
     local frame = CreateFrame("Frame", nil, UIParent)
-
-    local baseSize = self:GetPinIconSize()
-    local _, _, iconSize = GetWorldPinVisualSizes(baseSize)
-    frame:SetSize(baseSize, baseSize)
+    frame.hsPinKind = "vendor"
     frame:EnableMouse(true)
 
-    local br, bg, bb = self:GetPinColor()
-    local isCustomColor = self:IsCustomPinColor()
-
-    -- Housing icon
+    -- Housing icon. Size, tint and the faction emblem are style, set by
+    -- ApplyWorldPinStyle below and again every time the frame is handed out.
     -- profession-shop vendors get a distinct pin treatment.
     -- No confirmed compact (32px map-pin-sized) "profession sign" atlas was
     -- found in the local Blizzard UI source checkout (Blizzard_Professions
@@ -137,41 +132,16 @@ function PinFrameFactory:CreateVendorPinFrame(vendor, isOppositeFaction)
     --   "professions-icon-crafting"
     --   "poi-traveldeliveries-icon"
     --   "worldquest-icon-profession"
-    local isProfessionShop = vendor and vendor.vendorType == "professionShop"
-
     frame.icon = frame:CreateTexture(nil, "ARTWORK")
     frame.icon:SetPoint("CENTER")
-    frame.icon:SetSize(iconSize, iconSize)
     frame.icon:SetAtlas("housing-decor-vendor_32", false)
-    if isOppositeFaction then
-        frame.icon:SetDesaturated(true)
-        frame.icon:SetVertexColor(0.6, 0.6, 0.6, 0.9)
-    elseif isCustomColor then
-        frame.icon:SetDesaturated(true)
-        frame.icon:SetVertexColor(br, bg, bb, PinFrameFactory.DESAT_ALPHA)
-    elseif isProfessionShop then
-        frame.icon:SetDesaturated(true)
-        frame.icon:SetVertexColor(1.0, 0.82, 0.0, 1.0)
-    end
-
-    -- Faction emblem for opposite faction vendors
-    if isOppositeFaction and vendor.faction then
-        frame.factionEmblem = frame:CreateTexture(nil, "ARTWORK", nil, 2)
-        frame.factionEmblem:SetSize(10, 10)
-        frame.factionEmblem:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 3)
-
-        if vendor.faction == "Alliance" then
-            frame.factionEmblem:SetAtlas("ui-frame-alliancecrest-portrait", true)
-        elseif vendor.faction == "Horde" then
-            frame.factionEmblem:SetAtlas("ui-frame-hordecrest-portrait", true)
-        end
-    end
-
-    self:RefreshVendorPinCount(frame, vendor)
 
     -- Store vendor data and status
     frame.vendor = vendor
     frame.isOppositeFaction = isOppositeFaction
+
+    self:ApplyWorldPinStyle(frame)
+    self:RefreshVendorPinCount(frame, vendor, nil, sourceFilterOverride)
 
     -- Tooltip/click handlers (delegate to VendorMapPins at runtime)
     frame:SetScript("OnEnter", function(self) -- luacheck: ignore 432
@@ -228,19 +198,16 @@ end
 
 function PinFrameFactory:CreateDropPinFrame(record)
     local frame = CreateFrame("Frame", nil, UIParent)
-
-    local baseSize = self:GetPinIconSize()
-    local _, _, iconSize = GetWorldPinVisualSizes(baseSize)
-    frame:SetSize(baseSize, baseSize)
+    frame.hsPinKind = "drop"
     frame:EnableMouse(true)
 
     -- Homestead decor-drop art: housing vendor bag with a dungeon skull.
     frame.icon = frame:CreateTexture(nil, "ARTWORK")
     frame.icon:SetPoint("CENTER")
-    frame.icon:SetSize(iconSize, iconSize)
     frame.icon:SetTexture(HA.Constants.TEXTURE_ROOT .. "HomesteadDropIcon_32")
 
     frame.record = record
+    self:ApplyWorldPinStyle(frame)
 
     frame:SetScript("OnEnter", function(self) -- luacheck: ignore 432
         if HA.VendorMapPins then
@@ -264,7 +231,7 @@ end
 -- label a self-heal BadgeCalculation:RequestPrewarm call on a double cache
 -- miss — the HS_VENDOR_STATS_WARMED listener below passes "fill_double_miss"
 -- so the two call sites are distinguishable in a report.
-function PinFrameFactory:RefreshVendorPinCount(frame, vendor, reason)
+function PinFrameFactory:RefreshVendorPinCount(frame, vendor, reason, sourceFilterOverride)
     if not frame then return end
 
     local showCounts = HA.Addon and HA.Addon.db and HA.Addon.db.profile.vendorTracer.showPinCounts ~= false
@@ -280,11 +247,14 @@ function PinFrameFactory:RefreshVendorPinCount(frame, vendor, reason)
     end
 
     -- respect the active source filter so pin counts match the
-    -- side-panel filter. Defensive fallback to "all" if MapSidePanel isn't
-    -- loaded yet (early init order).
-    local sourceFilter = "all"
-    if HA.MapSidePanel and HA.MapSidePanel.GetSourceFilter then
-        sourceFilter = HA.MapSidePanel:GetSourceFilter() or "all"
+    -- side-panel filter, unless a caller (e.g. HybridMinimap) passes an explicit
+    -- override. Defensive fallback to "all" if MapSidePanel isn't loaded yet.
+    local sourceFilter = sourceFilterOverride
+    if not sourceFilter then
+        sourceFilter = "all"
+        if HA.MapSidePanel and HA.MapSidePanel.GetSourceFilter then
+            sourceFilter = HA.MapSidePanel:GetSourceFilter() or "all"
+        end
     end
 
     -- Whether this frame was ALREADY a double miss before this call — used
@@ -331,14 +301,6 @@ function PinFrameFactory:RefreshVendorPinCount(frame, vendor, reason)
         if reason ~= "fill_double_miss" and HA.BadgeCalculation and HA.BadgeCalculation.RequestPrewarm then
             HA.BadgeCalculation:RequestPrewarm(reason or "cold_pin_render")
         end
-        if wasPending and frame.count and frame.count:IsShown() then
-            -- Still a double miss and the frame already shows the "..."
-            -- placeholder from last time — nothing changed, skip repainting
-            -- identical text. Main call site: the HS_VENDOR_STATS_WARMED
-            -- listener re-firing for frames later in the pass than whatever
-            -- batch just warmed.
-            return
-        end
     end
 
     if stats and (stats.total or 0) <= 0 then
@@ -351,6 +313,18 @@ function PinFrameFactory:RefreshVendorPinCount(frame, vendor, reason)
     local baseSize = frame:GetWidth() or self:GetPinIconSize()
     local fontSize = GetVendorCountTextMetrics(baseSize)
 
+    if not stats and wasPending and frame.count and frame.count:IsShown()
+            and frame.hsCountFontSize == fontSize then
+        -- Still a double miss and the frame already shows the "..."
+        -- placeholder from last time at this size — nothing changed, skip
+        -- repainting identical text. Main call site: the
+        -- HS_VENDOR_STATS_WARMED listener re-firing for frames later in the
+        -- pass than whatever batch just warmed. The size check is for a
+        -- frame restyled while pending: its placeholder is redrawn once at
+        -- the new size.
+        return
+    end
+
     if not frame.count then
         frame.count = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal", 2)
         frame.count:SetDrawLayer("OVERLAY", 7)
@@ -362,6 +336,7 @@ function PinFrameFactory:RefreshVendorPinCount(frame, vendor, reason)
     frame.count:SetPoint("TOP", frame, "BOTTOM", 0, -2)
     local fontPath = frame.count:GetFont()
     frame.count:SetFont(fontPath, fontSize, "OUTLINE")
+    frame.hsCountFontSize = fontSize
 
     if stats then
         local BC = HA.BadgeCalculation
@@ -475,58 +450,44 @@ function PinFrameFactory:RefreshBadgePinVisuals(frame, badgeData)
     end
 end
 
+-- The faction crest a badge carries: "Alliance" or "Horde" when every vendor
+-- the badge counts is one the player's faction cannot use, nil otherwise. A
+-- badge that mixes usable and opposite-faction vendors carries no crest.
+function PinFrameFactory:GetBadgeCrestFaction(badgeData)
+    local opposite = badgeData and badgeData.oppositeFactionCount or 0
+    if opposite <= 0 or opposite < (badgeData.vendorCount or 0) then
+        return nil
+    end
+    local faction = badgeData.dominantFaction
+    if faction ~= "Alliance" and faction ~= "Horde" then
+        faction = UnitFactionGroup("player") == "Alliance" and "Horde" or "Alliance"
+    end
+    return faction
+end
+
 function PinFrameFactory:CreateBadgePinFrame(badgeData)
     local frame = CreateFrame("Frame", nil, UIParent)
-
-    local baseSize = self:GetPinIconSize()
-    local _, _, iconSize = GetWorldPinVisualSizes(baseSize)
-    frame:SetSize(baseSize, baseSize)
+    frame.hsPinKind = "badge"
     frame:EnableMouse(true)
 
-    -- Housing icon (tint is count-driven — set by RefreshBadgePinVisuals below)
+    -- Housing icon (size is style — ApplyWorldPinStyle; tint is count-driven
+    -- — RefreshBadgePinVisuals)
     frame.icon = frame:CreateTexture(nil, "ARTWORK")
     frame.icon:SetPoint("CENTER")
-    frame.icon:SetSize(iconSize, iconSize)
     frame.icon:SetAtlas("housing-decor-vendor_32", false)
 
-    -- Faction emblem. dominantFaction/oppositeFactionCount>0 resolve to the
-    -- SAME faction classification for every badgeData sharing this frame's
-    -- pool key (GetBadgeFramePoolKey bakes that classification into the key
-    -- itself), so — unlike the icon tint and count text above — this is
-    -- bucket-invariant and does not need a post-acquire refresh.
-    if badgeData.dominantFaction or (badgeData.oppositeFactionCount and badgeData.oppositeFactionCount > 0) then
-        frame.factionEmblem = frame:CreateTexture(nil, "ARTWORK", nil, 2)
-        frame.factionEmblem:SetSize(10, 10)
-        frame.factionEmblem:SetPoint("TOPLEFT", frame, "TOPLEFT", -2, 2)
-
-        local factionToShow = badgeData.dominantFaction
-        if not factionToShow then
-            local playerFaction = UnitFactionGroup("player")
-            factionToShow = playerFaction == "Alliance" and "Horde" or "Alliance"
-        end
-
-        if factionToShow == "Alliance" then
-            frame.factionEmblem:SetAtlas("ui-frame-alliancecrest-portrait", true)
-        elseif factionToShow == "Horde" then
-            frame.factionEmblem:SetAtlas("ui-frame-hordecrest-portrait", true)
-        else
-            frame.factionEmblem:Hide()
-        end
-    end
-
-    -- Count text (font/anchor are structural/style; text + color are
-    -- count-driven — set by RefreshBadgePinVisuals below)
-    local fontSize = GetBadgeCountTextMetrics(baseSize)
+    -- Count text (font size is style — ApplyWorldPinStyle; text + color are
+    -- count-driven — RefreshBadgePinVisuals). The faction emblem, shown only
+    -- on a badge whose vendors are all opposite-faction, is also style.
     frame.count = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal", 2)
     frame.count:SetPoint("TOP", frame, "BOTTOM", 0, -2)
-    local fontPath = frame.count:GetFont()
-    frame.count:SetFont(fontPath, fontSize, "OUTLINE")
     frame.count:SetShadowColor(0, 0, 0, 0)
     frame.count:SetShadowOffset(0, 0)
 
     -- Store badge data
     frame.badgeData = badgeData
 
+    self:ApplyWorldPinStyle(frame)
     self:RefreshBadgePinVisuals(frame, badgeData)
 
     -- Tooltip/click handlers
@@ -567,23 +528,26 @@ local PORTAL_CLASS_ATLAS = {
     WARLOCK     = "legionmission-landingbutton-warlock-up",
 }
 
+-- Which of the two ways a portal pin is built: "atlas" (the class has its own
+-- art, which fills the pin) or "ring" (a tinted ring around the vendor icon).
+-- The world map pools portal frames by this; the class itself is style.
+function PinFrameFactory:GetPortalPinShape(portalData)
+    local vendor = portalData and portalData.vendor
+    if vendor and vendor.class and PORTAL_CLASS_ATLAS[vendor.class] then
+        return "atlas"
+    end
+    return "ring"
+end
+
 -- Creates a portal badge pin for an Order Hall entrance.
 -- portalData: { vendor = <vendor table> }
 -- Pin is placed at vendor.portal.{mapID,x,y}; click navigates to vendor.mapID.
+-- Sizes, the class art and the class tint are style, set by
+-- ApplyWorldPinStyle below and again every time the frame is handed out.
 function PinFrameFactory:CreatePortalBadgePinFrame(portalData)
-    local baseSize = self:GetPinIconSize()
-    local adjustedSize, _, iconSize = GetWorldPinVisualSizes(baseSize)
     local frame = CreateFrame("Frame", nil, UIParent)
-    frame:SetSize(adjustedSize, adjustedSize)
+    frame.hsPinKind = "portal"
     frame:EnableMouse(true)
-
-    local vendor = portalData and portalData.vendor
-    local classAtlas = vendor and vendor.class and PORTAL_CLASS_ATLAS[vendor.class]
-    local classColor = vendor and vendor.class and _G.C_ClassColor
-        and _G.C_ClassColor.GetClassColor(vendor.class)
-    local cr = classColor and classColor.r or 0.7
-    local cg = classColor and classColor.g or 0.3
-    local cb = classColor and classColor.b or 1.0
 
     -- Dark circular background
     local bg = frame:CreateTexture(nil, "BACKGROUND")
@@ -591,35 +555,28 @@ function PinFrameFactory:CreatePortalBadgePinFrame(portalData)
     bg:SetAtlas("auctionhouse-itemicon-border-white", false)
     bg:SetVertexColor(0.08, 0.04, 0.15, 1.0)
 
-    if classAtlas then
+    if self:GetPortalPinShape(portalData) == "atlas" then
         -- Class icon fills the pin — the atlas includes its own border and emblem
-        local icon = frame:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(iconSize, iconSize)
-        icon:SetPoint("CENTER")
-        icon:SetAtlas(classAtlas, false)
+        frame.icon = frame:CreateTexture(nil, "ARTWORK")
+        frame.icon:SetPoint("CENTER")
     else
         -- Fallback: tinted ring + housing icon (Warlock and future classes)
-        local ring = frame:CreateTexture(nil, "BORDER")
-        ring:SetAllPoints()
-        ring:SetAtlas("auctionhouse-itemicon-border-artifact", false)
-        ring:SetVertexColor(cr, cg, cb)
+        frame.ring = frame:CreateTexture(nil, "BORDER")
+        frame.ring:SetAllPoints()
+        frame.ring:SetAtlas("auctionhouse-itemicon-border-artifact", false)
 
-        local icon = frame:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(iconSize * 0.65, iconSize * 0.65)
-        icon:SetPoint("CENTER")
-        icon:SetAtlas("housing-decor-vendor_32", false)
-        icon:SetDesaturated(true)
-        icon:SetVertexColor(cr, cg, cb, 1.0)
+        frame.icon = frame:CreateTexture(nil, "ARTWORK")
+        frame.icon:SetPoint("CENTER")
+        frame.icon:SetAtlas("housing-decor-vendor_32", false)
+        frame.icon:SetDesaturated(true)
     end
 
     -- Pulsing outer glow ring (class-colored, extends beyond pin edges)
     local glowFrame = CreateFrame("Frame", nil, frame)
-    glowFrame:SetSize(adjustedSize * 2.2, adjustedSize * 2.2)
     glowFrame:SetPoint("CENTER")
-    local glowTex = glowFrame:CreateTexture(nil, "BACKGROUND")
-    glowTex:SetAllPoints()
-    glowTex:SetAtlas("auctionhouse-itemicon-border-artifact", false)
-    glowTex:SetVertexColor(cr, cg, cb)
+    frame.glowTex = glowFrame:CreateTexture(nil, "BACKGROUND")
+    frame.glowTex:SetAllPoints()
+    frame.glowTex:SetAtlas("auctionhouse-itemicon-border-artifact", false)
     local ag = glowFrame:CreateAnimationGroup()
     ag:SetLooping("BOUNCE")
     local anim = ag:CreateAnimation("ALPHA")
@@ -631,6 +588,7 @@ function PinFrameFactory:CreatePortalBadgePinFrame(portalData)
     frame.glowAnim = ag
 
     frame.portalData = portalData
+    self:ApplyWorldPinStyle(frame)
 
     frame:SetScript("OnMouseUp", function(self, button) -- luacheck: ignore 432
         if button == "LeftButton" then
@@ -655,6 +613,133 @@ function PinFrameFactory:CreatePortalBadgePinFrame(portalData)
     end)
 
     return frame
+end
+
+-------------------------------------------------------------------------------
+-- World Map Pin Style
+-------------------------------------------------------------------------------
+
+local FACTION_EMBLEM_ATLAS = {
+    Alliance = "QuestPortraitIcon-Alliance-small",
+    Horde = "QuestPortraitIcon-Horde-small",
+}
+
+-- Shows the faction emblem for `faction` at the frame's top-left corner, or
+-- hides it when there is none to show. The texture is made the first time a
+-- frame needs it and kept, so a reused frame can gain or lose its emblem.
+local function SetFactionEmblem(frame, faction, inset)
+    local atlas = faction and FACTION_EMBLEM_ATLAS[faction]
+    local emblem = frame.factionEmblem
+    if not atlas then
+        if emblem then
+            emblem:Hide()
+        end
+        return
+    end
+
+    if not emblem then
+        emblem = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+        emblem:SetSize(12, 12)
+        frame.factionEmblem = emblem
+    end
+    emblem:ClearAllPoints()
+    emblem:SetPoint("TOPLEFT", frame, "TOPLEFT", -inset, inset)
+    emblem:SetAtlas(atlas, false)
+    emblem:Show()
+end
+
+local function ApplyVendorPinStyle(self, frame, baseSize, iconSize)
+    local vendor = frame.vendor
+    local isOppositeFaction = frame.isOppositeFaction
+
+    frame:SetSize(baseSize, baseSize)
+    frame.icon:SetSize(iconSize, iconSize)
+
+    if isOppositeFaction then
+        frame.icon:SetDesaturated(true)
+        frame.icon:SetVertexColor(0.6, 0.6, 0.6, 0.9)
+    elseif self:IsCustomPinColor() then
+        local br, bg, bb = self:GetPinColor()
+        frame.icon:SetDesaturated(true)
+        frame.icon:SetVertexColor(br, bg, bb, PinFrameFactory.DESAT_ALPHA)
+    elseif vendor and vendor.vendorType == "professionShop" then
+        frame.icon:SetDesaturated(true)
+        frame.icon:SetVertexColor(1.0, 0.82, 0.0, 1.0)
+    else
+        frame.icon:SetDesaturated(false)
+        frame.icon:SetVertexColor(1, 1, 1, 1)
+    end
+
+    -- Faction emblem for opposite faction vendors
+    local effectiveFaction
+    if isOppositeFaction then
+        effectiveFaction = HA.VendorFilter and HA.VendorFilter.GetEffectiveFaction
+            and HA.VendorFilter.GetEffectiveFaction(vendor)
+            or (vendor and vendor.faction)
+    end
+    SetFactionEmblem(frame, effectiveFaction, 3)
+end
+
+local function ApplyBadgePinStyle(self, frame, baseSize, iconSize)
+    frame:SetSize(baseSize, baseSize)
+    frame.icon:SetSize(iconSize, iconSize)
+
+    local fontSize = GetBadgeCountTextMetrics(baseSize)
+    local fontPath = frame.count:GetFont()
+    frame.count:SetFont(fontPath, fontSize, "OUTLINE")
+
+    SetFactionEmblem(frame, self:GetBadgeCrestFaction(frame.badgeData), 2)
+end
+
+local function ApplyPortalPinStyle(frame, adjustedSize, iconSize)
+    local vendor = frame.portalData and frame.portalData.vendor
+    local classColor = vendor and vendor.class and _G.C_ClassColor
+        and _G.C_ClassColor.GetClassColor(vendor.class)
+    local cr = classColor and classColor.r or 0.7
+    local cg = classColor and classColor.g or 0.3
+    local cb = classColor and classColor.b or 1.0
+
+    frame:SetSize(adjustedSize, adjustedSize)
+
+    if frame.ring then
+        frame.ring:SetVertexColor(cr, cg, cb)
+        frame.icon:SetSize(iconSize * 0.65, iconSize * 0.65)
+        frame.icon:SetVertexColor(cr, cg, cb, 1.0)
+    else
+        frame.icon:SetSize(iconSize, iconSize)
+        local classAtlas = vendor and vendor.class and PORTAL_CLASS_ATLAS[vendor.class]
+        if classAtlas then
+            frame.icon:SetAtlas(classAtlas, false)
+        end
+    end
+
+    frame.glowFrame:SetSize(adjustedSize * 2.2, adjustedSize * 2.2)
+    frame.glowTex:SetVertexColor(cr, cg, cb)
+end
+
+-- Mutate-in-place restyle for a world-map pin frame (vendor, badge, drop or
+-- portal; also the vendor frames the HybridMinimap provider draws): size,
+-- icon tint, faction emblem, class art and tint. Reads what the frame shows
+-- from the frame itself (frame.vendor / isOppositeFaction / badgeData /
+-- portalData), so the caller sets those first. Called when a frame is built,
+-- every time one is handed out of a pool, and on the pins on screen when a
+-- style setting or the UI scale changes, so no frame carries stale style.
+-- Count text is separate: Refresh*PinCount / RefreshBadgePinVisuals.
+function PinFrameFactory:ApplyWorldPinStyle(frame)
+    local baseSize = self:GetPinIconSize()
+    local adjustedSize, _, iconSize = GetWorldPinVisualSizes(baseSize)
+
+    local kind = frame.hsPinKind
+    if kind == "vendor" then
+        ApplyVendorPinStyle(self, frame, baseSize, iconSize)
+    elseif kind == "badge" then
+        ApplyBadgePinStyle(self, frame, baseSize, iconSize)
+    elseif kind == "portal" then
+        ApplyPortalPinStyle(frame, adjustedSize, iconSize)
+    elseif kind == "drop" then
+        frame:SetSize(baseSize, baseSize)
+        frame.icon:SetSize(iconSize, iconSize)
+    end
 end
 
 -------------------------------------------------------------------------------
@@ -764,17 +849,22 @@ end
 -- unregister later (HA.Events:UnregisterCallbacks has no per-callback form).
 -------------------------------------------------------------------------------
 
+-- The HybridMinimap provider renders the same vendor pin frames.
+local function RefreshPendingVendorCounts(Provider, sourceFilterOverride)
+    if not Provider or not Provider.GetActiveVendorFrames then
+        return
+    end
+
+    for _, frame in ipairs(Provider:GetActiveVendorFrames()) do
+        if frame.hsStatsPending then
+            PinFrameFactory:RefreshVendorPinCount(frame, frame.vendor, "fill_double_miss", sourceFilterOverride)
+        end
+    end
+end
+
 if HA.Events then
     HA.Events:RegisterCallback("HS_VENDOR_STATS_WARMED", function()
-        local Provider = HA.HomesteadWorldMapProvider
-        if not Provider or not Provider.GetActiveVendorFrames then
-            return
-        end
-
-        for _, frame in ipairs(Provider:GetActiveVendorFrames()) do
-            if frame.hsStatsPending then
-                PinFrameFactory:RefreshVendorPinCount(frame, frame.vendor, "fill_double_miss")
-            end
-        end
+        RefreshPendingVendorCounts(HA.HomesteadWorldMapProvider)
+        RefreshPendingVendorCounts(HA.HybridMinimapProvider, "all")
     end)
 end

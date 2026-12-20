@@ -193,6 +193,7 @@ local function FactionOnly(itemID)
     end
     return only
 end
+CG.AskFactionOnly = FactionOnly
 
 -- The answer without asking: the current one, else the last one known, else nil.
 function CG.KnownFactionOnly(itemID)
@@ -655,10 +656,8 @@ function CG.Listen()
     end
 end
 
--------------------------------------------------------------------------------
 -- How much of the walk a check must redo. Reads only; a full check takes the level and day when it starts and
 -- the time when it publishes.
--------------------------------------------------------------------------------
 
 local AGE_CAP_SECONDS = 1800
 local lastFullAt, lastLevel, lastDate
@@ -678,7 +677,8 @@ function CG.Scope()
 end
 
 -------------------------------------------------------------------------------
--- The check: rebuilds the walk, or only the changed items' entries, one slice per frame while the Hub is shown.
+-- The check: rebuilds the walk, or only the changed items' entries, one slice per frame while the Hub is shown and the
+-- player is out of combat.
 -- Nothing is published until a pass ends with nothing new heard, and a check that is stopped publishes nothing.
 -------------------------------------------------------------------------------
 
@@ -738,8 +738,26 @@ local function SliceWork(j)
     return (i - j.cursor) + evals
 end
 
+-- A step that comes due in combat waits on its check, untraced, until Resume.
+local function Due(step, j)
+    if job == j and InCombatLockdown() then
+        j.held = step
+        return
+    end
+    Guarded(step, j, step == Slice and SliceWork(j) or #j.list)
+end
+
 local function NextSlice(j)
-    C_Timer.After(0, function() Guarded(Slice, j, SliceWork(j)) end)
+    C_Timer.After(0, function() Due(Slice, j) end)
+end
+
+-- Combat ended: the check's waiting step runs on the next frame.
+function CG.Resume()
+    local j = job
+    local step = j and j.held
+    if not step then return end
+    j.held = nil
+    C_Timer.After(0, function() Due(step, j) end)
 end
 
 local function Publish(j)
@@ -797,7 +815,7 @@ function Slice(j)
     end
     j.cursor = i
     if i <= #items then return NextSlice(j) end
-    C_Timer.After(0, function() Guarded(Publish, j, #j.list) end)
+    C_Timer.After(0, function() Due(Publish, j) end)
 end
 
 -- Starts the check the scope names: the changes heard so far are taken into it, the store's own list is taken
@@ -851,4 +869,5 @@ end
 -- Moves at each publish, so a page that cached something built from the walk can tell.
 function CG.WalkGen() return walkGen end
 
-CG.Listen()
+local C = HA.Constants
+if not HA.__collisionStandDown and C and C.IsDecorBrowserAvailable and C.IsDecorBrowserAvailable() then CG.Listen() end

@@ -298,7 +298,6 @@ L["Recipe Unknown"] = "Recipe Unknown"
 L["Other requirement"] = "Other requirement"
 L["Source unknown"] = "Source unknown"
 L["Item %d"] = "Item %d" -- untranslated
-L["%s %s"] = "%s %s" -- untranslated
 L["%s, %s"] = "%s, %s" -- untranslated
 L["%s: %s"] = "%s: %s" -- untranslated
 L["%s with %s"] = "%s with %s"
@@ -328,7 +327,7 @@ L["Shop: %s"] = "Shop: %s"
 L["Twitch Drop"] = "Twitch Drop"
 L["Charity Pack"] = "Charity Pack"
 L["Promotion"] = "Promotion" -- untranslated
-L["Not currently sold"] = "Not currently sold" -- untranslated
+L["Not currently sold"] = "Not currently sold"
 
 -------------------------------------------------------------------------------
 -- Tooltip: shared Homestead block
@@ -469,7 +468,6 @@ L["Can get now"] = "Can get now"
 L["Requires: %s"] = "Requires: %s"
 L["Not enough: %s"] = "Not enough: %s"
 L["(%1$s has %2$s)"] = "(%1$s has %2$s)"
-L["Price unknown"] = "Price unknown"
 L["%s only"] = "%s only"
 L["Counting…"] = "Counting…"
 L["Best to get now"] = "Best to get now"
@@ -607,3 +605,17 @@ L["Active Now: %s"] = "Active Now: %s"
 L["Show 3D Preview"] = "Show 3D Preview"
 L["desc_browser_model3d"] = "Shows a 3D model of the decor on its page in the Homestead Hub."
 -- end: Item
+
+-------------------------------------------------------------------------------
+-- Dashboard, Options, and Context Menu
+-------------------------------------------------------------------------------
+L["All Milestones Complete!"] = "All Milestones Complete!"
+L["Next Milestone: %.0f / %d (%d needed)"] = "Next Milestone: %.0f / %d (%d needed)"
+L["%s: Collected %d/%d"] = "%s: Collected %d/%d"
+L["Attach to Map"] = "Attach to Map"
+L["Detach Panel"] = "Detach Panel"
+L["Puts the Homestead Panel back on the edge of the world map."] = "Puts the Homestead Panel back on the edge of the world map."
+L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."
+L["Open Settings"] = "Open Settings"
+L["Open Homestead Options"] = "Open Homestead Options"
+L["Default (10)"] = "Default (10)"

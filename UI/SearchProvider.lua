@@ -154,14 +154,7 @@ end
 
 local function BuildIndex()
     if searchIndex or not VD then return end
-    searchIndex = { vendorItems = {}, sourceItems = {}, decorToItem = {}, listed = {} }
-
-    -- DecorMapping reverse lookup (decorID → itemID)
-    if HA.DecorMapping then
-        for decorID, itemID in pairs(HA.DecorMapping) do
-            searchIndex.decorToItem[decorID] = itemID
-        end
-    end
+    searchIndex = { vendorItems = {}, sourceItems = {}, listed = {} }
 
     -- Vendor → items mapping (names resolved at query time)
     local allVendors = VD:GetAllVendors(true)
@@ -184,6 +177,10 @@ local function BuildIndex()
             places = AddLine(places, vendor.mapID and VF.GetMapName(vendor.mapID))
             places = AddLine(places, vendor.areaID and VF.GetAreaName(vendor.areaID))
             places = AddLine(places, otherMapID and VF.GetMapName(otherMapID))
+            for _, site in ipairs(vendor.locations or {}) do
+                places = AddLine(AddLine(places, site.zone), site.subzone)
+                places = AddLine(places, VF.GetMapName(site.mapID))
+            end
             searchIndex.vendorItems[vendor.npcID] = {
                 vendor = vendor,
                 nameLower = (vendor.name or ""):lower(),
@@ -308,7 +305,7 @@ function SearchProvider:Search(query, options)
 
     query = query:match("^%s*(.-)%s*$"):lower()
     local queryNum = tonumber(query)
-    local decorItemID = queryNum and searchIndex.decorToItem[queryNum]
+    local decorItemID = queryNum and HA.CatalogStore:GetItemIDFromDecorID(queryNum)
     local includeItemResults = type(options) == "table" and options.includeItemResults == true
 
     -- Respect faction filter setting; options.anyFaction lists other-faction vendors whatever it says

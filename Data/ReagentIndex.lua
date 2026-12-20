@@ -14,6 +14,7 @@
 ]]
 
 local _, HA = ...
+local excludedDecorItems = HA.Constants and HA.Constants.ExcludedDecorItems or {}
 
 local ReagentIndex = {}
 HA.ReagentIndex = ReagentIndex
@@ -34,7 +35,11 @@ local REAGENT_TYPE_BASIC = 1
 -- reagentToDecor[reagentItemID] = { [decorItemID] = spellID }. Entries are
 -- only ever added.
 local reagentToDecor = {}
--- pending[spellID] = decorItemID for every recipe not yet fully read.
+-- spellToDecor[spellID] = decorItemID for all decor recipes in ProfessionSources.
+local spellToDecor = {}
+-- primedSpells[spellID] = true once a recipe has finished priming (or been dropped).
+local primedSpells = {}
+-- pending[spellID] = decorItemID for every known recipe not yet fully read.
 local pending = {}
 
 local queue = {}
@@ -50,9 +55,11 @@ local runChunks = 0
 local runCombatNoticed = false
 
 local eventFrame = nil
+local learnedEventFrame = nil
 local fallbackRegistered = false
 local fallbackTimer = nil
 local spellApiNoticeShown = false
+local pewRecheckDone = false
 
 local function DebugLine(message)
     if HA.DevAddon and HA.Addon.db.profile.debug then
@@ -82,13 +89,17 @@ end
 local namesAsked = {}
 
 -- Reads one recipe's schematic and indexes every item of every Basic slot.
--- The recipe leaves `pending` only when it has at least one Basic slot and
--- every Basic slot named at least one item; otherwise the items it did read
--- stay indexed and a later fallback run reads it again.
+-- The recipe leaves `pending` when every Basic slot resolved, or when a
+-- non-empty schematic genuinely has 0 Basic item slots (e.g. currency/finishing
+-- only). Cold/unloaded schematics stay pending so fallback events retry once
+-- trade-skill data loads.
 local function PrimeRecipe(spellID)
     local decorItemID = pending[spellID]
+
     local ok, schematic = pcall(C_TradeSkillUI.GetRecipeSchematic, spellID, false)
-    if not (ok and schematic and schematic.reagentSlotSchematics) then return end
+    if not (ok and schematic and schematic.reagentSlotSchematics) then
+        return
+    end
 
     local basicSlots, filledSlots = 0, 0
     for _, slot in ipairs(schematic.reagentSlotSchematics) do
@@ -121,8 +132,12 @@ local function PrimeRecipe(spellID)
         end
     end
 
-    if basicSlots > 0 and filledSlots == basicSlots then
+    -- Complete when all Basic slots resolved, or when a non-empty schematic
+    -- genuinely has 0 Basic item slots.
+    if (basicSlots > 0 and filledSlots == basicSlots)
+            or (basicSlots == 0 and #schematic.reagentSlotSchematics > 0) then
         pending[spellID] = nil
+        primedSpells[spellID] = true
     end
 end
 
@@ -201,6 +216,10 @@ local function CompleteRun()
     runChunks = 0
     runCombatNoticed = false
 
+    if not next(pending) then
+        wipe(namesAsked)
+    end
+
     UpdateFallbackRegistration()
 end
 
@@ -250,6 +269,36 @@ end
 -- Public API
 -------------------------------------------------------------------------------
 
+local function EnqueueKnownRecipes(trigger)
+    local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown
+    for spellID, decorItemID in pairs(spellToDecor) do
+        if not primedSpells[spellID] and not pending[spellID] then
+            if not isKnown or isKnown(spellID) then
+                pending[spellID] = decorItemID
+                Enqueue(spellID, trigger)
+            end
+        end
+    end
+end
+
+local function OnLearnedOrWorldEvent(self, event, recipeID, _, baseRecipeID)
+    if event == "NEW_RECIPE_LEARNED" then
+        local targetSpellID = (recipeID and spellToDecor[recipeID]) and recipeID
+            or (baseRecipeID and spellToDecor[baseRecipeID] and baseRecipeID)
+            or nil
+        if targetSpellID and not primedSpells[targetSpellID] and not pending[targetSpellID] then
+            pending[targetSpellID] = spellToDecor[targetSpellID]
+            Enqueue(targetSpellID, "learned")
+        end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        if not pewRecheckDone then
+            pewRecheckDone = true
+            self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+            EnqueueKnownRecipes("pew")
+        end
+    end
+end
+
 function ReagentIndex:Initialize()
     if initialized then return end
     initialized = true
@@ -258,15 +307,25 @@ function ReagentIndex:Initialize()
     if not sources then return end
     for decorItemID, entry in pairs(sources) do
         if type(decorItemID) == "number" and type(entry) == "table" and entry.spellID then
-            pending[entry.spellID] = decorItemID
-            Enqueue(entry.spellID, "login")
+            spellToDecor[entry.spellID] = decorItemID
         end
+    end
+
+    EnqueueKnownRecipes("login")
+
+    if not learnedEventFrame and CreateFrame then
+        learnedEventFrame = CreateFrame("Frame")
+        learnedEventFrame:SetScript("OnEvent", OnLearnedOrWorldEvent)
+        learnedEventFrame:RegisterEvent("NEW_RECIPE_LEARNED")
+        learnedEventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
     end
 end
 
--- Counts decor in `map` that are confirmed unowned and whose recipe the
--- spell book reports as known right now. Ownership is checked first: it is a
--- table read, and the spell book call is skipped for owned decor.
+-- Counts decor in `map` whose recipe the spell book reports as known right
+-- now. A decor item counts when it is not excluded, not owned, and the game
+-- reports its ownership; it needs no saved record. Ownership is checked
+-- first: it is a table read, and the spell book call is skipped for owned
+-- decor.
 local function CountMissing(map)
     local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown
     if not isKnown then
@@ -294,8 +353,8 @@ local function CountMissing(map)
         if confirmedZero then
             candidate = true
         else
-            local record = store:Get(decorItemID)
-            candidate = record ~= nil and not record.isOwned
+            candidate = not excludedDecorItems[decorItemID] and not store:IsOwned(decorItemID)
+                and not store:IsOwnershipUnreported(decorItemID)
         end
         if candidate and isKnown(spellID) == true then
             count = count + 1

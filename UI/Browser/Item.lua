@@ -70,7 +70,9 @@ end
 
 -- A part of a source row's second line; the first one with a glyph also marks the row.
 local function Status(row, words, glyph, color)
-    row.status[#row.status + 1] = color and S.Colored(color, words) or words
+    if words then
+        row.status[#row.status + 1] = color and S.Colored(color, words) or words
+    end
     if glyph and not row.glyph then row.glyph, row.color = glyph, color or K.body end
 end
 
@@ -196,9 +198,10 @@ local function Describe(itemID)
 
     local flags, flagged = m.flags, {}
     local state, arg, at = B.ItemState(itemID)
-    if state then
+    local words = state and W.StateWords(state, arg)
+    if words then
         local st = S.state[state]
-        flags[#flags + 1] = { text = W.StateWords(state, arg), glyph = st.glyph, color = st.color }
+        flags[#flags + 1] = { text = words, glyph = st.glyph, color = st.color }
     end
     local active
     for _, o in pairs(e and e.canBy or {}) do
