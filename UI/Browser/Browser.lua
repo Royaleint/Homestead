@@ -3,7 +3,7 @@
 -- Page contract: Show(route, saved) gets saved only on Back. Hide tears down transient state, resets render
 -- keys and keeps the route. Refresh may follow Hide without Show (UI restore) and must restore what Hide tore
 -- down. Optional page hooks: Has(route) (a gone target falls back to its list home on Go, is dropped from Back,
--- and replaces the route with no history step on Refresh) and Closed() (the Browser hid, whatever page was up). The
+-- and replaces the route with no history step on Refresh) and Closed() (the Browser hid; once per built page). The
 -- header box belongs to the search page (Search.lua).
 -- A route may carry list, the route it sits over (a vendor card over its list). Moving between a route and its
 -- list, or between two routes over one list, on one page hides nothing and leaves the header box alone. Such a
@@ -40,7 +40,7 @@ local State = {
 }
 B.State = State
 
-local kindPage, kinds, frames, history = {}, {}, {}, {}
+local kindPage, kinds, frames, history, pages = {}, {}, {}, {}, {}
 local curRoute
 
 local function Current()
@@ -100,8 +100,7 @@ local function Gone(route)
     return page and page.Has and not page:Has(route)
 end
 
--- A route whose target is gone becomes the list it sits over, else its tree home, or Overview when that is
--- gone too.
+-- A route whose target is gone becomes the list it sits over, else its tree home, else Overview.
 local function Resolved(route)
     if not Gone(route) then return route end
     local home = route.list and not Gone(route.list) and route.list or B.Home(route)[1]
@@ -159,7 +158,7 @@ local function Transition(route, saved)
     return keep
 end
 
--- top: a jump to the top of a hierarchy (tree row, crumb) starts fresh, so Back shows only after going into something.
+-- top: a jump to the top of a hierarchy (tree row, crumb) starts fresh; Back shows only after going in.
 local function GoNow(route, top)
     route = Resolved(route)
     if top then wipe(history) end
@@ -448,7 +447,7 @@ local function OnHide()
     EventRegistry:UnregisterCallback(TEXT_SCALE_EVENT, textScaleOwner)
     ClearPending()
     B.CanGet.CancelJob()
-    for _, page in pairs(kindPage) do
+    for _, page in ipairs(pages) do
         if page.Closed then page:Closed() end
     end
     Win.closing = false
@@ -480,7 +479,7 @@ local function Build()
             local frame = CreateFrame("Frame", nil, Win.host)
             frame:SetAllPoints()
             frame:Hide()
-            built[page] = frame
+            built[page], pages[#pages + 1] = frame, page
             page:Build(frame)
         end
         frames[kind] = built[page]
