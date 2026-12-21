@@ -172,11 +172,7 @@ local function ShowQuest(r)
     Add(L["From The Last Architect"])
     local left = HA.DecorQuests:ResetIn(m.frequency)
     if left then Add(L["Resets in %s"]:format(SecondsToTime(left))) end
-    if m.questID and (m.state == "progress" or m.state == "ready") then
-        for _, o in ipairs(C_QuestLog.GetQuestObjectives(m.questID) or {}) do
-            if o.text and o.text ~= "" then Add(o.text) end
-        end
-    end
+    for _, text in ipairs(HA.DecorQuests:TooltipLines(m, WORD.ready[1])) do Add(text) end
     tt:Show()
 end
 
