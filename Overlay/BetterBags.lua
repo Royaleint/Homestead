@@ -17,6 +17,13 @@ local OVERLAY_CONFIG = Constants.Overlay or {
     OFFSET_Y = -2,
 }
 
+-- BetterBags packs slots tightly inside clipped scroll containers and
+-- renders decoration below its interaction button; inset the marker inside
+-- the slot corner instead of using Constants.Overlay's outward (-2, +2)
+-- offset, which clips at slot/viewport edges.
+local BETTERBAGS_OFFSET_X = 2
+local BETTERBAGS_OFFSET_Y = -2
+
 local eventsModule = nil
 local constantsModule = nil
 local isHooked = false
@@ -78,7 +85,15 @@ end
 
 local function ClearIcon(decoration)
     if not decoration then return end
-    if Overlay and Overlay.ClearHomestoneTextures then
+    if not Overlay or not Overlay.ClearHomestoneTextures then
+        return
+    end
+    if Overlay.GetOverlay then
+        local overlay = Overlay:GetOverlay(decoration)
+        if overlay then
+            Overlay:ClearHomestoneTextures(overlay)
+        end
+    else
         Overlay:ClearHomestoneTextures(decoration)
     end
 end
@@ -153,12 +168,29 @@ local function OnItemUpdated(_, item, decoration)
         return
     end
 
+    local overlay
+    if Overlay and Overlay.GetOverlay then
+        overlay = Overlay:GetOverlay(decoration)
+    end
+    if not overlay and Overlay and Overlay.CreateOverlay then
+        overlay = Overlay:CreateOverlay(decoration)
+    end
+    if not overlay then return end
+
+    local targetLevel = (decoration.GetFrameLevel and decoration:GetFrameLevel() or 0)
+        + (OVERLAY_CONFIG.LEVEL_OFFSET or 10)
+    if overlay.GetFrameLevel and overlay.SetFrameLevel and overlay:GetFrameLevel() ~= targetLevel then
+        overlay:SetFrameLevel(targetLevel)
+    end
+
     local anchor = settings.iconAnchor or OVERLAY_CONFIG.DEFAULT_ANCHOR or "TOPLEFT"
-    -- Reuse the scratch table in place; both fields are always overwritten
-    -- below so neither can carry a stale value from a previous item.
+    -- Reuse the scratch table in place; all fields are always overwritten
+    -- below so none can carry a stale value from a previous item.
     homestoneOptionsScratch.size = settings.iconSize or OVERLAY_CONFIG.ICON_SIZE
     homestoneOptionsScratch.anchor = anchor
-    Overlay:SetHomestoneState(decoration, status, homestoneOptionsScratch)
+    homestoneOptionsScratch.offsetX = BETTERBAGS_OFFSET_X
+    homestoneOptionsScratch.offsetY = BETTERBAGS_OFFSET_Y
+    Overlay:SetHomestoneState(overlay, status, homestoneOptionsScratch)
 end
 
 local function OnItemClearing(_, _, decoration)
