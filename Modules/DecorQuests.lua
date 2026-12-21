@@ -19,6 +19,7 @@
         state: "done" | "ready" | "progress" | "notDone" | "ask"
         questID: the quest of a quest row; nil on the treasure hunt row
       DecorQuests:ResetIn(frequency) -> seconds until the daily or weekly reset, or nil
+      DecorQuests:TooltipLines(row, readyText) -> current instructions and progress on hover
     Fires DECOR_QUESTS_CHANGED when a shown state may have changed.
 ]]
 
@@ -207,6 +208,62 @@ end
 
 function DecorQuests:ResetIn(frequency)
     return SecondsUntilReset(frequency)
+end
+
+-- A shared hunt title does not identify the quest in the log. Check membership only
+-- when hovering an active hunt, including quests hidden under collapsed headers.
+local function ActiveHunt()
+    local active
+    for _, id in ipairs(huntIDs) do
+        if C_QuestLog.IsOnQuest(id) then
+            if active then return nil end
+            active = id
+        end
+    end
+    return active
+end
+
+local function QuestLine(text)
+    if issecretvalue and issecretvalue(text) then return nil end
+    if type(text) == "string" and text:find("%S") then return text end
+end
+
+function DecorQuests:TooltipLines(row, readyText)
+    local lines = {}
+    if row.state ~= "progress" and row.state ~= "ready" then return lines end
+    local id = row.questID
+    if row.key == "treasureHunt" then
+        id = ActiveHunt()
+        if not id then return lines end
+    elseif not id or not C_QuestLog.IsOnQuest(id) then
+        return lines
+    end
+
+    -- The text APIs default to the selected quest. Never call them without a matching index.
+    local index = C_QuestLog.GetLogIndexForQuestID(id)
+    if index and index > 0 and C_QuestLog.GetQuestIDForLogIndex(index) == id then
+        if C_QuestLog.IsComplete(id) then
+            lines[1] = QuestLine(_G.GetQuestLogCompletionText and _G.GetQuestLogCompletionText(index)) or readyText
+            return lines
+        end
+        if _G.GetQuestLogQuestText then
+            local _, instructions = _G.GetQuestLogQuestText(index)
+            lines[1] = QuestLine(instructions)
+        end
+    end
+
+    -- Without instructions the weekly still has its own objectives. The set row has none.
+    if not row.questID and not lines[1] then return lines end
+    local seen = {}
+    if lines[1] then seen[lines[1]] = true end
+    for _, objective in ipairs(C_QuestLog.GetQuestObjectives(id) or {}) do
+        local text = QuestLine(objective.text)
+        if text and not seen[text] then
+            lines[#lines + 1] = text
+            seen[text] = true
+        end
+    end
+    return lines
 end
 
 function DecorQuests:Rows()
