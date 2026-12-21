@@ -563,6 +563,10 @@ end
 -- order: the wares the catalog store's rule counts (CatalogStore:LeftOutReason, the pins' rule read without the
 -- full item presentation). Second, the wares left out, in the same order: { promotion = unowned promotion
 -- items, unknown = items whose ownership the game does not report }. Both are shared, never changed by a caller.
+function BadgeCalculation:PeekCountedItemIDs(vendor)
+    return countedWaresCache[BuildVendorFilterCacheKey(vendor, "all")]
+end
+
 function BadgeCalculation:GetCountedItemIDs(vendor)
     if not vendor or not vendor.npcID then
         return EMPTY_ITEM_IDS
@@ -947,10 +951,81 @@ end
 -- Why a ware cannot be had at a vendor, before ownership: "idle" when the vendor is not selling, "faction" when
 -- this character can use it at no position, else the availability state itself. availabilityState is an
 -- already-read value for the last step.
-function BadgeCalculation:WareState(itemID, vendor, availabilityState)
+function BadgeCalculation:WareState(itemID, vendor, availabilityState, wantKnownUnmet)
     if not self:VendorOnSale(vendor) then return "idle" end
     if not VF.CanUseVendor(vendor) then return "faction" end
-    return availabilityState or HA.SourceManager:GetVendorItemAvailabilityState(itemID, vendor.npcID, true)
+    if availabilityState then return availabilityState end
+    local state, _, _, _, _, knownUnmet = HA.SourceManager:GetVendorItemAvailabilityState(itemID, vendor.npcID, true)
+    if wantKnownUnmet then return state, knownUnmet end
+    return state
+end
+
+-- "Get it": event, gold only, lowest gold, nearest to where (none: all alike), lowest npcID.
+function BadgeCalculation.OfferBefore(o, best, where)
+    if (o.event ~= nil) ~= (best.event ~= nil) then return o.event ~= nil end
+    if o.gold ~= best.gold then return o.gold end
+    if o.gold and o.price ~= best.price then return o.price < best.price end
+    local near, far = VF.Nearness(o.mapID, where), VF.Nearness(best.mapID, where)
+    if near ~= far then return near < far end
+    return o.npcID < best.npcID
+end
+
+-- A chosen seller keeps its place even when blocked. For general results only compare
+-- competing offers, using the same wallet, price and distance rules as the Hub.
+local PAYMENT_ORDER = { paid = 1, short = 2, unknown = 3 }
+function BadgeCalculation:RecommendedSeller(itemID, sources, selected)
+    local first, multiple, best
+    for _, source in ipairs(sources) do
+        local d = source.type == "vendor" and source.data
+        if d and d.npcID then
+            if selected then
+                if d.npcID == selected then return source end
+            elseif first and first ~= d.npcID then
+                multiple = true
+                break
+            else
+                first = d.npcID
+            end
+        end
+    end
+    if not multiple then return nil end
+
+    local where
+    for _, source in ipairs(sources) do
+        local d = source.data
+        if source.type == "vendor" and d and d.npcID and d.vendor and self:WareState(itemID, d.vendor) == "purchasable" then
+            local v = d.vendor
+            local cost = d.cost or HA.SourceManager:GetVendorItemCost(itemID, v)
+            local pay = self:WalletPay(cost)
+            local low = self:LowGold(cost, true)
+            if not low and pay ~= "paid" then low = self:LowGold(cost) end
+            local o = {
+                npcID = d.npcID, mapID = VF.GetUsableVendorPlace(v), source = source,
+                event = HA.VendorData:GetHolidayEvent(d.npcID), price = low, gold = low ~= nil,
+                rank = PAYMENT_ORDER[pay],
+            }
+            if best and o.rank == best.rank and where == nil then where = VF.PlayerArea() or false end
+            if not best or o.rank < best.rank or o.rank == best.rank and self.OfferBefore(o, best, where) then
+                best = o
+            end
+        end
+    end
+    return best and best.source
+end
+
+-- Source arrays belong to SourceManager. Keep the order of the other paths.
+function BadgeCalculation.SellerFirst(sources, seller)
+    if not seller or seller.type ~= "vendor" or sources[1] == seller then return sources end
+    for i = 2, #sources do
+        if sources[i] == seller then
+            local ordered = { seller }
+            for _, source in ipairs(sources) do
+                if source ~= seller then ordered[#ordered + 1] = source end
+            end
+            return ordered
+        end
+    end
+    return sources
 end
 
 local WARE_PAY = { paid = "can", short = "short", unknown = "unpriced" }

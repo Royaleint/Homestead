@@ -26,7 +26,6 @@ local BC = HA.BadgeCalculation
 local ipairs = ipairs
 local tinsert = table.insert
 local format = string.format
-local unpack = unpack
 
 -- Item info event tracking for tooltip refresh (GET_ITEM_INFO_RECEIVED)
 local itemInfoEventFrame = CreateFrame("Frame")
@@ -402,24 +401,15 @@ local function IsVendorPinItemDetailsEnabled()
     return vendorTracer.showVendorPinItemDetails
 end
 
-local function AddVendorHeaderLines(tooltip, vendor, isOpposite)
+local function AddVendorHeaderLines(tooltip, vendor)
     tooltip:AddLine(HA.VendorData:GetVendorName(vendor), 1, 1, 1)
 
-    local place = HA.VendorPlaceText(vendor)
+    local place = HA.VendorPlaceText(vendor, true)
     if place then
         tooltip:AddLine(place, 0.7, 0.7, 0.7)
     end
 
-    if vendor.faction and vendor.faction ~= "Neutral" then
-        local factionColor = vendor.faction == "Alliance" and {0, 0.44, 0.87} or {0.77, 0.12, 0.23}
-        tooltip:AddLine(vendor.faction, unpack(factionColor))
-    end
-
-    -- Warning for opposite faction vendors
-    if isOpposite then
-        tooltip:AddLine(" ")
-        tooltip:AddLine("Cannot access - opposite faction vendor", 0.8, 0.3, 0.3)
-    end
+    HA.AddVendorFactionLine(tooltip, vendor)
 
     if vendor.notes then
         tooltip:AddLine(" ")
@@ -472,7 +462,6 @@ local function AddVendorFooterLines(tooltip, vendor, isOpposite, itemDetailsEnab
         end
 
         if isOpposite and not HA.VendorMapPins:CanAccessVendor(vendor) then
-            AddFooterLine(tooltip, wrap, "Cannot buy on this character - opposite faction vendor", 1.0, 0.5, 0.5)
             AddFooterLine(tooltip, wrap, "Locked counts above only reflect requirement gates.", 0.9, 0.7, 0.7)
         end
 
@@ -504,7 +493,7 @@ end
 local function AddInteractiveLines(hover, list, first, last, measuring)
     local frame = interactiveTooltip
     hover.rowCache = hover.rowCache or {}
-    AddVendorHeaderLines(frame, hover.vendor, hover.isOpposite)
+    AddVendorHeaderLines(frame, hover.vendor)
     AddVendorWareLines(frame, hover.vendor, list, first, last, hover.itemDetailsEnabled, hover.rowCache)
     if measuring then return end
     if #list == 0 then
@@ -925,7 +914,7 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     end
 
     local tooltip = BeginPinTooltip(pin, "ANCHOR_RIGHT")
-    AddVendorHeaderLines(tooltip, vendor, isOpposite)
+    AddVendorHeaderLines(tooltip, vendor)
     if #allItems > 0 then
         AddVendorWareLines(tooltip, vendor, allItems, 1, #allItems, itemDetailsEnabled)
     else
@@ -1002,7 +991,7 @@ function VendorPinTooltips:ShowPortalTooltip(pin, vendor)
     tooltip:Show()
 end
 
-function VendorPinTooltips:ShowMinimapTooltip(pin, vendor, isOppositeFaction, elevation)
+function VendorPinTooltips:ShowMinimapTooltip(pin, vendor, _, elevation)
     if not vendor then return end
 
     activeTooltipData = nil
@@ -1010,13 +999,11 @@ function VendorPinTooltips:ShowMinimapTooltip(pin, vendor, isOppositeFaction, el
 
     local tooltip = BeginPinTooltip(pin, "ANCHOR_LEFT")
     tooltip:AddLine(HA.VendorData:GetVendorName(vendor), 1, 1, 1)
-    local place = HA.VendorPlaceText(vendor)
+    local place = HA.VendorPlaceText(vendor, true)
     if place then
         tooltip:AddLine(place, 0.7, 0.7, 0.7)
     end
-    if isOppositeFaction then
-        tooltip:AddLine("Opposite faction", 0.8, 0.3, 0.3)
-    end
+    HA.AddVendorFactionLine(tooltip, vendor)
     if elevation == "above" then
         tooltip:AddLine("|A:Rotating-MinimapGuideArrow:0:0|a Above you", 0.6, 0.8, 1.0)
     elseif elevation == "below" then

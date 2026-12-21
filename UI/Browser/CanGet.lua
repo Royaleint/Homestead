@@ -25,7 +25,8 @@ local VERDICT_OF = { idle = "unlisted", faction = "faction", purchasable = "can"
 local function Verdict(itemID, npcID, vendor, own)
     if own ~= "notOwned" then return own == "owned" and "owned" or "unknown" end
     if not (npcID and vendor) then return "unknown" end
-    return VERDICT_OF[HA.BadgeCalculation:WareState(itemID, vendor)] or "locked"
+    local state, knownUnmet = HA.BadgeCalculation:WareState(itemID, vendor, nil, true)
+    return VERDICT_OF[state] or "locked", state == "locked" and knownUnmet
 end
 
 -- Whether this currency (any currency when nil) has been read since the wallet was last reset.
@@ -67,14 +68,12 @@ end
 
 local entries = {}
 
--- Moves whenever the verdicts or the words built from the wallet change, so a page that cached them can tell;
--- verdictGen only when the verdicts were settled again, so a page that sorted by them can tell that apart.
+-- Wallet text changes bump gen. Only a new judgment also bumps verdictGen for sorting.
 local gen, verdictGen = 0, 0
 function CG.Gen() return gen end
 function CG.VerdictGen() return verdictGen end
 
--- Account data arrived, or may have while the Hub was closed and no event reached it: the hints and the words built
--- from them are stale; nothing is judged again.
+-- Account data can change while closed. Drop the hints without judging the offers again.
 function CG.AccountData()
     gen = gen + 1
     wipe(holders)
@@ -126,14 +125,12 @@ local PAY = { short = "short", unpriced = "unknown" }
 
 local walk, version, seenGen = nil, nil, 0
 
--- The running check, if any: see Recheck. What changed since the last one is heard whether or not the Hub is shown
--- (see the listener below); only a check that starts clears it.
+-- Keep changes while closed until a new check starts.
 local job, walkGen = nil, 0
 local CHANGED_CAP = 256
 local dirty = { all = false, items = {}, n = 0 }
 
--- Only a check moves the memo version. Any other move leaves nothing built on the old one standing: the walk and
--- a check under way are dropped, the next check is a full one, and a shown Hub asks for it.
+-- A new memo version invalidates both the published walk and unfinished checks.
 local function Fresh()
     local v = D.MemoVersion()
     if v == version then return end
@@ -177,9 +174,7 @@ CG.SOURCE_KEYS = SOURCE_KEYS
 
 function CG.LowGold(...) return HA.BadgeCalculation:LowGold(...) end
 
--- The shared other-faction-only answer, kept per item; the router resets it on show, on
--- SOURCE_CACHES_INVALIDATED and on a decor vendor scan. Each item's last answer outlives a reset, for a list drawn
--- while a check runs: asking every item again would take one frame, and the check asks each in its turn.
+-- Keep the last faction answer across resets so an interrupted check never asks every item in one frame.
 local factionOnly, factionWas = {}, {}
 function CG.ResetFactionOnly()
     wipe(factionOnly)
@@ -203,8 +198,10 @@ function CG.KnownFactionOnly(itemID)
 end
 
 local function Consider(e, SM, npcID, vendor, cost, best)
-    local verdict = Verdict(e.itemID, npcID, vendor, "notOwned")
+    local verdict, knownUnmet = Verdict(e.itemID, npcID, vendor, "notOwned")
     local event = HA.VendorData:GetHolidayEvent(npcID)
+    -- For a locked offer, false means an unresolved requirement and nil a purchase flag alone.
+    if verdict == "unknown" or verdict == "locked" and knownUnmet == false then e.uncertain = true end
     if verdict == "can" then
         -- A source with no cost, and every event vendor, asks the resolver.
         cost = cost or SM:GetVendorItemCost(e.itemID, vendor)
@@ -214,6 +211,10 @@ local function Consider(e, SM, npcID, vendor, cost, best)
     elseif verdict == "locked" then
         e.locked = e.locked or {}
         e.locked[#e.locked + 1] = npcID
+        if knownUnmet then
+            e.knownLocked = e.knownLocked or {}
+            e.knownLocked[npcID] = true
+        end
     elseif verdict == "unlisted" and event then
         e.event, e.eventAt = event, npcID
     end
@@ -240,8 +241,7 @@ local function Settle(e)
     e.verdict = verdict
 end
 
--- Re-reads every key already in the wallet. Nothing changed since this walk last looked: false, and nothing is
--- touched. A change settles the entries again and drops what was derived from their verdicts; the walk stays.
+-- Re-read known wallet keys; only a change settles entries and drops their derived verdicts.
 function CG.Rejudge()
     Fresh()
     local BC = HA.BadgeCalculation
@@ -269,7 +269,7 @@ local function SourceTables()
 end
 
 -- Offers are evaluated only for uncollected items; collected and unknown items never reach a vendor check.
-local function Evaluate(itemID, SM, memo, tables)
+local function Evaluate(itemID, SM, memo, tables, walking)
     local own, info = Own(itemID, memo)
     local e = { itemID = itemID, info = info, own = own, name = D.ItemName(itemID, info), src = {} }
     local bonus = info and info.firstAcquisitionBonus or 0
@@ -283,11 +283,22 @@ local function Evaluate(itemID, SM, memo, tables)
         e.verdict = own == "owned" and "owned" or "unknown"
         return e
     end
-    local best
+    local best, achievement
     for _, s in ipairs(SM:GetAllSources(itemID) or {}) do
         if s.type == "vendor" then
             local d = s.data or {}
             best = Consider(e, SM, d.npcID, d.vendor, d.cost, best)
+        elseif s.type == "achievement" and not achievement and s.data and s.data.achievementID then
+            achievement = s.data.achievementID
+        elseif s.type ~= "event" or not (s.data and s.data.vendorName) then
+            e.other = true
+        end
+    end
+    -- Only the general result depends on both routes. Keep the achievement page and seller counts independent.
+    if achievement and not e.other then
+        e.other = true
+        if walking and not e.reach and not e.uncertain and not e.event and (best == "locked" or best == "faction") then
+            e.rewardLocked = SM:IsRequirementMet({ type = "achievement", id = achievement }) == false
         end
     end
     e.rest = best
@@ -295,25 +306,25 @@ local function Evaluate(itemID, SM, memo, tables)
     return e
 end
 
--- Copy counts change with no ownership update: a walked entry's record is read when drawn.
+-- Copy counts can change without ownership updates.
 function CG.Rec(e) return e.own and D.CatalogInfo(e.itemID, Memo()) or e.info or NONE end
 
--- The catalog record a kept entry read, published or not; nil when there is none.
+-- Kept catalog record, even before publish.
 function CG.KeptInfo(itemID)
     local e = entries[itemID]
     return e and e.info
 end
 
--- The walk's record for one item, decor or a vendor ware outside the decor list; nil before ready.
--- Fields: itemID, info, own, name, bonus (the First-Time Collection amount, nil if none), src (Sources type set), factionOnly, verdict (nil without a
--- vendor offer), reach (npcID to each offer with requirements met, with cost and pay), canBy (its paid ones),
--- eventPaid and lowGold (set by Rank: a paid event offer, the lowest paid gold-only price), rest (the others' best verdict), locked (npcIDs), event and eventAt (an off-season holiday that sells it, and its vendor).
-function CG.Entry(itemID)
+-- reach holds offers by NPC, canBy the paid subset. knownLocked records proven seller gates.
+-- An uncertain or returning seller keeps the reward visible. Only the walk sets rewardLocked.
+-- A peek never evaluates. The second return flags a new ware outside the walk.
+function CG.Entry(itemID, peek)
     if D.ReadState() ~= "ready" then return nil end
     local e = entries[itemID]
-    if not e then
+    if not e and not peek then
         e = Evaluate(itemID, HA.SourceManager, Memo(), SourceTables())
         entries[itemID] = e
+        return e, true
     end
     return e
 end
@@ -358,20 +369,11 @@ function CG.RefreshNames()
     return arrived
 end
 
--- "Get it": event, gold only, lowest gold, nearest to where (none: all alike), lowest npcID.
-local function Closer(o, best, where)
-    if (o.event ~= nil) ~= (best.event ~= nil) then return o.event ~= nil end
-    if o.gold ~= best.gold then return o.gold end
-    if o.gold and o.price ~= best.price then return o.price < best.price end
-    local near, far = Facts.Nearness(o.mapID, where), Facts.Nearness(best.mapID, where)
-    if near ~= far then return near < far end
-    return o.npcID < best.npcID
-end
 
 local function BestOffer(offers, where, pay)
     local best
     for _, o in pairs(offers) do
-        if (not pay or o.pay == pay) and (not best or Closer(o, best, where)) then best = o end
+        if (not pay or o.pay == pay) and (not best or HA.BadgeCalculation.OfferBefore(o, best, where)) then best = o end
     end
     return best
 end
@@ -496,33 +498,54 @@ function CG.Fill()
     return out
 end
 
--- Why the Hide toggle hides something: nil, "collected" or "faction". what is an itemID, or a source
--- as { vendor = v } or { items = { itemIDs } }. Unknown ownership never hides as collected.
-function CG.HiddenBy(what)
+-- Only a known unmet requirement hides.
+local function Locked(e, vendor)
+    if not vendor and e and e.rewardLocked then return true end
+    if not e or not e.knownLocked then return false end
+    if vendor then return e.knownLocked[vendor.npcID] end
+    if e.other or e.verdict ~= "locked" or e.factionOnly then return false end
+    for _, npcID in ipairs(e.locked) do
+        if not e.knownLocked[npcID] then return false end
+    end
+    return true
+end
+
+function CG.Locked(id, vendor) return Locked(CG.Entry(id, true), vendor) end
+
+-- Default to the legacy collected/faction predicate.
+function CG.HiddenBy(what, filter)
+    local old = not filter or B.State.hideNA
+    local lock = filter and B.State.hideLocked
+    if not old and not lock then return end
     if type(what) == "number" then
-        local e = CG.Entry(what)
-        if e and e.own == "owned" then return "collected" end
-        if FactionOnly(what) then return "faction" end
-        return nil
+        if old then
+            local e = CG.Entry(what)
+            if e and e.own == "owned" then return "collected" end
+            if FactionOnly(what) then return "faction" end
+        end
+        return lock and CG.Locked(what) and "locked" or nil
     end
-    local vendor, items = what.vendor, what.items
-    if vendor then
-        if D.IsOppositeFaction(vendor) then return "faction" end
-        items = D.VendorWares(vendor)
+    local v, items = what.vendor, what.items
+    if not v and not old then return end
+    if v then
+        if old and D.IsOppositeFaction(v) then return "faction" end
+        items = filter and items or (old and D.VendorWares(v) or HA.BadgeCalculation:PeekCountedItemIDs(v))
+            or HA.VendorData:GetMergedItemIDs(v)
     end
-    if not items then return nil end
-    -- A vendor's wares are already the counted ones; other sources leave out what the walk leaves out.
-    local any = false
-    for _, itemID in ipairs(items) do
-        local e = CG.Entry(itemID)
+    local why
+    for _, id in ipairs(items or NONE) do
+        local e = CG.Entry(id, not old)
         local own = e and e.own == "owned"
-        if vendor or not HA.CatalogStore:LeftOutReason(itemID, nil, own) then
-            if not own then return nil end
-            any = true
+        if v and (old or not e or not e.excluded) or not v and not HA.CatalogStore:LeftOutReason(id, nil, own) then
+            if v and lock and Locked(e, v) then why = "locked"
+            elseif old and own then why = why or "collected"
+            else return end
         end
     end
-    return any and "collected" or nil
+    return why
 end
+
+function CG.FilteredBy(what) return CG.HiddenBy(what, true) end
 
 local function FactionLabel(itemID, npcID)
     if npcID then return HA.BadgeCalculation:FactionLabel(D.Vendor(npcID) or {}) end
@@ -565,9 +588,7 @@ local function Judge(e, itemID, npcID, offer)
     return event and "event" or "notOwned", event or nil, event and (npcID or e.eventAt) or nil
 end
 
--- The item-state rule for every surface: an S.state key, its argument, and the vendor the state names.
--- npcID judges that vendor's offer; without it, the item's best short or unpriced offer, its easiest locked
--- vendor or its holiday vendor.
+-- State, reason and vendor. Without npcID, selects the best or easiest offer.
 function B.ItemState(itemID, npcID)
     local phase = D.ReadState()
     if phase ~= "ready" then return phase == "counting" and "counting" or nil end
@@ -596,10 +617,7 @@ function B.CardState(itemID, vendor)
     return Judge(NONE, itemID, vendor.npcID, SAVED[verdict] or "locked")
 end
 
--------------------------------------------------------------------------------
--- What changed since the last check. Heard whether or not the Hub is shown, so a change made while it is closed
--- is still known at the next open; only a job that starts a check clears it. Session-only, never saved.
--------------------------------------------------------------------------------
+-- Session changes pending the next check.
 
 function CG.Dirty() return dirty end
 
@@ -802,12 +820,13 @@ function Slice(j)
         local e = entries[itemID]
         local evaluated = not e
         if evaluated then
-            e = Evaluate(itemID, SM, memo, tables)
+            e = Evaluate(itemID, SM, memo, tables, true)
             entries[itemID] = e
         end
         list[i] = e
         local got = e.own == "owned"
-        local n = store:LeftOutReason(itemID, nil, got) and 0 or 1
+        e.excluded = store:LeftOutReason(itemID, nil, got) ~= nil
+        local n = e.excluded and 0 or 1
         Add(progress, n, got)
         for key in pairs(e.src) do Add(src[key], n, got) end
         i = i + 1

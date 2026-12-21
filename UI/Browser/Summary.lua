@@ -172,11 +172,7 @@ local function ShowQuest(r)
     Add(L["From The Last Architect"])
     local left = HA.DecorQuests:ResetIn(m.frequency)
     if left then Add(L["Resets in %s"]:format(SecondsToTime(left))) end
-    if m.questID and (m.state == "progress" or m.state == "ready") then
-        for _, o in ipairs(C_QuestLog.GetQuestObjectives(m.questID) or {}) do
-            if o.text and o.text ~= "" then Add(o.text) end
-        end
-    end
+    for _, text in ipairs(HA.DecorQuests:TooltipLines(m, WORD.ready[1])) do Add(text) end
     tt:Show()
 end
 
@@ -337,11 +333,11 @@ local function BuildSource(parent)
 end
 
 local function BuildBlocks(parent)
-    -- The best vendor here and the rest of this zone's, at the right of the title.
+    -- Nearby vendors
     zone = {}
     zone.btn = W.NewButton(parent, L["Show vendor"], function(self)
-        local key = Facts.SourceKey("vendors", { npcID = self.npcID })
-        if key then B.Go({ kind = "vendor", id = key }) end
+        local key = Facts.SourceKey("vendors", self.vendor)
+        if key then B.Go({ kind = "vendor", id = key, seller = HA.VendorFilter.SpecificSpot(self.vendor) }) end
     end)
     zone.more = W.NewButton(parent, L["More vendors here"], function(self)
         B.Go({ kind = "allVendors", seed = { zone = self.zone } })
@@ -412,7 +408,7 @@ local function DrawZone(vendors, mapID)
         if n > most then best, most = v, n end
     end
     if not best then return end
-    zone.btn.npcID, zone.more.zone = best.npcID, mapID
+    zone.btn.vendor, zone.more.zone = best, mapID
     zone.btn:SetShown(Facts.SourceKey("vendors", best) ~= nil)
     zone.btn:Fit()
     zone.more:Show()
