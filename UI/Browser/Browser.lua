@@ -1,10 +1,7 @@
--- Browser router: pages and routes, opening and closing, coalesced refresh, events while shown, combat state
--- and the item tooltip. Delayed work checks B.Generation() first: it changes on every open and every close.
--- Page contract: Show(route, saved) gets saved only on Back. Hide tears down transient state, resets render
--- keys and keeps the route. Refresh may follow Hide without Show (UI restore) and must restore what Hide tore
--- down. Optional page hooks: Has(route) (a gone target falls back to its list home on Go, is dropped from Back,
--- and replaces the route with no history step on Refresh) and Closed() (the Browser hid; once per built page). The
--- header box belongs to the search page (Search.lua).
+-- Hub router. Delayed work checks B.Generation(), which changes on open and close.
+-- Show(route, saved) restores saved state on Back. Hide drops transient state and render keys,
+-- keeping the route. Refresh must also restore a hidden page. Has rejects gone targets on Go,
+-- Back or Refresh. Closed runs once per built page on close. Search owns the header box.
 -- A route may carry list, the route it sits over (a vendor card over its list). Moving between a route and its
 -- list, or between two routes over one list, on one page hides nothing and leaves the header box alone. Such a
 -- page defines ListOf(route) (stored on the route as Transition runs; Resolved and GoNow's swap check run earlier
@@ -36,7 +33,7 @@ local GAME_EVENTS = {
 local TEXT_SCALE_EVENT = "TextSizeManager.OnTextScaleUpdated"
 
 local State = {
-    hideNA = false, inCombat = false, generation = 0, noPrewarm = false, catalogMemo = {},
+    hideNA = false, hideLocked = false, inCombat = false, generation = 0, noPrewarm = false, catalogMemo = {},
 }
 B.State = State
 
@@ -126,8 +123,9 @@ local function AskAccount()
     end
 end
 
+local function Stall(v) return v and v.isMapLocation and HA.VendorFilter.SpotKey(v) or v end
 local function SameRoute(a, b)
-    return a.kind == b.kind and a.key == b.key and a.id == b.id
+    return a.kind == b.kind and a.key == b.key and a.id == b.id and Stall(a.seller) == Stall(b.seller)
 end
 
 -- The list a route sits over; a list sits over itself.
@@ -193,7 +191,8 @@ local function GoNow(route, top)
     local swap = not route.step and curRoute and curRoute.list and route.list and SameRoute(curRoute.list, route.list)
     if curRoute and not top and not swap then
         history[#history + 1] = {
-            { kind = curRoute.kind, key = curRoute.key, id = curRoute.id, list = curRoute.list }, Current():Save(),
+            { kind = curRoute.kind, key = curRoute.key, id = curRoute.id,
+                list = curRoute.list, seller = curRoute.seller }, Current():Save(),
         }
         if #history > 40 then table.remove(history, 1) end
     end
@@ -240,17 +239,19 @@ local function SetCombat(inCombat)
     for _, page in ipairs(pages) do page:SetCombat(inCombat) end
 end
 
-function B.SetHideNA(on)
-    State.hideNA = on
-    B.Save("hideNA", on)
+local function SetHide(key, on)
+    State[key] = on
+    B.Save(key, on)
     local page = Current()
-    if page then page:Refresh("hide") end
+    if page then page:Refresh(key == "hideLocked" and "hideLocked" or "hide") end
+    B.RefreshSearch()
 end
 
--- Pending refresh: stale (data changed: ask for a check), wallet (money, a currency or a bag changed: judge again,
--- no walk), walletPaint (account data arrived: draw again), plain (any other request), prewarm (a data change may
--- ask for the vendor-count fill; a fill-only repaint must not, or fill and repaint loop). Names have their own
--- redraw (RequestNames).
+function B.SetHideNA(on) SetHide("hideNA", on) end
+function B.SetHideLocked(on) SetHide("hideLocked", on) end
+
+-- Coalesce stale (recheck), wallet (rejudge), walletPaint (account repaint) and plain requests.
+-- prewarm permits a vendor count fill except on a fill-only repaint, to avoid a loop. Names redraw separately.
 local timer
 local stale, wallet, walletPaint, plain, prewarm = false, false, false, false, false
 
@@ -479,22 +480,24 @@ local function Build()
             return page and page.CloseCard and page:CloseCard()
         end,
         Filter = B.SearchTyped, Focus = B.SearchFocus,
-        HideNA = B.SetHideNA,
+        HideNA = B.SetHideNA, HideLocked = B.SetHideLocked,
     })
     events = CreateFrame("Frame", nil, f)
     events:SetScript("OnEvent", OnEvent)
     for _, kind in ipairs(kinds) do
         if not LATE[kind] then Make(kind) end
     end
-    local s = B.Saved()
-    State.hideNA = s and s.hideNA == true or false
 end
 
 local function OpenNow()
     if not Win.frame then Build() end
     B.Facts.Here()
     SetCombat(InCombatLockdown())
+    local s = B.Saved()
+    State.hideNA = s and s.hideNA == true or false
+    State.hideLocked = s and s.hideLocked == true or false
     Win.hideNA:SetChecked(State.hideNA)
+    Win.hideLocked:SetChecked(State.hideLocked)
     Win.CheckTextScale()
     State.generation = State.generation + 1
     opening = true

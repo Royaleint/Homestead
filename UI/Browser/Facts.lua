@@ -7,8 +7,7 @@ local L = HA.L
 local F = {}
 B.Facts = F
 
--- For an Endeavor vendor, whether the running theme is its own: true only when the game has reported the
--- theme, false otherwise. nil for any other vendor.
+-- True only for the running Endeavor, nil for other vendors.
 function F.EndeavorActive(vendor)
     return HA.VendorData:IsEndeavorVendorActive(vendor)
 end
@@ -19,25 +18,9 @@ function F.Place(v)
     return HA.VendorFilter.GetVendorPlaceNames(v)
 end
 
--- The player's zone: { zone, name, continent, maps = set of the zone and its child maps }; nil when unknown.
-local here
-function F.Here()
-    local MPP = HA.MapPinProvider
-    local zone = MPP.ZoneOf(C_Map.GetBestMapForUnit("player"))
-    if not zone then return nil end
-    if here and here.zone == zone then return here end
-    here = { zone = zone, name = HA.VendorFilter.GetMapName(zone), continent = MPP.ContinentOf(zone), maps = { [zone] = true } }
-    for _, kid in ipairs(C_Map.GetMapChildrenInfo(zone, nil, true) or {}) do here.maps[kid.mapID] = true end
-    return here
-end
-
--- 1 here, 2 on this continent, 3 elsewhere.
-function F.Nearness(mapID, where)
-    if not (where and mapID) then return 3 end
-    if where.maps[mapID] then return 1 end
-    local c = HA.MapPinProvider.ContinentOf(mapID)
-    return (c and c == where.continent) and 2 or 3
-end
+-- Keep zone depth and distance identical to other purchase recommendations.
+function F.Here() return HA.VendorFilter.PlayerArea() end
+function F.Nearness(mapID, where) return HA.VendorFilter.Nearness(mapID, where) end
 
 -- The factions a faction stop names, as { { count, label } }: only those in seen (label -> count), the
 -- vendor factions of the items it is about.
@@ -68,8 +51,7 @@ F.LINK = {
     quests = function(d) return d.questID and (GetQuestLink(d.questID) or ("quest:" .. d.questID)) end,
 }
 
--- The only builder of Sources row keys and onward-link keys. nil draws no "Show" button. A holiday vendor has a
--- key out of season too.
+-- Row and link keys. No key means no Show button.
 function F.SourceKey(sourceType, data, itemID)
     if not data then return nil end
     if sourceType == "vendors" then
@@ -83,6 +65,7 @@ function F.SourceKey(sourceType, data, itemID)
         return data.spellID
     elseif sourceType == "drops" then
         return HA.SourceManager:GetDropGroupKey(data)
+            or data.mobName and data.mobName ~= "" and "reward:" .. data.mobName or nil
     elseif sourceType == "events" then
         return data.event
     elseif sourceType == "shop" or sourceType == "talebound" then

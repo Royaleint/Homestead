@@ -281,10 +281,13 @@ end
 
 -- d = { icon (file) or atlas, itemID }; the border, if the tile has one, takes the colour r, g, b. Sets every field,
 -- so a recycled tile keeps nothing.
-function W.SetTile(tile, d, r, g, b)
+function W.SetTile(tile, d, r, g, b, unowned)
     local icon = not d.atlas and (d.icon or T.placeholderIcon)
     if d.atlas then tile.icon:SetAtlas(d.atlas) else tile.icon:SetTexture(icon) end
     WatchIcon(tile, icon == T.placeholderIcon and d.itemID or nil)
+    local red = unowned or d.state == "locked" or d.state == "faction" or d.mark ~= nil
+    tile.icon:SetDesaturated(red)
+    tile.icon:SetVertexColor(unpack(red and K.stop or K.body))
     if tile.border then tile.border:SetVertexColor(r, g, b, 1) end
 end
 
@@ -513,9 +516,8 @@ function W.BuildRow(row)
             local unowned = e.state ~= nil and e.state ~= "owned" and e.state ~= "counting"
             local r, g, b = W.QualityRGB(e.quality)
             btn.itemID = e.itemID
-            W.SetTile(btn.tile, e, r, g, b)
-            btn.tile.icon:SetDesaturated(unowned)
-            btn:SetAlpha(unowned and R.dim or 1)
+            W.SetTile(btn.tile, e, r, g, b, unowned)
+            btn:SetAlpha(1)
             btn:ClearAllPoints()
             btn:SetPoint("RIGHT", bottom, "LEFT", -x, 0)
             btn:Show()
@@ -550,7 +552,6 @@ function W.BuildRow(row)
         tile.plate:SetShown(not d.noTile)
         tile.border:SetShown(not d.noTile)
         W.SetTile(tile, d, r, g, b)
-        tile.icon:SetDesaturated(d.state == "locked")
         local left = SP.s + (d.noTile and 0 or R.tile + SP.s)
         name:SetText(d.name or "")
         name:SetTextColor(r, g, b)
@@ -803,8 +804,6 @@ function W.NewWareCell(cell, named)
         local st = S.state[d.state]
         local r, g, b = W.QualityRGB(d.quality)
         W.SetTile(tile, d, r, g, b)
-        local grey = d.state == "locked" or d.mark ~= nil
-        tile.icon:SetDesaturated(grey)
         Vis.Marker.Set(mark, st and st.glyph, st and st.color)
         Vis.Marker.Set(star, d.bonus and "star" or nil, K.gold)
         Vis.Marker.Set(clock, d.active and "clock" or nil, K.badge)
@@ -827,6 +826,7 @@ function W.NewWareCell(cell, named)
     cell:SetScript("OnClick", function(self, button)
         if W.Linked(self.itemID) or not self.itemID then return end
         if named and button == "RightButton" and B.OpenInCatalog(self.itemID) then return end
+        if self.npcID and self.d.onClick then return self.d.onClick(button) end
         B.Go({ kind = "item", id = self.itemID })
     end)
     if named then
@@ -1094,6 +1094,10 @@ end
 
 function W.FooterText(d)
     local p, hide = d.parts or { { d.faction, d.factionName } }, L["Hide Collected and Opposite Faction"]
+    if B.State and B.State.hideLocked then
+        hide = B.State.hideNA and L["%s and %s"]:format(hide, L["Hide Locked"]) or L["Hide Locked"]
+        return L["%d hidden by '%s'."]:format(d.hidden, hide)
+    end
     if p[2] then
         return L["%d hidden by '%s' (%d collected, %d %s only, %d %s only)."]:format(
             d.hidden, hide, d.collected, p[1][1], p[1][2], p[2][1], p[2][2])

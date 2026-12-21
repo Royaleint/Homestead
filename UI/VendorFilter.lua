@@ -278,6 +278,8 @@ local function PositionFaction(vendor, mapID, other)
     end
 end
 
+VendorFilter.PositionFaction = PositionFaction
+
 -- Resolve effective faction for a vendor: explicit field first, then zone map fallback.
 local function GetEffectiveFaction(vendor)
     return PositionFaction(vendor, vendor.mapID)
@@ -348,7 +350,7 @@ end
 -- shape: a position it can use, the nearer one when it can use both, and the
 -- vendor's own position when it can use neither.
 function VendorFilter.GetUsableVendorCoordinates(vendor)
-    if vendor.locations then
+    if vendor.isMapLocation or vendor.locations then
         local location = vendor.isMapLocation and vendor or HA.VendorData:GetPreferredLocation(vendor)
         return VendorFilter.GetBestVendorCoordinates(location)
     end
@@ -376,7 +378,7 @@ end
 -- The map, zone, subzone and area ID of the position GetUsableVendorCoordinates
 -- picks. A vendor with one position answers with its own fields.
 function VendorFilter.GetUsableVendorPlace(vendor)
-    if vendor.locations then
+    if vendor.isMapLocation or vendor.locations then
         local location = vendor.isMapLocation and vendor or HA.VendorData:GetPreferredLocation(vendor)
         return location.mapID, location.zone, location.subzone, location.areaID
     end
@@ -425,6 +427,26 @@ function VendorFilter.GetVendorPlaceNames(vendor)
         if name and name ~= zone then subzone = name end
     end
     return mapID, zone, subzone
+end
+
+-- The player's zone: { zone, name, continent, maps = set of the zone and its child maps }; nil when unknown.
+local here
+function VendorFilter.PlayerArea()
+    local MPP = HA.MapPinProvider
+    local zone = MPP.ZoneOf(C_Map.GetBestMapForUnit("player"))
+    if not zone then return nil end
+    if here and here.zone == zone then return here end
+    here = { zone = zone, name = VendorFilter.GetMapName(zone), continent = MPP.ContinentOf(zone), maps = { [zone] = true } }
+    for _, kid in ipairs(C_Map.GetMapChildrenInfo(zone, nil, true) or {}) do here.maps[kid.mapID] = true end
+    return here
+end
+
+-- 1 here, 2 on this continent, 3 elsewhere.
+function VendorFilter.Nearness(mapID, where)
+    if not (where and mapID) then return 3 end
+    if where.maps[mapID] then return 1 end
+    local c = HA.MapPinProvider.ContinentOf(mapID)
+    return (c and c == where.continent) and 2 or 3
 end
 
 -- The key a vendor's position goes by where rows are told apart by NPC ID: a vendor's second-position copy stands
@@ -492,8 +514,17 @@ function VendorFilter.GetVendorsOnMap(mapID, hide)
     return out
 end
 
--- Where each of the given vendors is listed, by NPC id: one { mapID, zone } for every map GetVendorsOnMap
--- lists it on, zone being the map's name, the vendor's own position first. The
+-- A card opened on a particular usable stall keeps that position. Do not mark a shared
+-- vendor record, since a general result for it still needs to choose the nearer stall.
+function VendorFilter.SpecificSpot(vendor)
+    if (vendor.locations or vendor.altMapID) and VendorFilter.CanAccessVendor(vendor) then
+        if vendor.isMapLocation then return vendor end
+        return setmetatable({ isMapLocation = true }, { __index = vendor })
+    end
+end
+
+-- Where each vendor is listed by NPC id: one { mapID, zone, spot } for every map
+-- GetVendorsOnMap lists it on, the vendor's own position first. The
 -- vendors given are the ones listed: the pin settings that hide a vendor on the map do not apply. A listed vendor
 -- on no map has a single empty entry, for the one place it is shown at. The maps asked are the vendors' positions.
 -- The answer reads only what the vendors and their maps hold (the listed vendors, the running Endeavor vendors of
@@ -522,7 +553,10 @@ function VendorFilter.GetVendorMaps(vendors, prev)
             local v = e.vendor
             local list = byNpc[v.npcID] or {}
             byNpc[v.npcID] = list
-            list[#list + 1] = { mapID = mapID, zone = name or v.mapID == mapID and v.zone or select(4, VD:GetOtherPosition(v)) }
+            list[#list + 1] = {
+                mapID = mapID, zone = name or v.mapID == mapID and v.zone or select(4, VD:GetOtherPosition(v)),
+                spot = VendorFilter.SpecificSpot(v),
+            }
         end
     end
     for _, v in ipairs(vendors) do

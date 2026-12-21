@@ -1,12 +1,11 @@
--- Search: typing lists the best few matches under the header box; Show all lists every result, vendors then
--- decor by source. A Browser that searched gives the engine's index back when it hides.
+-- Search and suggestions share results. Release the index when the Hub hides.
 local _, HA = ...
 
 local B, L = HA.DecorBrowser, HA.L
 local S, W, D, CG, Facts = B.Style, B.Widgets, B.Data, B.CanGet, B.Facts
 local LO = S.layout
 
-local OPTIONS = { includeItemResults = true, anyFaction = true }
+local OPTIONS = { includeItemResults = true, anyFaction = true, listed = D.IsListedVendor }
 
 local Page = {}
 local host, list, empty, results, rev, suggest, closedAt
@@ -24,7 +23,7 @@ local function Run()
 end
 
 local function Hidden(r)
-    return B.State.hideNA and CG.HiddenBy(r.vendor and { vendor = r.vendor } or r.itemID)
+    return CG.FilteredBy(r.vendor and { vendor = r.vendor } or r.itemID)
 end
 
 local function ItemRow(r)
@@ -34,7 +33,7 @@ local function ItemRow(r)
     local state, arg = B.ItemState(id)
     return { kind = "row", itemID = id, name = r.itemName, quality = info and info.quality or C_Item.GetItemQualityByID(id),
         icon = D.ItemIcon(id), state = state, arg = arg,
-        line2 = HA.FormatSourceLine({ type = r.sourceType, data = r.sourceData }),
+        line2 = HA.FormatSourceLine({ type = r.sourceType, data = HA.SearchProvider.SourceOf(r) }),
         onClick = function(button)
             if button == "RightButton" and B.OpenInCatalog(id) then return end
             B.Go({ kind = "item", id = id })
@@ -70,11 +69,11 @@ local function Extent(d)
     return W.RowHeight()
 end
 
--- Every result is listed or, under the Hide toggle, counted in the footer.
+-- Count hidden results in the footer.
 local function Draw(keep)
     local data, group, seen = {}, nil, {}
     fill = true
-    local hidden = { kind = "foot", hidden = 0, collected = 0, faction = 0, onShow = B.ShowHidden }
+    local hidden = { kind = "foot", hidden = 0, collected = 0, faction = 0, locked = 0, onShow = B.ShowHidden }
     for _, r in ipairs(results) do
         local v = r.vendor
         local why = Hidden(r)
@@ -126,6 +125,10 @@ local function Attached()
         searched = function() searched = true end,
     })
     return suggest
+end
+
+function B.RefreshSearch()
+    if suggest and suggest.frame:IsShown() then suggest:Refresh() end
 end
 
 function B.SearchTyped(text)
@@ -185,7 +188,7 @@ function Page:Hide()
 end
 
 -- Reuse results for these redraws while the index revision holds.
-local SAME = { ["return"] = true, zone = true, layout = true, hide = true, stats = true, wallet = true }
+local SAME = { ["return"] = true, zone = true, layout = true, hide = true, hideLocked = true, stats = true, wallet = true }
 
 function Page:Refresh(reason)
     if not results then

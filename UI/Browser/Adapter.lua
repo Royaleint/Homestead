@@ -308,16 +308,19 @@ function D.VendorNote(vendor)
     return vendor.notes, vendor.notes ~= nil
 end
 
--- list of { text, met, req, plain }, met true / false / nil (cannot tell). A promotion is not the player's to
--- meet: plain, its text alone, as the tooltip words it.
-function D.Requirements(itemID, npcID)
-    local SM = HA.SourceManager
-    local out = {}
-    for _, req in ipairs(SM:GetRequirements(itemID, npcID) or {}) do
+-- Promotions are instructions, with no requirement for the player to meet.
+function D.Requirements(itemID, npcID, all)
+    local SM, out = HA.SourceManager, {}
+    local reqs, names
+    if all then reqs, names = SM:GetDisplayRequirements(itemID, SM:GetAllSources(itemID))
+    else reqs = SM:GetRequirements(itemID, npcID) end
+    for i, req in ipairs(reqs or {}) do
         local plain = req.type == "promotion"
         local met
         if not plain then met = SM:IsRequirementMet(req) end
-        out[#out + 1] = { text = SM:GetRequirementText(req), met = met, req = req, plain = plain }
+        local text = SM:GetRequirementText(req)
+        if names and names[i] then text = L["%s: %s"]:format(names[i], text) end
+        out[#out + 1] = { text = text, met = met, req = req, plain = plain }
     end
     return out
 end

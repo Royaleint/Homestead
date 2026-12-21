@@ -1,7 +1,5 @@
--- The item page: one decor item. A fixed top holds the head (tile, name, kind, state and flags) and, beside the
--- 3D preview, what the item requires and how many the player has; a scroll below holds its sources and the
--- Report link. The preview is never inside the scroll, since a model scene is not clipped by a scroll frame.
--- What does not fit beside the preview, or has no preview to sit beside, leads the scroll instead.
+-- Keep the model scene outside the scroll frame, which cannot clip it.
+-- Sources and facts that don't fit beside the preview scroll below it.
 -- luacheck: read globals Constants
 local _, HA = ...
 
@@ -21,7 +19,7 @@ local SHOW = {
 
 local Page = {}
 local P = {}
-local shownID, torn, wait, drawnW
+local shownID, seller, torn, wait, drawnW
 -- The item, model and setting the preview last loaded; nil after Hide, so the next draw loads again.
 local modelKey
 
@@ -38,9 +36,9 @@ local function Spot(mapID, x, y, title, data)
     return mapID and x and y and { mapID = mapID, x = x, y = y, title = title, data = data } or nil
 end
 
-local function ShowSource(sourceType, key)
+local function ShowSource(sourceType, key, site)
     return function()
-        if sourceType == "vendors" then B.Go({ kind = "vendor", id = key })
+        if sourceType == "vendors" then B.Go({ kind = "vendor", id = key, seller = site })
         else B.Go({ kind = "source", key = sourceType, id = key }) end
     end
 end
@@ -102,10 +100,8 @@ local function VendorRow(itemID, b, flagged)
     local event = HA.VendorData:GetHolidayEvent(b.npcID) or v.event
     if event then EventStatus(row, event, D.HolidayActive(v), flagged)
     elseif F.EndeavorActive(v) == false then Status(row, W.StateWords("idle"), "clock") end
-    local confirmed = HA.VendorData:GetConfirmedDate(v)
-    if confirmed then Status(row, L["Confirmed by a scan on %s"]:format(confirmed)) end
     local key = F.SourceKey("vendors", { npcID = b.npcID }, itemID)
-    if key then row.show = { SHOW.vendor, ShowSource("vendors", key) } end
+    if key then row.show = { SHOW.vendor, ShowSource("vendors", key, v.isMapLocation and v) } end
     row.wp = Spot(b.mapID, b.x, b.y, name, { type = "vendor", npcID = b.npcID })
     return row
 end
@@ -136,7 +132,7 @@ local function OtherRow(itemID, src, flagged)
     elseif t == "drop" then
         row.one = Labeled(L["Drop:"], name)
         if src.zone then Status(row, src.zone) end
-        if src.notes then Status(row, src.notes) end
+        Status(row, HA.DropNote(src.source.data))
         row.wp = Spot(src.mapID, src.x, src.y, name)
     elseif t == "event" then
         row.one = Labeled(L["Event:"], name)
@@ -179,6 +175,7 @@ local function Describe(itemID)
         local v = npcID and not seen[npcID] and D.Vendor(npcID)
         if not v then return false end
         seen[npcID] = true
+        if seller and seller.npcID == npcID then v = seller end
         local mapID, x, y = D.VendorLocation(v)
         blocks[#blocks + 1] = { vendor = v, npcID = npcID, mapID = mapID, x = x, y = y,
             offer = CG.Offer(itemID, npcID) }
@@ -186,7 +183,7 @@ local function Describe(itemID)
         return true
     end
     local sources = D.ItemSources(itemID)
-    local primary = CG.Primary(itemID, sources)
+    local primary = seller or CG.Primary(itemID, sources)
     for _, src in ipairs(sources) do
         if not (src.type == "vendor" and (addVendor(src.npcID) or seen[src.npcID])) then
             blocks[#blocks + 1] = { src = src }
@@ -197,8 +194,8 @@ local function Describe(itemID)
     m.vendors = vendors
 
     local flags, flagged = m.flags, {}
-    local state, arg, at = B.ItemState(itemID)
-    local words = state and W.StateWords(state, arg)
+    local state, arg = B.ItemState(itemID, seller and seller.npcID)
+    local words = state == "locked" and L["Locked"] or state and W.StateWords(state, arg)
     if words then
         local st = S.state[state]
         flags[#flags + 1] = { text = words, glyph = st.glyph, color = st.color }
@@ -220,7 +217,7 @@ local function Describe(itemID)
     end
 
     local facts = m.facts
-    local reqs = D.Requirements(itemID, at or blocks[1] and blocks[1].npcID)
+    local reqs = D.Requirements(itemID, nil, true)
     if #reqs > 0 then
         facts[#facts + 1] = { text = L["Requires"], color = K.gold, role = "bodyGold" }
         for _, r in ipairs(reqs) do
@@ -528,7 +525,7 @@ function Page:Build(parent)
 end
 
 function Page:Show(route, saved)
-    shownID, torn = route.id, false
+    shownID, seller, torn = route.id, route.seller, false
     Draw(true, saved)
 end
 

@@ -337,11 +337,11 @@ local function BuildSource(parent)
 end
 
 local function BuildBlocks(parent)
-    -- The best vendor here and the rest of this zone's, at the right of the title.
+    -- Nearby vendors
     zone = {}
     zone.btn = W.NewButton(parent, L["Show vendor"], function(self)
-        local key = Facts.SourceKey("vendors", { npcID = self.npcID })
-        if key then B.Go({ kind = "vendor", id = key }) end
+        local key = Facts.SourceKey("vendors", self.vendor)
+        if key then B.Go({ kind = "vendor", id = key, seller = HA.VendorFilter.SpecificSpot(self.vendor) }) end
     end)
     zone.more = W.NewButton(parent, L["More vendors here"], function(self)
         B.Go({ kind = "allVendors", seed = { zone = self.zone } })
@@ -412,7 +412,7 @@ local function DrawZone(vendors, mapID)
         if n > most then best, most = v, n end
     end
     if not best then return end
-    zone.btn.npcID, zone.more.zone = best.npcID, mapID
+    zone.btn.vendor, zone.more.zone = best, mapID
     zone.btn:SetShown(Facts.SourceKey("vendors", best) ~= nil)
     zone.btn:Fit()
     zone.more:Show()
