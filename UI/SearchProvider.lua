@@ -312,6 +312,7 @@ function SearchProvider:Search(query, options)
     local VF = HA.VendorFilter
     local showOpposite = not VF or VF.ShouldShowOppositeFaction()
     local anyFaction = type(options) == "table" and options.anyFaction == true
+    local listed = type(options) == "table" and options.listed
 
     -- When the faction skip below runs, every vendor that passes it is one this character can use.
     local skipsOpposite = not showOpposite and not anyFaction
@@ -322,7 +323,8 @@ function SearchProvider:Search(query, options)
 
     local results = {}
     for npcID, entry in pairs(searchIndex.vendorItems) do repeat
-        -- Skip vendors this character can't use at any position when the setting is off
+        -- Apply the caller's visibility rule to the vendor and its wares before choosing a seller.
+        if listed and not listed(entry.vendor) then break end
         if skipsOpposite and not VF.CanUseVendor(entry.vendor) then break end
 
         local matchCount = 0
@@ -535,13 +537,15 @@ function SearchProvider:Search(query, options)
     return results
 end
 
--- The source record to show for a result. A vendor-sold row names one vendor, and the item's own record for that
--- vendor is what a source presentation matches on, so it replaces the row's cached record. When that record is
--- gone (the source cache was cleared after the index was built) the row's own stays.
+-- A decor result is a general recommendation. Resolve it as the row draws, so a wallet
+-- or location change need not rebuild the index. Keep its matched source as fallback.
 function SearchProvider.SourceOf(r)
     if r.section == "vendorItem" then
         local npcID = r.sourceData.npcID
-        for _, source in ipairs(HA.SourceManager:GetAllSources(r.itemID)) do
+        local sources = HA.SourceManager:GetAllSources(r.itemID)
+        local seller = HA.BadgeCalculation and HA.BadgeCalculation:RecommendedSeller(r.itemID, sources)
+        if seller then return seller.data end
+        for _, source in ipairs(sources) do
             if source.type == "vendor" and source.data and source.data.npcID == npcID then
                 return source.data
             end

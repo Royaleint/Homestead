@@ -104,7 +104,7 @@ S.glyph = {
     check = { "common-icon-checkmark" },
     dot = { "common-radiobutton-dot" },
     lock = { "groupfinder-icon-lock", "ui-journeys-greatvault-lock" },
-    stop = { "common-icon-redx" },
+    stop = { "lootroll-icon-pass" },
     clock = { "housing-dashboard-timertag-clock-icon", "worldquest-icon-clock" },
     star = { "tradeskills-star" },
     -- Drawn in its own colours.
@@ -136,8 +136,7 @@ S.filigree = {
     dividerAlpha = 1,
 }
 
--- Green only for act-now states ("Can get now", a quest not done or ready); red only "can't on this
--- character", an unpayable cost, and errors, never a requirement, lock or count.
+-- Green for act-now states; red for blocked decor, marked and missing small icons, and unpayable costs.
 S.color = {
     card = { 0.09, 0.08, 0.06, 1 },
     hoverRow = { 1, 1, 1, 0.10 },

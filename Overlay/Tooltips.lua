@@ -100,8 +100,12 @@ end
 -------------------------------------------------------------------------------
 
 -- "Requires <text>", the text from the one shared requirement wording.
-local function RequirementLine(req)
-    return (L["Requires %s"] or "Requires %s"):format(HA.SourceManager:GetRequirementText(req))
+local function SellerLine(text, seller)
+    return seller and L["%s: %s"]:format(seller, text) or text
+end
+
+local function RequirementLine(req, seller)
+    return SellerLine((L["Requires %s"] or "Requires %s"):format(HA.SourceManager:GetRequirementText(req)), seller)
 end
 
 -- Add requirement lines to tooltip for an item (optionally vendor-scoped)
@@ -114,7 +118,7 @@ end
 --   where AddReputationProgressToTooltip already covers reputation/renown separately)
 -- Returns: set of faction names that had reputation progress rendered (for cross-path dedup),
 --   or nil if no reputation progress was rendered.
-local function AddRequirementsToTooltip(tooltip, itemID, npcID, dedupSet, reputationOnly, excludeReputation)
+local function AddRequirementsToTooltip(tooltip, itemID, npcID, dedupSet, reputationOnly, excludeReputation, sources)
     if not HA.SourceManager or not HA.SourceManager.GetRequirements then return nil end
 
     -- Check if requirements display is enabled
@@ -123,12 +127,18 @@ local function AddRequirementsToTooltip(tooltip, itemID, npcID, dedupSet, reputa
         return nil
     end
 
-    local reqs = HA.SourceManager:GetRequirements(itemID, npcID)
+    local reqs, sellers
+    if sources then
+        reqs, sellers = HA.SourceManager:GetDisplayRequirements(itemID, sources)
+    else
+        reqs = HA.SourceManager:GetRequirements(itemID, npcID)
+    end
     if not reqs or #reqs == 0 then return nil end
 
     local renderedFactions = nil  -- tracks factions with progress lines (for cross-path dedup)
 
-    for _, req in ipairs(reqs) do
+    for index, req in ipairs(reqs) do
+        local seller = sellers and sellers[index]
         -- Filter: reputationOnly skips non-reputation; dedupSet skips already-rendered (except reputation).
         -- Dedup checks both broad type keys ("quest") from merchant/sourceText contexts and
         -- specific name keys ("quest:QuestName") from rendered source objects.
@@ -145,7 +155,7 @@ local function AddRequirementsToTooltip(tooltip, itemID, npcID, dedupSet, reputa
 
             if req.type == "reputation" and req.faction and req.standing then
                 local displayFaction = req.faction:gsub("%.$", "")  -- strip trailing period from SavedVars
-                tooltip:AddLine("  " .. RequirementLine(req), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+                tooltip:AddLine("  " .. RequirementLine(req, seller), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
 
                 -- Progress line: "Your renown: X / Y" or "Your standing: X / Y"
                 local progress = HA.SourceManager.GetRequirementProgress
@@ -162,9 +172,9 @@ local function AddRequirementsToTooltip(tooltip, itemID, npcID, dedupSet, reputa
                     renderedFactions[displayFaction] = true
                 end
             elseif req.type == "quest" and req.name then
-                text = RequirementLine(req)
+                text = RequirementLine(req, seller)
             elseif req.type == "achievement" and req.name then
-                text = RequirementLine(req)
+                text = RequirementLine(req, seller)
                 -- Richmond case: completing the achievement auto-grants one copy;
                 -- price only applies to buying extras. Not gated by isMet — always
                 -- show the note once an achievement req is marked granted=true.
@@ -174,9 +184,9 @@ local function AddRequirementsToTooltip(tooltip, itemID, npcID, dedupSet, reputa
                     tooltip:AddLine("  " .. note, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
                 end
             elseif req.type == "level" and req.level then
-                text = RequirementLine(req)
+                text = RequirementLine(req, seller)
             elseif req.type == "professionRank" and (req.profession or req.skillLineID) and req.rank then
-                text = RequirementLine(req)
+                text = RequirementLine(req, seller)
                 isMet = HA.SourceManager:IsRequirementMet(req)
                 local requiredSkillLine = HA.SourceManager.ResolveProfessionSkillLineID
                     and HA.SourceManager:ResolveProfessionSkillLineID(req)
@@ -209,9 +219,9 @@ local function AddRequirementsToTooltip(tooltip, itemID, npcID, dedupSet, reputa
                 -- the tooltip still differentiates live vs. expired so the
                 -- item stays discoverable while the promo is running.
                 local color = HA.SourceManager:IsPromotionExpired(req) and COLOR_GRAY or COLOR_YELLOW
-                tooltip:AddLine("  " .. HA.SourceManager:GetRequirementText(req), color.r, color.g, color.b)
+                tooltip:AddLine("  " .. SellerLine(HA.SourceManager:GetRequirementText(req), seller), color.r, color.g, color.b)
             elseif req.type == "unknown" and req.text then
-                text = HA.SourceManager:GetRequirementText(req)
+                text = SellerLine(HA.SourceManager:GetRequirementText(req), seller)
             end
 
             if text then
@@ -579,8 +589,8 @@ end
 
 -- A vendor's place as every surface shows it: the text of its source line, both spots for a vendor who stands in
 -- two. nil when it has none. Two positions on one map are one zone, so the row's own subzone names its spot.
-function HA.VendorPlaceText(vendor)
-    if vendor.locations and not vendor.isMapLocation then
+function HA.VendorPlaceText(vendor, onePlace)
+    if not onePlace and vendor.locations and not vendor.isMapLocation then
         local place
         for _, site in ipairs(HA.VendorData:GetLocationRows(vendor)) do
             local zone = MapName(site.mapID, site.zone)
@@ -589,6 +599,7 @@ function HA.VendorPlaceText(vendor)
         return place
     end
     local mapID, zone = vendor.mapID, vendor.zone
+    if onePlace or vendor.isMapLocation then return JoinPlace(PlaceNames(mapID, zone, vendor.subzone, vendor.areaID)) end
     local altMapID, _, _, altZone = HA.VendorData:GetOtherPosition(vendor)
     -- The copy at the second position names the zones in the same order as the vendor's own row.
     if altMapID and vendor.isAltPosition then
@@ -604,19 +615,35 @@ local function FactionText(faction)
     return color .. name .. "|r"
 end
 
--- Whether a vendor's two positions serve different factions.
-local function SplitsFactions(faction, altFaction)
-    return faction ~= nil and altFaction ~= nil and faction ~= altFaction
+-- A pin and a map row name the faction at their own stall. Search may use either.
+function HA.AddVendorFactionLine(tooltip, vendor, general)
+    local VF = HA.VendorFilter
+    local faction = VF.GetEffectiveFaction(vendor)
+    if not faction then return end
+    if general then
+        local alt = HA.VendorData:GetOtherPosition(vendor)
+        if alt and VF.PositionFaction(vendor, alt, true) ~= faction then return end
+    end
+    local label = faction == "Alliance" and L["Alliance"] or faction == "Horde" and L["Horde"] or faction
+    if VF.IsOppositeFaction(vendor) then
+        tooltip:AddLine(L["%s only: can't buy on this character"]:format(label), 0.8, 0.3, 0.3)
+    elseif faction == "Alliance" then
+        tooltip:AddLine(L["%s only"]:format(label), 0, 0.44, 0.87)
+    else
+        tooltip:AddLine(L["%s only"]:format(label), 0.77, 0.12, 0.23)
+    end
 end
 
 -- A vendor whose two positions serve different factions, as { zone, faction } for each position, the vendor's
 -- primary row first, so a surface that lists the positions can name each one's faction. nil for any other vendor.
 function HA.VendorFactionPlaces(vendor)
-    if not SplitsFactions(vendor.faction, vendor.altFaction) then return nil end
     local altMapID, _, _, altZone, altSubzone = HA.VendorData:GetOtherPosition(vendor)
     if not altMapID then return nil end
-    local own = { zone = MapName(vendor.mapID, vendor.zone), faction = vendor.faction }
-    local other = { zone = MapName(altMapID, altZone), faction = vendor.altFaction }
+    local faction = HA.VendorFilter.GetEffectiveFaction(vendor)
+    local alt = HA.VendorFilter.PositionFaction(vendor, altMapID, true)
+    if not faction or not alt or faction == alt then return nil end
+    local own = { zone = MapName(vendor.mapID, vendor.zone), faction = faction }
+    local other = { zone = MapName(altMapID, altZone), faction = alt }
     -- Two positions on one map are told apart by their subzones.
     if altMapID == vendor.mapID and vendor.subzone and altSubzone then
         own.zone = (L["%s, %s"] or "%s, %s"):format(vendor.subzone, own.zone)
@@ -743,9 +770,12 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
         and (subzone .. " (" .. zoneName .. ")")
         or zoneName
     -- Two positions that serve different factions name each one's faction after its place.
-    local splitFactions = altZone and SplitsFactions(source.data.faction, source.data.altFaction)
-    if splitFactions then
-        locationText = (L["%s (%s)"] or "%s (%s)"):format(locationText, FactionText(source.data.faction))
+    local v = source.data.vendor or source.data
+    local faction = HA.VendorFilter.GetEffectiveFaction(v)
+    local alt = altZone and HA.VendorFilter.PositionFaction(v, source.data.altMapID, true)
+    local split = altZone and faction ~= alt
+    if split and faction then
+        locationText = (L["%s (%s)"] or "%s (%s)"):format(locationText, FactionText(faction))
     end
 
     tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(vendorName)) .. NotSellingTag(source.data),
@@ -756,8 +786,8 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
         local altLocationText = source.data.altSubzone
             and (source.data.altSubzone .. " (" .. altZone .. ")")
             or altZone
-        if splitFactions then
-            altLocationText = (L["%s (%s)"] or "%s (%s)"):format(altLocationText, FactionText(source.data.altFaction))
+        if split and alt then
+            altLocationText = (L["%s (%s)"] or "%s (%s)"):format(altLocationText, FactionText(alt))
         end
         tooltip:AddLine("  " .. LabelLine(L["Location:"] or "Location:", WhiteName(altLocationText)), COLOR_WHITE.r, COLOR_WHITE.g, COLOR_WHITE.b)
     end
@@ -767,16 +797,8 @@ local function RenderVendorSourceLines(tooltip, source, _itemID, _completion, de
         tooltip:AddLine("  " .. note, 1, 0.82, 0, true)
     end
 
-    -- Show faction if not neutral
-    if not splitFactions and source.data.faction and source.data.faction ~= "Neutral" then
-        local faction = source.data.faction
-        local factionColor = faction == "Alliance" and "|cFF0078FF" or "|cFFFF0000"
-        if faction == "Alliance" then
-            faction = L["Alliance"] or faction
-        elseif faction == "Horde" then
-            faction = L["Horde"] or faction
-        end
-        tooltip:AddLine("  " .. LabelLine(L["Faction:"] or "Faction:", factionColor .. faction .. "|r"), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+    if not split and faction then
+        tooltip:AddLine("  " .. LabelLine(L["Faction:"] or "Faction:", FactionText(faction)), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     end
 
     if source.data.cost then
@@ -871,6 +893,11 @@ local function RenderEventSourceLines(tooltip, source, _itemID, _completion, det
     end
 end
 
+-- Keep acquisition instructions without editorial qualifications.
+function HA.DropNote(drop)
+    return drop.notes and (drop.notes:gsub(" Other world loot routes are unconfirmed%.$", ""))
+end
+
 local function RenderDropSourceLines(tooltip, source, _itemID, _completion, detailed)
     if not detailed then
         tooltip:AddLine(HA.FormatSourceLine(source, WhiteName), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
@@ -882,8 +909,9 @@ local function RenderDropSourceLines(tooltip, source, _itemID, _completion, deta
     tooltip:AddLine(LabelLine(L["Source:"] or "Source:", L["Drop"] or "Drop"), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     tooltip:AddLine("  |cFFFFFFFF" .. mobName .. "|r", COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     tooltip:AddLine("  " .. LabelLine(L["Zone:"] or "Zone:", WhiteName(zone)), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
-    if source.data.notes then
-        tooltip:AddLine("  |cFFFFFFFF" .. source.data.notes .. "|r", COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+    local note = HA.DropNote(source.data)
+    if note then
+        tooltip:AddLine("  |cFFFFFFFF" .. note .. "|r", COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     end
 end
 
@@ -976,7 +1004,7 @@ end
 -- detailed: true for full sub-lines + requirements, false for compact one-liners (default true)
 -- Intentional UX: tooltips are informational and always show full source context,
 -- independent of any map side-panel source filter setting.
-local function AddSourceInfoToTooltip(tooltip, itemID, context, detailed, presentation)
+local function AddSourceInfoToTooltip(tooltip, itemID, context, detailed, presentation, selected)
     if not itemID then return false end
     if not HA.SourceManager or (not presentation and not HA.SourceManager.GetAllSources) then return false end
 
@@ -992,17 +1020,18 @@ local function AddSourceInfoToTooltip(tooltip, itemID, context, detailed, presen
     local sources = presentation and presentation.allSources or HA.SourceManager:GetAllSources(itemID)
     if not sources or #sources == 0 then return false end
 
-    -- Determine which sources to render
+    -- Merchant tooltips show the open merchant's supplemental sources only.
+    local BC = HA.BadgeCalculation
+    local seller = context ~= "merchant" and #sources > 1 and BC and BC:RecommendedSeller(itemID, sources, selected)
     local sourcesToRender
     local db = HA.Addon and HA.Addon.db and HA.Addon.db.profile.tooltip
     if db and db.showAllSources == false then
-        -- Show primary only: prefer "available now" source (preserves existing behavior)
-        local best = presentation and presentation.bestSource
+        local best = seller or presentation and presentation.bestSource
             or (HA.SourceManager.GetBestAvailableSource
                 and HA.SourceManager:GetBestAvailableSource(itemID))
         sourcesToRender = best and {best} or {sources[1]}
     else
-        sourcesToRender = sources
+        sourcesToRender = seller and BC.SellerFirst(sources, seller) or sources
     end
 
     -- Merchant detailed: skip vendor/achievement/quest sources — Blizzard's merchant
@@ -1044,7 +1073,6 @@ local function AddSourceInfoToTooltip(tooltip, itemID, context, detailed, presen
     local renderedAny = false
     local renderedTypes = {}
     local renderedSources = {}
-    local renderedVendorNpcID = nil
     for _, source in ipairs(sourcesToRender) do
         local renderer = SOURCE_RENDERERS[source.type]
         if renderer then
@@ -1055,9 +1083,6 @@ local function AddSourceInfoToTooltip(tooltip, itemID, context, detailed, presen
             renderedAny = true
             renderedTypes[#renderedTypes + 1] = source.type
             renderedSources[#renderedSources + 1] = source
-            if source.type == "vendor" and source.data then
-                renderedVendorNpcID = source.data.npcID
-            end
         end
     end
 
@@ -1080,16 +1105,9 @@ local function AddSourceInfoToTooltip(tooltip, itemID, context, detailed, presen
             dedupSet["unknown"] = true
         end
 
-        -- npcID scoping: pass vendor npcID when vendor is sole rendered source,
-        -- or in merchant context (vendor window is open).
-        local reqNpcID = nil
-        if #renderedTypes == 1 and renderedTypes[1] == "vendor" then
-            reqNpcID = renderedVendorNpcID
-        elseif context == "merchant" and cachedMerchantNpcID then
-            reqNpcID = cachedMerchantNpcID
-        end
-
-        local reqRenderedFactions = AddRequirementsToTooltip(tooltip, itemID, reqNpcID, dedupSet)
+        local reqNpcID = context == "merchant" and cachedMerchantNpcID or nil
+        local reqRenderedFactions = AddRequirementsToTooltip(tooltip, itemID, reqNpcID, dedupSet, nil, nil,
+            context ~= "merchant" and renderedSources or nil)
         return true, reqRenderedFactions
     end
 
@@ -1279,7 +1297,7 @@ local function AddDecorInfoToTooltip(tooltip, itemLink, gate, tooltipData)
         else
             local hasSource
             hasSource, renderedFactions = AddSourceInfoToTooltip(
-                gatedTooltip, itemID, context, detailed, presentation)
+                gatedTooltip, itemID, context, detailed, presentation, vendorNpcID)
             if not hasSource then
                 gatedTooltip:AddLine(LabelLine(L["Source:"] or "Source:", L["Unknown"] or "Unknown"), COLOR_GRAY.r, COLOR_GRAY.g, COLOR_GRAY.b)
             end

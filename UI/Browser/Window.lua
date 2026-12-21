@@ -18,8 +18,6 @@ B.Window = Win
 local OPEN_TIME, CLOSE_TIME, TRAVEL = 0.15, 0.1, 8
 local SEARCH_W = 150
 local HIDE_BOX = 26
--- The least the Hide label keeps when the header count's text takes the room first.
-local LABEL_MIN = 60
 -- 14 pt and fixed: it does not follow the text size, so the title always fits the 20 px title container.
 local TITLE_FONT = "GameFontNormalMed2"
 local DEFAULT_HINT = L["Search decor"]
@@ -416,18 +414,24 @@ local function BuildHeader(f)
         B.HideTooltip()
     end)
 
-    local hide = CreateFrame("CheckButton", nil, band, "UICheckButtonTemplate")
-    hide:SetSize(HIDE_BOX, HIDE_BOX)
-    hide.Text:SetFontObject(S.font.subheader)
-    hide.Text:SetTextColor(unpack(K.body))
-    hide.Text:SetWordWrap(false)
-    hide.Text:SetText(L["Hide Collected and Opposite Faction"])
-    hide:SetScript("OnClick", function(self) hooks.HideNA(self:GetChecked() and true or false) end)
-    hide:SetScript("OnEnter", function(self)
-        local why = L["Hides decor you have collected, vendors with nothing left to collect, and anything only the opposite faction can get."]
-        W.TextTip(self, "ANCHOR_BOTTOM", self.Text:IsTruncated() and self.Text:GetText() .. "\n" .. why or why, true)
-    end)
-    hide:SetScript("OnLeave", B.HideTooltip)
+    local function Filter(label, why, click)
+        local hide = CreateFrame("CheckButton", nil, band, "UICheckButtonTemplate")
+        hide:SetSize(HIDE_BOX, HIDE_BOX)
+        hide.Text:SetFontObject(S.font.subheader)
+        hide.Text:SetTextColor(unpack(K.body))
+        hide.Text:SetWordWrap(false)
+        hide.Text:SetText(label)
+        hide:SetScript("OnClick", function(self) click(self:GetChecked() and true or false) end)
+        hide:SetScript("OnEnter", function(self)
+            W.TextTip(self, "ANCHOR_BOTTOM", self.Text:IsTruncated() and self.Text:GetText() .. "\n" .. why or why, true)
+        end)
+        hide:SetScript("OnLeave", B.HideTooltip)
+        return hide
+    end
+    Win.hideNA = Filter(L["Hide Collected and Opposite Faction"],
+        L["Hides decor you have collected, vendors with nothing left to collect, and anything only the opposite faction can get."], hooks.HideNA)
+    Win.hideLocked = Filter(L["Hide Locked"],
+        L["Hide decor with unmet requirements. Decor with unknown requirements stays visible."], hooks.HideLocked)
 
     local search = W.NewSearchBox(band, DEFAULT_HINT, function(text)
         if not restoring then hooks.Filter(text) end
@@ -436,28 +440,29 @@ local function BuildHeader(f)
     search:SetMaxLetters(50)
     search:HookScript("OnEditFocusGained", function() hooks.Focus() end)
     search:SetPoint("RIGHT", help, "LEFT", -SP.m, 0)
-    Win.hideNA, Win.help, Win.search = hide, help, search
+    Win.help, Win.search = help, search
 end
 
--- The box shows the seed's search; a Go without one clears it, and a page restoring its own may set it after.
--- Neither counts as typing: nothing is searched. The clear button does, because it only SetTexts.
+-- Route and Back updates suppress searches; the clear button is typing.
 function Win.SetSearch(text)
     restoring = true
     Win.search:SetText(text or "")
     restoring = false
 end
 
--- The Hide label takes the bar left of the search, from the title's start; it truncates (its tooltip then has the
--- full text) to that room, down to LABEL_MIN.
+-- Both labels share room; hover expands truncated words.
 local function FitLabel()
-    local hide = Win.hideNA
+    local hide, lock = Win.hideNA, Win.hideLocked
     local room = WIN_W - LO.rect[1] - LO.rect[3] - (LO.titleLeft - LO.rect[1])
-        - (SP.m + helpW + SP.m + SEARCH_W + SP.l + HIDE_BOX + SP.m)
-    local own = hide.Text:GetUnboundedStringWidth()
-    local label = math.max(math.min(own, room), math.min(own, LABEL_MIN))
-    hide.Text:SetWidth(label)
-    hide:SetHitRectInsets(0, -(label + SP.xs), 0, 0)
-    hide:SetPoint("RIGHT", Win.search, "LEFT", -(label + SP.l), 0)
+        - (SP.m + helpW + SP.m + SEARCH_W + SP.l * 2 + HIDE_BOX * 2 + SP.m)
+    local function Fit(box, right, limit)
+        local label = math.min(box.Text:GetUnboundedStringWidth(), limit)
+        box.Text:SetWidth(label)
+        box:SetHitRectInsets(0, -(label + SP.xs), 0, 0)
+        box:SetPoint("RIGHT", right, "LEFT", -(label + SP.l), 0)
+        return label
+    end
+    Fit(hide, lock, room - Fit(lock, Win.search, room / 2))
 end
 
 -- Row and bar heights follow the text size; the clamp rect keeps the portrait on screen.

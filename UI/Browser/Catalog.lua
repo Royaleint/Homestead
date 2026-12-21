@@ -274,11 +274,7 @@ local function ReadWalk()
     walk, readGen, readVer = B.Walk(), CG.WalkGen(), D.MemoVersion()
 end
 
--- Why Hide hides a record, if it does. With no walk, the other faction's answer already known stands. While a
--- check runs, an item with none known yet is shown: asking every item here would take one frame, and the check asks
--- each in its turn and draws again when it ends. With no check either, Sync's fill asks the items with none known
--- (asking); until it ends they are shown unless collected, and every draw looks again. The answers are kept for the
--- session.
+-- Without a walk, keep known faction answers. A check or Sync's sliced fill asks the rest; unknowns stay visible.
 local function Hidden(e, done, asking)
     if walk then return done and "collected" or e.factionOnly and "faction" or nil end
     local known = CG.KnownFactionOnly(e.itemID)
@@ -293,20 +289,20 @@ local function Hidden(e, done, asking)
     return known and "faction" or nil
 end
 
--- Brings the drawn set's records up to the walk last read, names, filter, verdicts and wallet words now. A record whose
--- entry and name are unchanged keeps everything built from it but its tile words; one whose sort keys moved is mended
--- into the cached orders. Unless forced, nothing is done when none of those moved since the last time; returns
--- whether anything was done.
+-- Sync to the last walk, names, filters, verdicts and wallet. Filter-only changes keep tile words; moved keys mend
+-- cached orders. Returns whether the records changed.
 local function Sync(force, arrived)
     set = walk and sets.walk or sets.bare
     local k = set.keys
     local now = { B.State.hideNA, walk or false, D.NameGen(), CG.Renamed(), CG.VerdictGen(), CG.SourcesGen(), CG.Gen(),
-        B.Generation(), D.MemoVersion() }
+        B.Generation(), D.MemoVersion(), B.State.hideLocked }
     -- A set drawn while Hide's answers were still being asked is never up to date.
     local same, names = set.recs ~= nil and not force and not set.asking, arrived and set.recs ~= nil and not set.asking
+    local sameWords = set.recs ~= nil and not force
     for i = 1, #now do
         same = same and k[i] == now[i]
         names = names and (i == 3 or i == 4 or k[i] == now[i])
+        sameWords = sameWords and (i == 1 or i == #now or k[i] == now[i])
     end
     if same then return false end
     local list = walk and walk.list or BareEntries()
@@ -346,14 +342,14 @@ local function Sync(force, arrived)
         if r.g ~= g or r.done ~= done then r.moving = true end
         if r.moving then moved[#moved + 1] = r end
         -- A names redraw told which items were named keeps the description of every other record that did not move.
-        local fresh = not names or r.moving or arrived[id]
+        local fresh = r.moving or not sameWords and (not names or arrived[id])
         -- A counting record's info can come in after it was built.
         if r.e ~= e or r.info ~= e.info then
             r.e, r.info, r.cat, r.bonus, fresh = e, e.info, KindOf(e.info), e.bonus, true
         end
         r.g, r.done = g, done
         if fresh then r.d = nil end
-        r.hid = hide and Hidden(e, done, asking) or nil
+        r.hid = hide and Hidden(e, done, asking) or B.State.hideLocked and CG.Locked(id) and "locked" or nil
         if walk and e.info then bareInfo[id] = e.info end
         recs[i] = r
     end
@@ -393,7 +389,7 @@ local function Passes(r, c, anyOwn, subset)
 end
 
 local function Pick(order)
-    local c, out, n, hc, hf, subset, seen = cat, {}, 0, 0, 0, false, {}
+    local c, out, n, hc, hf, hl, subset, seen = cat, {}, 0, 0, 0, 0, false, {}
     for _, k in ipairs(KEYS) do
         if not c.types[k] then subset = true end
     end
@@ -401,6 +397,7 @@ local function Pick(order)
         if Passes(r, c, c.coll and c.notColl, subset) then
             if r.hid then
                 if r.hid == "collected" then hc = hc + 1
+                elseif r.hid == "locked" then hl = hl + 1
                 else
                     hf = hf + 1
                     r.fl = r.fl or CG.FactionLabel(r.id) or ""
@@ -412,7 +409,7 @@ local function Pick(order)
             end
         end
     end
-    return out, n, hc, hf, seen
+    return out, n, hc, hf, hl, seen
 end
 
 local Apply
@@ -490,7 +487,7 @@ end
 -- draw, which a check does not hold back. Returns whether it drew.
 function Apply(keep, force, arrived, atOnce)
     local words, status = Words(cat), D.ReadState()
-    local out, n, hc, hf, seen, synced, drew = {}, 0, 0, 0, {}, false, false
+    local out, n, hc, hf, hl, seen, synced, drew = {}, 0, 0, 0, 0, {}, false, false
     fill = nil
     -- Not while a check rebuilds the walk the drawn tiles came from: its publish draws (as Refresh keeps them).
     Redo = function()
@@ -506,13 +503,13 @@ function Apply(keep, force, arrived, atOnce)
             resyncPending = synced
             return false
         end
-        out, n, hc, hf, seen = Pick(order)
+        out, n, hc, hf, hl, seen = Pick(order)
     end
-    local empty = Empty(status, n, hc + hf > 0, words)
+    local empty = Empty(status, n, hc + hf + hl > 0, words)
     fromWalk = walk ~= nil and not empty
-    hiddenNote = not empty and hc + hf > 0 and { hidden = hc + hf, collected = hc, faction = hf,
+    hiddenNote = not empty and hc + hf + hl > 0 and { hidden = hc + hf + hl, collected = hc, faction = hf, locked = hl,
         parts = B.Facts.FactionParts(seen),
-        onShow = function() B.SetHideNA(false) B.Window.hideNA:SetChecked(false) end } or nil
+        onShow = B.ShowHidden } or nil
     PaintHead()
     PaintLine(words)
     PaintFixed()
@@ -741,9 +738,10 @@ function Page:Refresh(reason)
         if reason == "data" or reason == "return" then ReadWalk() end
         -- A check rebuilding the walk leaves the tiles drawn from the last one up, rather than Counting or the
         -- counting records in their place, until its publish draws again. The Hide switch is drawn at once.
-        if fromWalk and reason ~= "hide" and CG.Checking() then return end
+        local hiding = reason == "hide" or reason == "hideLocked"
+        if fromWalk and not hiding and CG.Checking() then return end
         local arrived = reason == "names" and B.NamesArrived() or nil
-        Apply(true, reason == "data" or reason == "names" and not arrived, arrived, reason == "hide")
+        Apply(true, reason == "data" or reason == "names" and not arrived, arrived, hiding)
     end
 end
 

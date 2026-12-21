@@ -1204,7 +1204,7 @@ local function SourceLineText(itemID, source)
     return done and L["%s (%s)"]:format(line, done) or line
 end
 
-local function PopulateItemSourceList(row, itemID, sourceFilter)
+local function PopulateItemSourceList(row, itemID, sourceFilter, preferred)
     if not row then return 0 end
 
     if not row.sourcesFrame then
@@ -1216,7 +1216,7 @@ local function PopulateItemSourceList(row, itemID, sourceFilter)
 
     local sourcesFrame = row.sourcesFrame
     local sourceLines = row.sourceLines
-    local displaySources = GetDisplaySourcesForItem(itemID, sourceFilter)
+    local displaySources = BC.SellerFirst(GetDisplaySourcesForItem(itemID, sourceFilter), preferred)
     local renderedCount
 
     if #displaySources == 0 then
@@ -1439,7 +1439,7 @@ local function RenderItemRow(row, rec)
     end
 
     if rec.isExpanded then
-        PopulateItemSourceList(row, itemID, sourceFilter)
+        PopulateItemSourceList(row, itemID, sourceFilter, preferredSource)
     else
         HideItemSourceList(row)
     end
@@ -1594,7 +1594,7 @@ local function CreateVendorRow(parent)
         -- A search result is the vendor as a whole: one that serves a different faction at each position names the
         -- faction after each place.
         local factionPlaces = self.searchMode and HA.VendorFactionPlaces(self.vendor)
-        local place = HA.VendorPlaceText(self.vendor)
+        local place = HA.VendorPlaceText(self.vendor, not self.searchMode)
         if factionPlaces then
             for _, entry in ipairs(factionPlaces) do
                 local faction = entry.faction
@@ -1607,21 +1607,7 @@ local function CreateVendorRow(parent)
         if self.vendor.mapID and ORDER_HALL_MAPS[self.vendor.mapID] then
             tooltip:AddLine("Legion Order Hall", 1, 0.82, 0)
         end
-        if not factionPlaces and self.vendor.faction and self.vendor.faction ~= "Neutral" then
-            local factionColor = self.vendor.faction == "Alliance" and {0, 0.44, 0.87} or {0.77, 0.12, 0.23}
-            tooltip:AddLine(self.vendor.faction, unpack(factionColor))
-        end
-        -- A search result is the vendor as a whole; a map row is the one position it stands at.
-        local VF = HA.VendorFilter
-        local opposite
-        if self.searchMode then
-            opposite = not VF.CanUseVendor(self.vendor)
-        else
-            opposite = VF.IsOppositeFaction(self.vendor)
-        end
-        if opposite then
-            tooltip:AddLine("Cannot access - opposite faction vendor", 0.8, 0.3, 0.3)
-        end
+        if not factionPlaces then HA.AddVendorFactionLine(tooltip, self.vendor, self.searchMode) end
         if self.total and self.total > 0 then
             local stats = BC:GetVendorStats(self.vendor, State.panelSourceFilter)
             BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked)
@@ -1643,7 +1629,7 @@ local function CreateVendorRow(parent)
         tooltip:Show()
         -- Highlight the corresponding map pin at zone level
         if HA.VendorMapPins and HA.VendorMapPins.HighlightVendor and self.vendor.npcID then
-            HA.VendorMapPins:HighlightVendor(self.vendor.npcID, VF.SpotKey(HA.VendorData:GetUsableSpot(self.vendor)))
+            HA.VendorMapPins:HighlightVendor(self.vendor.npcID, HA.VendorFilter.SpotKey(HA.VendorData:GetUsableSpot(self.vendor)))
         end
     end)
 

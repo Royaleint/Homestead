@@ -603,6 +603,7 @@ Constants.Defaults = {
         -- Decor Browser. position is absent until the player moves the window.
         browser = {
             hideNA = false,
+            hideLocked = false,
             tipSeen = false,
             model3D = true,  -- the item page's 3D preview
         },

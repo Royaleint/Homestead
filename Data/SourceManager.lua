@@ -1247,6 +1247,52 @@ function SourceManager:GetRequirements(itemID, npcID)
     return result
 end
 
+-- Presentation only. A bare item prerequisite may be overridden on one offer.
+-- Keep it item-wide only when every seller still has it at the same level or rank.
+local function DisplayKey(req)
+    local key = getRequirementDedupeKey(req)
+    if not key then return req end
+    return key .. ":" .. tostring(req.standing or req.rank or req.level or "")
+end
+
+function SourceManager:GetDisplayRequirements(itemID, sources)
+    local base = self:GetRequirements(itemID) or NO_REQUIREMENTS
+    local shared, seen, sellers = {}, {}, {}
+    for _, req in ipairs(base) do shared[DisplayKey(req)] = true end
+    for _, source in ipairs(sources) do
+        local d = source.type == "vendor" and source.data
+        if d and d.npcID and not seen[d.npcID] then
+            seen[d.npcID] = true
+            local reqs = self:GetRequirements(itemID, d.npcID) or NO_REQUIREMENTS
+            sellers[#sellers + 1] = { data = d, reqs = reqs }
+            if next(shared) then
+                local here = {}
+                for _, req in ipairs(reqs) do here[DisplayKey(req)] = true end
+                for key in pairs(shared) do
+                    if not here[key] then shared[key] = nil end
+                end
+            end
+        end
+    end
+    if not sellers[1] then return base end
+    local rows, labels = {}, {}
+    for _, req in ipairs(base) do
+        if shared[DisplayKey(req)] then rows[#rows + 1] = req end
+    end
+    for _, seller in ipairs(sellers) do
+        local d = seller.data
+        local name
+        for _, req in ipairs(seller.reqs) do
+            if not shared[DisplayKey(req)] then
+                name = name or d.vendor and HA.VendorData:GetVendorName(d.vendor) or d.name or d.vendorName or L["Unknown Vendor"]
+                rows[#rows + 1] = req
+                labels[#rows] = name
+            end
+        end
+    end
+    return rows, labels
+end
+
 -- Wipe the GetRequirements memo (see requirementsCache above).
 function SourceManager:InvalidateRequirementsCache()
     requirementsCache = {}
@@ -1862,19 +1908,21 @@ local function EvaluateRequirementAvailability(reqs)
     end
 
     local hasVerifiableRequirement = false
-    local blockerLabels = nil
+    local blockerLabels, knownUnmet = nil, false
     for _, req in ipairs(reqs) do
         if req.type ~= "unknown" then
             hasVerifiableRequirement = true
         end
 
-        if SourceManager:IsRequirementMet(req) ~= true then
+        local met = SourceManager:IsRequirementMet(req)
+        if met ~= true then
+            knownUnmet = knownUnmet or met == false
             blockerLabels = AppendUniqueBlockerLabel(blockerLabels, SourceManager:GetRequirementText(req))
         end
     end
 
     if blockerLabels then
-        return "locked", false, hasVerifiableRequirement, blockerLabels
+        return "locked", false, hasVerifiableRequirement, blockerLabels, knownUnmet
     end
 
     return "purchasable", not hasVerifiableRequirement, hasVerifiableRequirement, nil
@@ -1912,7 +1960,7 @@ function SourceManager:GetVendorItemAvailabilityState(itemID, npcID, skipOwnersh
     end
 
     local reqs = self:GetRequirements(itemID, npcID)
-    local state, isUnverified, hasVerifiableRequirement, blockerLabels = EvaluateRequirementAvailability(reqs)
+    local state, isUnverified, hasVerifiableRequirement, blockerLabels, knownUnmet = EvaluateRequirementAvailability(reqs)
     if state == "purchasable" then
         local scannedItem = GetScannedVendorItem(itemID, npcID)
         if scannedItem and scannedItem.isPurchasable == false then
@@ -1926,10 +1974,10 @@ function SourceManager:GetVendorItemAvailabilityState(itemID, npcID, skipOwnersh
     -- An item only the other faction can get reads so at each of its vendors, as it does with no vendor, whatever
     -- else holds it back. A promotion that can no longer be earned still wins, as it does with no vendor.
     if state ~= "unobtainable" and self:IsOtherFactionOnly(itemID) then
-        return "otherFaction", isUnverified, hasVerifiableRequirement, blockerLabels, state
+        return "otherFaction", isUnverified, hasVerifiableRequirement, blockerLabels, state, knownUnmet
     end
 
-    return state, isUnverified, hasVerifiableRequirement, blockerLabels, state
+    return state, isUnverified, hasVerifiableRequirement, blockerLabels, state, knownUnmet
 end
 
 -- Generic availability: uses vendor scope when npcID is given, otherwise
