@@ -261,9 +261,7 @@ function W.NewTile(parent, size)
     return tile
 end
 
--- A placeholder drawn for an item waits for that item's data and then draws its own icon, unless the tile was set
--- again first. A tile set again for the item it already waits on keeps that wait. An item the game has no record of
--- cannot be waited on (asking raises an error).
+-- Keep a pending icon request only while the tile still shows that item. Missing IDs cannot be requested.
 local function WatchIcon(tile, itemID)
     if itemID and tile.iconFor == itemID and tile.cancelIcon then return end
     if tile.cancelIcon then tile.cancelIcon() end
@@ -279,8 +277,7 @@ local function WatchIcon(tile, itemID)
     if tile.iconFor == itemID then tile.cancelIcon = cancel end
 end
 
--- d = { icon (file) or atlas, itemID }; the border, if the tile has one, takes the colour r, g, b. Sets every field,
--- so a recycled tile keeps nothing.
+-- Reset the icon and border on each bind. Return the tint flag for the full tile.
 function W.SetTile(tile, d, r, g, b, unowned)
     local icon = not d.atlas and (d.icon or T.placeholderIcon)
     if d.atlas then tile.icon:SetAtlas(d.atlas) else tile.icon:SetTexture(icon) end
@@ -289,6 +286,7 @@ function W.SetTile(tile, d, r, g, b, unowned)
     tile.icon:SetDesaturated(red)
     tile.icon:SetVertexColor(unpack(red and K.stop or K.body))
     if tile.border then tile.border:SetVertexColor(r, g, b, 1) end
+    return red
 end
 
 local function Natural(el)
@@ -363,6 +361,7 @@ end
 -- A recycled frame drops its data, and its tooltip if it owns it (the wheel scrolled it away under the mouse).
 local function Reset(self)
     self.d, self.itemID, self.npcID, self.onClick, self.onEnter = nil, nil, nil, nil, nil
+    if self.tint then self.tint:Hide() end
     B.HideTooltipFor(self)
 end
 
@@ -754,8 +753,7 @@ function W.NewList(parent, opts)
     return list
 end
 
--- A ware cell is its icon. Given named, it is a catalog tile: Blizzard's tile frame round the icon, with its own
--- tooltip and clicks (the Housing Dashboard on a right-click when it can open, else the item).
+-- Catalog cells add the dashboard frame, hover and right-click to the vendor tile.
 function W.NewWareCell(cell, named)
     local t = S.tile
     local tile, hover
@@ -803,8 +801,17 @@ function W.NewWareCell(cell, named)
         self.d, self.itemID, self.npcID = d, d.itemID, d.npcID
         local st = S.state[d.state]
         local r, g, b = W.QualityRGB(d.quality)
-        W.SetTile(tile, d, r, g, b)
-        Vis.Marker.Set(mark, st and st.glyph, st and st.color)
+        local red = W.SetTile(tile, d, r, g, b)
+        -- Cover the frame and picture below the corner symbols.
+        if red and not self.tint then
+            local tint = cell:CreateTexture(nil, "ARTWORK", nil, 1)
+            tint:SetAllPoints()
+            tint:SetColorTexture(K.stop[1], K.stop[2], K.stop[3], 1)
+            tint:SetAlpha(0.38)
+            self.tint = tint
+        end
+        if self.tint then self.tint:SetShown(red) end
+        Vis.Marker.Set(mark, st and st.glyph, st and (d.state == "faction" and K.body or st.color))
         Vis.Marker.Set(star, d.bonus and "star" or nil, K.gold)
         Vis.Marker.Set(clock, d.active and "clock" or nil, K.badge)
         copies:SetShown(d.copies ~= nil)
