@@ -40,8 +40,11 @@ local watchedContainers = setmetatable({}, { __mode = "k" })
 local seenFrames = setmetatable({}, { __mode = "k" })
 local vaultWatchers = setmetatable({}, { __mode = "k" })
 
--- Reused scratch table (all fields overwritten synchronously per call).
+-- Reused scratch tables (all fields overwritten / wiped synchronously per call).
 local homestoneOptionsScratch = {}
+local changedContainersScratch = {}
+local changedContainerDepths = {}
+local changedContainerTabs = {}
 
 local isHooked = false
 local scanPending = false
@@ -448,6 +451,7 @@ local function EnsureVaultWatcher(rootFrame, rootKind)
                 or (rootKind ~= "bank" and settings.showOnBags))
         if not contextEnabled then return end
 
+        local changedCount = 0
         for container, info in pairs(watchedContainers) do
             if info.rootKind == rootKind
                     and not IsForbiddenFrame(container)
@@ -455,9 +459,22 @@ local function EnsureVaultWatcher(rootFrame, rootKind)
                 local currentCount = GetChildCount(container)
                 if currentCount ~= info.lastChildCount then
                     info.lastChildCount = currentCount
-                    ScanSubtree(container, rootKind, info.depth, info.tabSystem)
+                    changedCount = changedCount + 1
+                    changedContainersScratch[changedCount] = container
+                    changedContainerDepths[changedCount] = info.depth
+                    changedContainerTabs[changedCount] = info.tabSystem
                 end
             end
+        end
+
+        for i = 1, changedCount do
+            local container = changedContainersScratch[i]
+            local depth = changedContainerDepths[i]
+            local tabSystem = changedContainerTabs[i]
+            changedContainersScratch[i] = nil
+            changedContainerDepths[i] = nil
+            changedContainerTabs[i] = nil
+            ScanSubtree(container, rootKind, depth, tabSystem)
         end
 
         for button in pairs(trackedButtons) do
