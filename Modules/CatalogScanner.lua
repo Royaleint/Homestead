@@ -13,8 +13,9 @@
     Ownership is derived from Blizzard's GetEntryTotalOwned contract
     (totalNumStored + remainingRedeemable + totalNumPlaced > 0) via
     CatalogStore:ComputeOwnedFromInfo. A positive count records ownership; a
-    zero never clears it. Those count fields are stale-0 cold (before storage
-    data loads), which is why a scan's empty reads are trusted (the first
+    zero read here never clears it; the one exception is CheckOldMarks, run
+    after a warm scan. Those count fields are stale-0 cold (before storage data
+    loads), which is why a scan's empty reads are trusted (the first
     read, the unreported set) only when the scan started warm.
 
     Strategy: Scan every item a collected count uses: vendor and scanned wares,
@@ -37,11 +38,12 @@ local scanRequestedDuringActive = false
 
 -- Whether per-item counts are live this session. The catalog count fields
 -- (totalNumStored etc.) are stale-0 until storage data loads, so a cold scan
--- reads every owned item as not-owned. This gates trust only: a scan that
+-- reads every owned item as not-owned. This gates trust: a scan that
 -- started warm may mark the first read done and fill the unreported set, and
 -- IsWarm feeds, among others, the negative identity memo, HasPersistedData's
--- and the reagent index's hatches, GetReadState and the initial-scan skip. It
--- never authorises clearing ownership. Latched on the
+-- and the reagent index's hatches, GetReadState and the initial-scan skip. The
+-- scan's own reads never clear ownership; a warm scan that found an owned item
+-- also runs CheckOldMarks, which can clear marks older versions saved. Latched on the
 -- first HOUSING_STORAGE_UPDATED of the session. SetOwned needs no gate (counts
 -- are only > 0 warm, so it never false-positives cold).
 local dataLoaded = false
@@ -448,7 +450,8 @@ function CatalogScanner:ScanFullCatalog(callback)
                             -- ID only when the static map does not already give
                             -- it. A zero read never clears a saved collected
                             -- item, warm or cold, because the game keeps no record
-                            -- of past ownership; only /hs clearcache resets it.
+                            -- of past ownership. Only /hs clearcache resets it, and
+                            -- CheckOldMarks below for marks older versions saved.
                             local decorID = result.recordID
                             if HA.CatalogStore:GetDecorIDFromItemID(result.itemID) == decorID then
                                 decorID = nil
@@ -493,6 +496,11 @@ function CatalogScanner:ScanFullCatalog(callback)
                     end
                 end
                 store:SetUnreported(trusted)
+            end
+
+            -- The collected items this scan found are dated now. A scan that found none proves nothing.
+            if scanStartedWarm and ownedCount > 0 and store then
+                store:CheckOldMarks()
             end
 
             -- End batch mode on CatalogStore (fires single OWNERSHIP_UPDATED + CATALOG_ITEM_UPDATED)
