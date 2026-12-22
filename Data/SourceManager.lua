@@ -944,7 +944,7 @@ function SourceManager:GetVendorSources(itemID)
     end
     -- The vendors this character can use come first, so the first vendor named is never a twin for the other
     -- faction while its own is listed.
-    local CanUse = HA.VendorFilter.CanUseVendor
+    local CanUse = HA.VendorPredicates.CanUseVendor
     for pass = 1, 2 do
         for _, vendor in ipairs(vendors) do
             if CanUse(vendor) == (pass == 1) then
@@ -972,7 +972,7 @@ end
 function SourceManager:IsOtherFactionOnly(itemID)
     local sources = self:GetAllSources(itemID)
     if not sources[1] then return false end
-    local CanUse = HA.VendorFilter.CanUseVendor
+    local CanUse = HA.VendorPredicates.CanUseVendor
     for _, source in ipairs(sources) do
         local vendor = source.type == "vendor" and source.data and source.data.vendor
         if not vendor or CanUse(vendor) then return false end

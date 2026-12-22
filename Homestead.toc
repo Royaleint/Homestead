@@ -35,6 +35,9 @@ Core\PerformanceTrace.lua
 Core\core.lua
 Core\events.lua
 
+# Pure Helpers (loaded before Data)
+Utils\VendorPredicates.lua
+
 # Data Classes
 Data\VendorIdentity.lua
 Data\VendorPortraits.lua
