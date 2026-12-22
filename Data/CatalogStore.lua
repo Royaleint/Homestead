@@ -7,7 +7,8 @@
     All writes go through this module. Read API provides cache-only and fresh paths.
 
     catalogItems is the canonical ownership store.
-    Saved isOwned only moves false -> true; ClearAll (/hs clearcache) is the one reset.
+    Saved isOwned only moves false -> true, with two exceptions: ClearAll (/hs clearcache) resets every
+    mark, and CheckOldMarks removes marks older versions saved that the game does not report.
 
     Event contract:
       _save()            — internal table merge, NEVER fires events
@@ -52,7 +53,7 @@ local itemIDToRoom = {}     -- forward index: itemID -> roomRecordID
 -- Enum.HousingCatalogEntryType.Room. A literal, like the existing `1` at the
 -- decor call sites: the Enum table is not read at file scope.
 local ENTRY_TYPE_ROOM = 2
-local ownedCount = 0        -- cached count of owned items (raised by SetOwned, reset only by ClearAll)
+local ownedCount = 0        -- cached count of owned items (raised by SetOwned, lowered by CheckOldMarks, reset by ClearAll)
 -- nesting depth for BeginBatch/EndBatch, not a boolean. Two
 -- independent callers can hold a batch open at once (CatalogScanner's scan
 -- and ProfessionOverlay's reconcile pass, Overlay/ProfessionOverlay.lua:334-357)
@@ -379,7 +380,8 @@ end
 -- firstAcquisitionBonus is display-only (a tooltip favor line) and is 0 for both
 -- owned items AND new décor that carry no favor — it is NOT an ownership signal.
 -- These count fields are stale-0 cold (before storage data loads), so a cold
--- "false" is only stale; no caller clears saved ownership on a false. nil-safe.
+-- "false" is only stale. Only CheckOldMarks clears saved ownership on a false,
+-- after a warm scan and only for marks from older versions. nil-safe.
 function CatalogStore:ComputeOwnedFromInfo(info)
     return (info and ((info.totalNumStored or 0) + (info.remainingRedeemable or 0) + (info.totalNumPlaced or 0)) > 0) or false
 end
@@ -907,25 +909,70 @@ end
 -- Maintenance
 -------------------------------------------------------------------------------
 
--- Clear all ownership data. The only path from collected back to not
--- collected, reached only from the player's /hs clearcache. Names, sources,
--- requirements and decor IDs the static map lacks stay; a record left with
--- nothing in it is removed. The decor indexes need no rebuild: the stripped
--- decor IDs are exactly the static ones.
+-- Takes the collected mark off one saved record. Names, sources, requirements
+-- and decor IDs the static map lacks stay; an emptied record is removed.
+local function ClearMark(itemID, record)
+    local staticMapping = HA.DecorMapping
+    record.isOwned = nil
+    record.firstSeen = nil
+    record.lastSeen = nil
+    if record.decorID and staticMapping and staticMapping[record.decorID] == itemID then
+        record.decorID = nil
+    end
+    if next(record) == nil then
+        ci[itemID] = nil
+    end
+end
+
+-- Older versions could save a mark for decor that was never collected. No mark
+-- dated before this moment came from a version that reads ownership correctly.
+local FIRST_TRUSTED_MARK = 1781666870
+
+-- Checks each visible mark no correct version has confirmed against the game:
+-- kept and dated now when the game reports it, removed when it does not. The
+-- scanner calls it once a warm scan has dated everything it found, so few are
+-- left. Marks dated since then are never touched.
+function CatalogStore:CheckOldMarks()
+    if not ci then return end
+    local old = {}
+    for itemID, record in pairs(ci) do
+        if record.isOwned and not excludedDecorItems[itemID]
+                and (type(record.lastSeen) ~= "number" or record.lastSeen < FIRST_TRUSTED_MARK) then
+            old[#old + 1] = itemID
+            if #old == ACQUIRE_READ_CAP then break end
+        end
+    end
+    if #old == 0 then return end
+
+    self:BeginBatch()
+    local ok, err = pcall(function()
+        for _, itemID in ipairs(old) do
+            local _, info = WalkEntries(self, itemID, true)
+            if self:ComputeOwnedFromInfo(info) then
+                self:SetOwned(itemID, info.name, nil)
+            else
+                ClearMark(itemID, ci[itemID])
+                ownedCount = ownedCount - 1
+                negativeGeneration = negativeGeneration + 1
+                NoteChanged(itemID)
+                batchOwnershipChanged = true
+            end
+        end
+    end)
+    self:EndBatch()
+    if not ok then
+        _G.geterrorhandler()(err)
+    end
+end
+
+-- Clear all ownership data, reached only from the player's /hs clearcache.
+-- ClearMark keeps each record's other fields. The decor indexes need no
+-- rebuild: the decor IDs it strips are exactly the static ones.
 function CatalogStore:ClearAll()
     -- Clear catalogItems ownership flags (in place: ci is the saved table)
     if ci then
-        local staticMapping = HA.DecorMapping
         for itemID, record in pairs(ci) do
-            record.isOwned = nil
-            record.firstSeen = nil
-            record.lastSeen = nil
-            if record.decorID and staticMapping and staticMapping[record.decorID] == itemID then
-                record.decorID = nil
-            end
-            if next(record) == nil then
-                ci[itemID] = nil
-            end
+            ClearMark(itemID, record)
         end
     end
 
@@ -1046,7 +1093,7 @@ end
 -- read, and never a decorID: a room recordID must never enter the decor
 -- indexes, where it would collide with an unrelated real decorID (see
 -- Overlay/Tooltips.lua's entryType gate). Never erases; saved ownership only
--- moves to owned (ClearAll aside).
+-- moves to owned (ClearAll and CheckOldMarks aside).
 function CatalogStore:ProbeByRoomID(roomID)
     if not roomID then return nil end
     local CHC = _G.C_HousingCatalog
