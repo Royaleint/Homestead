@@ -931,7 +931,7 @@ function VendorData:GetPreferredLocation(vendor)
     for _ = 1, 12 do
         if not mapID then break end
         local location = self:GetLocationForMap(vendor, mapID)
-        if location and HA.VendorFilter.CanAccessVendor(location) then return location, true end
+        if location and HA.VendorPredicates.CanAccessVendor(location) then return location, true end
         mapID = HA.MapPinProvider and HA.MapPinProvider:GetParentMapID(mapID)
     end
     return rows[1]
@@ -1058,7 +1058,7 @@ end
 function VendorData:GetUsableSpot(vendor)
     local otherMapID = vendor and self:GetOtherPosition(vendor)
     if not otherMapID or otherMapID ~= vendor.mapID then return vendor end
-    local CanUsePosition = HA.VendorFilter.CanUseVendorPosition
+    local CanUsePosition = HA.VendorPredicates.CanUseVendorPosition
     local here, there = CanUsePosition(vendor, false), CanUsePosition(vendor, true)
     local wantOther
     if here == there then wantOther = vendor.isAltPosition else wantOther = there end
@@ -1165,7 +1165,7 @@ end
 -- True when any shipped row for this NPC (after alias resolution) is hidden on
 -- this build. Scanned vendor records carry no retired or unreleased flag, so
 -- anything built from a scan has to be judged by the shipped row instead.
--- VendorFilter loads after this file, so it is looked up at call time.
+-- VendorPredicates loads before this file so Data/ has no upward dependency on UI/.
 local function IsShippedRowHidden(filter, id)
     local identity = HA.VendorIdentity and HA.VendorIdentity:GetVendor(id)
     local endeavor = HA.EndeavorsData and HA.EndeavorsData.Vendors and HA.EndeavorsData.Vendors[id]
@@ -1175,7 +1175,7 @@ local function IsShippedRowHidden(filter, id)
 end
 
 function VendorData:IsVendorHiddenByNpcID(npcID)
-    local filter = HA.VendorFilter
+    local filter = HA.VendorPredicates
     if not filter or not npcID then return false end
     if IsShippedRowHidden(filter, npcID) then return true end
     local canonicalID = self:ResolveAlias(npcID)
@@ -1357,7 +1357,7 @@ function VendorData:GetClosestVendorForItem(itemID)
 
     -- Only vendors this character can use, when it can use any: a vendor with a twin for the other faction is
     -- named, not its twin.
-    local CanUse = HA.VendorFilter.CanUseVendor
+    local CanUse = HA.VendorPredicates.CanUseVendor
     local first
     for _, vendor in ipairs(vendorList) do
         if CanUse(vendor) then first = vendor break end
@@ -1378,7 +1378,7 @@ function VendorData:GetClosestVendorForItem(itemID)
     -- distance alone.
     local closestVendor, closestIsSecondPosition, closestDistance = nil, false, math.huge
     local ancestorVendor
-    local CanUsePosition = HA.VendorFilter.CanUseVendorPosition
+    local CanUsePosition = HA.VendorPredicates.CanUseVendorPosition
 
     for _, vendor in ipairs(vendorList) do repeat
         if ownOnly and not CanUse(vendor) then break end
