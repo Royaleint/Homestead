@@ -22,17 +22,21 @@ local OVERLAY_CONFIG = Constants.Overlay or {
 
 local MAX_SCAN_DEPTH = 8
 local SCAN_DEBOUNCE_SECONDS = 0.05
+local VAULT_POLL_INTERVAL = 0.2
 
 -- Weak-keyed tables so Homestead tracks Locker frames without mutating them
 -- or keeping pooled/collected frames alive.
 local hookedRoots = setmetatable({}, { __mode = "k" })
 local hookedButtons = setmetatable({}, { __mode = "k" })
 local hookedScrollFrames = setmetatable({}, { __mode = "k" })
+local hookedTabButtons = setmetatable({}, { __mode = "k" })
 local trackedButtons = setmetatable({}, { __mode = "k" })
 local buttonRootKind = setmetatable({}, { __mode = "k" })
+local lastButtonLink = setmetatable({}, { __mode = "k" })
+local seenFrames = setmetatable({}, { __mode = "k" })
+local vaultWatchers = setmetatable({}, { __mode = "k" })
 
--- Reused scratch tables (cleared synchronously per scan / overwritten per call).
-local seenFrames = {}
+-- Reused scratch table (all fields overwritten synchronously per call).
 local homestoneOptionsScratch = {}
 
 local isHooked = false
@@ -143,12 +147,29 @@ local function GetLockerButtonContextAndLink(button, rootKind)
 end
 
 local function ClearLockerButton(button)
-    if not button or not Overlay or not Overlay.GetOverlay or not Overlay.ClearHomestoneTextures then
+    if not button or IsForbiddenFrame(button) then
+        return
+    end
+    lastButtonLink[button] = nil
+    if not Overlay or not Overlay.GetOverlay or not Overlay.ClearHomestoneTextures then
         return
     end
     local overlay = Overlay:GetOverlay(button)
     if overlay then
         Overlay:ClearHomestoneTextures(overlay)
+    end
+end
+
+local function SyncOverlayFrameLevel(button, overlay)
+    if not button or not overlay then return end
+    if type(button.GetFrameLevel) ~= "function"
+            or type(overlay.GetFrameLevel) ~= "function"
+            or type(overlay.SetFrameLevel) ~= "function" then
+        return
+    end
+    local targetLevel = (button:GetFrameLevel() or 0) + (OVERLAY_CONFIG.LEVEL_OFFSET or 10)
+    if overlay:GetFrameLevel() ~= targetLevel then
+        overlay:SetFrameLevel(targetLevel)
     end
 end
 
@@ -185,27 +206,38 @@ local function UpdateLockerButton(button)
         return
     end
 
+    lastButtonLink[button] = itemLink
+
     local itemID = C_Item and C_Item.GetItemInfoInstant and C_Item.GetItemInfoInstant(itemLink)
     if not itemID or not CatalogStore:IsDecorItem(itemLink) then
-        ClearLockerButton(button)
+        local existing = Overlay and Overlay.GetOverlay and Overlay:GetOverlay(button)
+        if existing and Overlay.ClearHomestoneTextures then
+            Overlay:ClearHomestoneTextures(existing)
+        end
         return
     end
 
     local status = SourceManager:GetInventoryItemStatus(itemID)
     if not status then
-        ClearLockerButton(button)
+        local existing = Overlay and Overlay.GetOverlay and Overlay:GetOverlay(button)
+        if existing and Overlay.ClearHomestoneTextures then
+            Overlay:ClearHomestoneTextures(existing)
+        end
         return
     end
 
+    -- Lazily create the Homestead-owned child overlay only when a decor marker
+    -- is actually shown. Pass no updateFunc so Overlay:RefreshAll does not
+    -- duplicate RefreshLockerOverlays or run visibility checks while closed.
     local overlay = Overlay and Overlay.GetOverlay and Overlay:GetOverlay(button)
     if not overlay and Overlay and Overlay.CreateOverlay then
-        overlay = Overlay:CreateOverlay(button, function()
-            UpdateLockerButton(button)
-        end)
+        overlay = Overlay:CreateOverlay(button)
     end
     if not overlay then
         return
     end
+
+    SyncOverlayFrameLevel(button, overlay)
 
     -- Reuse the scratch table in place; both fields are always overwritten
     -- below so neither can carry a stale value from a previous item.
@@ -235,12 +267,6 @@ local function HookItemButton(button, rootKind)
         trackedButtons[button] = true
         buttonRootKind[button] = rootKind
 
-        if Overlay and Overlay.CreateOverlay then
-            Overlay:CreateOverlay(button, function()
-                UpdateLockerButton(button)
-            end)
-        end
-
         if type(button.HookScript) == "function" then
             button:HookScript("OnShow", function(self)
                 UpdateLockerButton(self)
@@ -256,7 +282,23 @@ local function HookItemButton(button, rootKind)
     UpdateLockerButton(button)
 end
 
-local function ScanNode(node, rootKind, depth)
+local ScanNode  -- forward declaration
+
+local function ScanChildren(rootKind, depth, ...)
+    local childCount = select("#", ...)
+    for i = 1, childCount do
+        local child = select(i, ...)
+        if child and not IsForbiddenFrame(child) then
+            if IsLockerItemButton(child) then
+                HookItemButton(child, rootKind)
+            else
+                ScanNode(child, rootKind, depth)
+            end
+        end
+    end
+end
+
+ScanNode = function(node, rootKind, depth)
     if not node or depth > MAX_SCAN_DEPTH or IsForbiddenFrame(node) or seenFrames[node] then
         return
     end
@@ -279,18 +321,25 @@ local function ScanNode(node, rootKind, depth)
         end
     end
 
-    if type(node.GetChildren) ~= "function" then
-        return
+    if type(node.GetChildren) == "function" then
+        ScanChildren(rootKind, depth + 1, node:GetChildren())
     end
+end
 
-    local childCount = select("#", node:GetChildren())
-    for i = 1, childCount do
-        local child = select(i, node:GetChildren())
+local function HookTabButtons(rootKind, ...)
+    if rootKind ~= "bank" then return end
+    local count = select("#", ...)
+    for i = 1, count do
+        local child = select(i, ...)
         if child and not IsForbiddenFrame(child) then
-            if IsLockerItemButton(child) then
-                HookItemButton(child, rootKind)
-            else
-                ScanNode(child, rootKind, depth + 1)
+            if not hookedTabButtons[child]
+                    and type(child.HasScript) == "function"
+                    and child:HasScript("OnClick")
+                    and type(child.HookScript) == "function" then
+                hookedTabButtons[child] = true
+                child:HookScript("OnClick", function()
+                    ScheduleScan()
+                end)
             end
         end
     end
@@ -300,8 +349,13 @@ local function ScanLockerRoot(rootFrame, rootKind)
     if not IsRootShown(rootFrame) then
         return
     end
+    if rootKind == "bank" and rootFrame.tabSystem and not IsForbiddenFrame(rootFrame.tabSystem)
+            and type(rootFrame.tabSystem.GetChildren) == "function" then
+        HookTabButtons(rootKind, rootFrame.tabSystem:GetChildren())
+    end
     wipe(seenFrames)
     ScanNode(rootFrame, rootKind, 0)
+    wipe(seenFrames)
 end
 
 local function ScanVisibleLockerFrames()
@@ -327,20 +381,41 @@ end
 -- Refresh & Event Wiring
 -------------------------------------------------------------------------------
 
-local function RefreshVisibleLockerButtons()
-    for button in pairs(trackedButtons) do
-        if not IsForbiddenFrame(button) then
-            UpdateLockerButton(button)
+-- Locker's VaultView reuses visible cells in place when switching tabs or
+-- cached characters without hiding/showing them or firing bag events. This
+-- Homestead-owned child runs OnUpdate only while its parent Locker window is
+-- shown (zero CPU when closed) and repaints only cells whose hyperlink changed.
+local function EnsureVaultWatcher(rootFrame, rootKind)
+    if vaultWatchers[rootFrame] then return end
+    local watcher = CreateFrame("Frame", nil, rootFrame)
+    if not watcher then return end
+    vaultWatchers[rootFrame] = watcher
+    local elapsedAcc = 0
+    watcher:SetScript("OnUpdate", function(_, elapsed)
+        elapsedAcc = elapsedAcc + (elapsed or 0)
+        if elapsedAcc < VAULT_POLL_INTERVAL then return end
+        elapsedAcc = 0
+        if not IsRootShown(rootFrame) then return end
+        for button in pairs(trackedButtons) do
+            if buttonRootKind[button] == rootKind
+                    and not IsForbiddenFrame(button)
+                    and not IsLiveContainerButton(button) then
+                if type(button.IsVisible) ~= "function" or button:IsVisible() then
+                    local link = type(button.hyperlink) == "string" and button.hyperlink or nil
+                    if link ~= lastButtonLink[button] then
+                        UpdateLockerButton(button)
+                    end
+                end
+            end
         end
-    end
-    ScanVisibleLockerFrames()
+    end)
 end
 
 local function RefreshLockerOverlays()
     if not isHooked or not IsAnyLockerVisible() then
         return
     end
-    HA.PerformanceTrace:Measure("external_bag_refresh", "locker", RefreshVisibleLockerButtons)
+    HA.PerformanceTrace:Measure("external_bag_refresh", "locker", ScanVisibleLockerFrames)
 end
 
 local function OnBagUpdate()
@@ -354,26 +429,29 @@ end
 -- Initialization
 -------------------------------------------------------------------------------
 
-local function HookLockerRoot(rootFrame)
+local function HookLockerRoot(rootFrame, rootKind)
     if not rootFrame or IsForbiddenFrame(rootFrame) then
-        return false
+        return false, false
     end
+    local newlyHooked = false
     if not hookedRoots[rootFrame] then
         hookedRoots[rootFrame] = true
+        newlyHooked = true
         if type(rootFrame.HookScript) == "function" then
             rootFrame:HookScript("OnShow", function()
                 ScheduleScan()
             end)
         end
+        EnsureVaultWatcher(rootFrame, rootKind)
     end
-    return true
+    return true, newlyHooked
 end
 
 local function HookIntegration()
-    local bagsHooked = HookLockerRoot(_G.LockerFrame)
-    local bankHooked = HookLockerRoot(_G.LockerBankFrame)
+    local hasBags, newBags = HookLockerRoot(_G.LockerFrame, "bags")
+    local hasBank, newBank = HookLockerRoot(_G.LockerBankFrame, "bank")
 
-    if (bagsHooked or bankHooked) and not isHooked then
+    if (hasBags or hasBank) and not isHooked then
         if Events and Events.RegisterCallback then
             Events:RegisterCallback("bags", OnBagUpdate)
         end
@@ -381,15 +459,16 @@ local function HookIntegration()
             Overlay:RegisterExternalRefresher("locker", RefreshLockerOverlays)
         end
         isHooked = true
-        if IsAnyLockerVisible() then
-            ScheduleScan()
-        end
         if HA.Addon then
             HA.Addon:Debug("Locker overlay integration initialized")
         end
     end
 
-    return bagsHooked and bankHooked
+    if (newBags and IsRootShown(_G.LockerFrame)) or (newBank and IsRootShown(_G.LockerBankFrame)) then
+        ScheduleScan()
+    end
+
+    return hasBags and hasBank
 end
 
 local function Initialize()

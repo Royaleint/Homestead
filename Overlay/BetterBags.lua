@@ -83,8 +83,12 @@ local function IsBankContext(bagID)
     return false
 end
 
+local function IsForbiddenFrame(frame)
+    return frame and type(frame.IsForbidden) == "function" and frame:IsForbidden() == true
+end
+
 local function ClearIcon(decoration)
-    if not decoration then return end
+    if not decoration or IsForbiddenFrame(decoration) then return end
     if not Overlay or not Overlay.ClearHomestoneTextures then
         return
     end
@@ -114,7 +118,7 @@ end
 -------------------------------------------------------------------------------
 
 local function OnItemUpdated(_, item, decoration)
-    if not item or not decoration then return end
+    if not item or not decoration or IsForbiddenFrame(decoration) then return end
 
     if not HA.Addon or not HA.Addon.db or not HA.Addon.db.profile then
         ClearIcon(decoration)
@@ -194,6 +198,7 @@ local function OnItemUpdated(_, item, decoration)
 end
 
 local function OnItemClearing(_, _, decoration)
+    if not decoration or IsForbiddenFrame(decoration) then return end
     ClearIcon(decoration)
 end
 
