@@ -1,6 +1,6 @@
 --[[
     Homestead - AchievementSources
-    Generated: 2026-11-22 02:55:36
+    Generated: 2026-12-06 15:45:13
     Total entries: 199
 
     Achievement source data for housing decor items.
@@ -301,6 +301,8 @@ local CATEGORY_EXPANSION = {
     -- Dragonflight
     ["Dragonflight"]     = "Dragonflight",
     ["Dragon Isles"]     = "Dragonflight",
+    -- Shadowlands
+    ["Shadowlands"]      = "Shadowlands",
     -- Battle for Azeroth
     ["Battle for Azeroth"] = "Battle for Azeroth",
     ["War Effort"]       = "Battle for Azeroth",
@@ -322,7 +324,7 @@ local CATEGORY_EXPANSION = {
 
 -- Expansion display order (single source of truth for sort and debug output)
 local EXPANSION_ORDER = {
-    "The War Within", "Midnight", "Dragonflight",
+    "The War Within", "Midnight", "Dragonflight", "Shadowlands",
     "Battle for Azeroth", "Legion", "Wrath of the Lich King",
     "Cross-expansion",
 }
@@ -340,18 +342,24 @@ end
 HA.AchievementSources = sourceData
 
 -------------------------------------------------------------------------------
--- Reverse Index: achievementID -> list of itemIDs (built once at load time)
+-- Reverse Index: achievementID -> list of itemIDs (built on first use)
 -------------------------------------------------------------------------------
 
-local achievementToItems = {}
+local achievementToItems
 
-for itemID, data in pairs(sourceData) do
-    local achID = data.achievementID
-    if not achievementToItems[achID] then
-        achievementToItems[achID] = {}
+local function AchievementIndex()
+    if not achievementToItems then
+        achievementToItems = {}
+        for itemID, data in pairs(sourceData) do
+            local achID = data.achievementID
+            if not achievementToItems[achID] then
+                achievementToItems[achID] = {}
+            end
+            local list = achievementToItems[achID]
+            list[#list + 1] = itemID
+        end
     end
-    local list = achievementToItems[achID]
-    list[#list + 1] = itemID
+    return achievementToItems
 end
 
 -------------------------------------------------------------------------------
@@ -375,7 +383,7 @@ end
 
 --- Get all items from a specific achievement
 function AchievementSources:GetItemsForAchievement(achievementID)
-    return achievementToItems[achievementID] or {}
+    return AchievementIndex()[achievementID] or {}
 end
 
 --- Get all items from a specific expansion (derived from category)
@@ -428,7 +436,7 @@ end
 --- Get uncompleted achievements (sorted by expansion, then name)
 function AchievementSources:GetUncompletedAchievements()
     local uncompleted = {}
-    for achievementID, itemIDs in pairs(achievementToItems) do
+    for achievementID, itemIDs in pairs(AchievementIndex()) do
         if not self:IsAchievementCompleted(achievementID) then
             -- Look up metadata from the first item in this achievement
             local data = sourceData[itemIDs[1]]

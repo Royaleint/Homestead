@@ -1,18 +1,14 @@
--- Search: the header box's words, looked up in the side panel's search engine (HA.SearchProvider), as one list:
--- vendors, then decor by source, in the engine's order. No page matches text itself. Typing searches DELAY after
--- the last key and Enter at once; the first search is one history step, more typing searches in place, and
--- clearing the box goes Back. A Browser that searched gives the engine's index back when it hides.
+-- Search and suggestions share results. Release the index when the Hub hides.
 local _, HA = ...
 
 local B, L = HA.DecorBrowser, HA.L
 local S, W, D, CG, Facts = B.Style, B.Widgets, B.Data, B.CanGet, B.Facts
 local LO = S.layout
 
-local DELAY = 0.3
-local OPTIONS = { includeItemResults = true, anyFaction = true }
+local OPTIONS = { includeItemResults = true, anyFaction = true, listed = D.IsListedVendor }
 
 local Page = {}
-local host, list, empty, results, rev, timer
+local host, list, empty, results, rev, suggest, closedAt
 local query, active, searched, fill = "", false, false, false
 
 local function Engine()
@@ -26,9 +22,8 @@ local function Run()
     results, rev, searched = E:Search(query, OPTIONS), E:GetRevision(), true
 end
 
-local function Stop()
-    if timer then timer:Cancel() end
-    timer = nil
+local function Hidden(r)
+    return CG.FilteredBy(r.vendor and { vendor = r.vendor } or r.itemID)
 end
 
 local function ItemRow(r)
@@ -38,14 +33,14 @@ local function ItemRow(r)
     local state, arg = B.ItemState(id)
     return { kind = "row", itemID = id, name = r.itemName, quality = info and info.quality or C_Item.GetItemQualityByID(id),
         icon = D.ItemIcon(id), state = state, arg = arg,
-        line2 = HA.FormatSourceLine({ type = r.sourceType, data = r.sourceData }),
+        line2 = HA.FormatSourceLine({ type = r.sourceType, data = HA.SearchProvider.SourceOf(r) }),
         onClick = function(button)
             if button == "RightButton" and B.OpenInCatalog(id) then return end
             B.Go({ kind = "item", id = id })
         end }
 end
 
--- The first vendor row a draw describes may ask for the vendor counts again, as a list's first build does.
+-- Only the first vendor per draw can refresh counts.
 local function VendorRow(r)
     local d = B.VendorRow(r.vendor, fill)
     fill = false
@@ -56,8 +51,7 @@ local function VendorRow(r)
     return d
 end
 
--- A row is described when it first draws, so a search asks the client nothing for the rows off screen. An item
--- row's right-click opens the Housing Dashboard, as a Catalog tile's does.
+-- Describe visible rows on demand. Right-click opens the Housing Dashboard.
 local rowKind = {
     frameType = "Button",
     build = W.BuildRow,
@@ -75,14 +69,14 @@ local function Extent(d)
     return W.RowHeight()
 end
 
--- Every result is listed or, under the Hide toggle, counted in the footer.
+-- Count hidden results in the footer.
 local function Draw(keep)
     local data, group, seen = {}, nil, {}
     fill = true
-    local hidden = { kind = "foot", hidden = 0, collected = 0, faction = 0, onShow = B.ShowHidden }
+    local hidden = { kind = "foot", hidden = 0, collected = 0, faction = 0, locked = 0, onShow = B.ShowHidden }
     for _, r in ipairs(results) do
         local v = r.vendor
-        local why = B.State.hideNA and CG.HiddenBy(v and { vendor = v } or r.itemID)
+        local why = Hidden(r)
         if why then
             hidden.hidden = hidden.hidden + 1
             hidden[why] = hidden[why] + 1
@@ -91,10 +85,10 @@ local function Draw(keep)
                 seen[label] = (seen[label] or 0) + 1
             end
         else
-            local t = v and "vendor" or r.sourceType
+            local t = v and "vendor" or r.section or r.sourceType
             if t ~= group then
                 group = t
-                data[#data + 1] = { kind = "header", text = S.sourceLabel[t .. "s"] or S.sourceLabel[t] }
+                data[#data + 1] = { kind = "header", text = S.sourceLabel[t .. "s"] or S.sourceLabel[t] or L["Decor (search)"] }
             end
             data[#data + 1] = { kind = "row", r = r }
         end
@@ -105,57 +99,57 @@ local function Draw(keep)
     if data[1] then
         if note then data[#data + 1] = note end
         empty:Hide()
-        list:SetData(data, keep)
     else
         local text = L["Nothing matches your search."]
         empty:Set("noResults", { title = L["No results"], text = note and text .. " " .. W.FooterText(note) or text,
             onShow = note and B.ShowHidden })
     end
+    list:SetData(data, keep)
 end
 
--- Back to where the search was started from; the Overview when there is nowhere to go back to.
-local function Leave()
-    if not B.Back() then B.GoTop({ kind = "overview" }) end
-end
-
--- Enter, and the typing delay's end.
 function B.SearchNow(text)
-    Stop()
-    if not text:match("%S") then return end
-    if not active then
-        B.Go({ kind = "search", seed = { search = text } })
-        return
-    end
-    query = text
-    Run()
-    Draw(false)
+    B.Go({ kind = "search", key = text, seed = { search = text } })
+end
+
+-- A pick is a history step even over another vendor's card; the box keeps its words.
+local function Pick(r, text)
+    B.Go(r.vendor and { kind = "vendor", id = r.vendor.npcID, list = { kind = "allVendors" }, step = true }
+        or { kind = "item", id = r.itemID })
+    B.Window.SetSearch(text)
+end
+
+-- Attached on first use, so Enter and Escape are the list's from then on.
+local function Attached()
+    suggest = suggest or HA.SearchSuggest.Attach(B.Window.search, {
+        options = OPTIONS, keep = function(r) return not Hidden(r) end, pick = Pick, showAll = B.SearchNow,
+        searched = function() searched = true end,
+    })
+    return suggest
+end
+
+function B.RefreshSearch()
+    if suggest and suggest.frame:IsShown() then suggest:Refresh() end
 end
 
 function B.SearchTyped(text)
-    Stop()
-    if text:match("%S") then
-        timer = C_Timer.NewTimer(DELAY, function()
-            timer = nil
-            B.SearchNow(B.Window.search:GetText())
-        end)
-    elseif active then
-        Leave()
-    end
+    Attached():Typed(text)
 end
 
 function B.SearchFocus()
     Engine():PreWarm()
+    if not suggest then Attached():Typed(B.Window.search:GetText()) end
 end
 
 function Page:Closed()
-    Stop()
     if searched then
-        searched = false
+        -- Alt+Z returns via Refresh. Save the offset before replacing the provider.
+        closedAt = active and list.box:GetDerivedScrollOffset() or nil
+        results, rev, searched = nil, nil, false
+        if list then list:SetData({}) end
         HA.SearchProvider:Invalidate()
     end
 end
 
--- The list is built the first time the page shows: a Browser that never searches builds none of it.
 function Page:Build(parent)
     host = parent
 end
@@ -173,10 +167,10 @@ local function BuildList()
     empty = W.NewEmptyState(holder)
 end
 
--- A forward Show searches the seed, which the box already holds; Back gives saved, and the box its words again.
+-- Back restores the query and scroll position.
 function Page:Show(route, saved)
     if not list then BuildList() end
-    active = true
+    active, closedAt = true, nil
     query = saved and saved.query or route.seed.search
     if saved then B.Window.SetSearch(query) end
     Run()
@@ -193,15 +187,25 @@ function Page:Hide()
     B.HideTooltip()
 end
 
--- Any refresh but a repaint searches again: a name that arrived or a moved index can change the results.
+-- Reuse results for these redraws while the index revision holds.
+local SAME = { ["return"] = true, zone = true, layout = true, hide = true, hideLocked = true, stats = true, wallet = true }
+
 function Page:Refresh(reason)
-    if not results then return end
+    if not results then
+        if reason ~= "return" or not closedAt then return end
+        active = true
+        Run()
+        Draw(false)
+        list.box:ScrollToOffset(closedAt, true)
+        closedAt = nil
+        return
+    end
     active = true
     if rev == Engine():GetRevision() then
         if reason == "paint" then
             W.RepaintRows(list)
             return
-        elseif reason == "return" then
+        elseif SAME[reason] then
             Draw(true)
             return
         end

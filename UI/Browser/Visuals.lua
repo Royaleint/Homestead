@@ -1,4 +1,4 @@
--- Visual helpers: frame chrome and icon greying.
+-- Frame chrome and state markers.
 local _, HA = ...
 
 local B = HA.DecorBrowser
@@ -74,7 +74,6 @@ function Chrome.Header(frame, rect, height)
     return { line = line, shadow = shadow }
 end
 
--- A state's mark on a texture: the glyph's first atlas the client has, tinted, else a colour square.
 local Marker = {}
 Vis.Marker = Marker
 
@@ -95,10 +94,15 @@ function Marker.Set(tex, glyph, c)
     tex:SetShown(glyph ~= nil)
     if not glyph then return end
     local atlas = Atlas(glyph)
-    if atlas then
+    if atlas or glyph == "stop" then
         local native = S.glyph[glyph].native
         local k = native and S.color.body or c
-        tex:SetAtlas(atlas)
+        if atlas then
+            tex:SetAtlas(atlas)
+        else
+            tex:SetTexture([[Interface\Buttons\UI-GroupLoot-Pass-Up]])
+            tex:SetTexCoord(0, 1, 0, 1)
+        end
         tex:SetDesaturated(not native)
         tex:SetVertexColor(k[1], k[2], k[3], 1)
     else
@@ -108,7 +112,7 @@ function Marker.Set(tex, glyph, c)
     end
 end
 
--- The same mark inline in a line of text, tinted as Set tints it; nil when the client has none of its atlases.
+-- Inline atlas mark, if available.
 function Marker.Markup(glyph, c, size)
     local atlas = Atlas(glyph)
     if not atlas then return nil end

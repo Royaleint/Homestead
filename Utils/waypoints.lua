@@ -194,16 +194,7 @@ local function StartArrivalCheck()
 
     arrivalCheckTimer = C_Timer.NewTicker(checkInterval, function()
         if CheckArrival() then
-            -- Player has arrived
-            local title = currentWaypoint and currentWaypoint.title or "destination"
-
-            if defaults.autoRemoveOnArrival then
-                Waypoints:Clear()
-            end
-
-            if HA.Addon and defaults.announceWaypoint then
-                HA.Addon:Print("Arrived at", title)
-            end
+            Waypoints:Arrive()
         elseif not currentWaypoint then
             -- Waypoint was cleared externally
             StopArrivalCheck()
@@ -358,7 +349,24 @@ function Waypoints:Set(mapID, x, y, options)
         ShowWaypointFailure(nativeFailureReason)
     end
 
-    return success
+    if not success then
+        return false, nativeFailureReason
+    end
+    return true
+end
+
+-- The player reached the current waypoint (walked up, or opened the tracked
+-- vendor's shop). name overrides the waypoint title in the chat line.
+function Waypoints:Arrive(name)
+    local title = name or (currentWaypoint and currentWaypoint.title) or "destination"
+
+    if defaults.autoRemoveOnArrival then
+        self:Clear()
+    end
+
+    if HA.Addon and defaults.announceWaypoint then
+        HA.Addon:Print("Arrived at", title)
+    end
 end
 
 -- Clear current waypoint

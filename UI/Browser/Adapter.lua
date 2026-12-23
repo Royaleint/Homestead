@@ -63,16 +63,16 @@ function D.IsListedVendor(vendor)
     return HA.BadgeCalculation:IsListedVendor(vendor)
 end
 
--- Vendor tables only, one per vendor key, rebuilt after each InvalidateMemos.
+-- Per vendor key, the row GetUsableSpot hands out.
 function D.ListedVendors()
     if listed then return listed end
     listed = {}
-    local seen = {}
-    for _, v in ipairs(HA.VendorData:GetAllVendors(true)) do
+    local seen, VD = {}, HA.VendorData
+    for _, v in ipairs(VD:GetAllVendors(true)) do
         local key = D.IsListedVendor(v) and B.Facts.SourceKey("vendors", v)
         if key and not seen[key] then
             seen[key] = true
-            listed[#listed + 1] = v
+            listed[#listed + 1] = VD:GetUsableSpot(v)
         end
     end
     return listed
@@ -245,12 +245,11 @@ end
 -- A cost as text, with the cost's status when the resolver gave one apart from it. A cost with several payment
 -- options lists them all as the tooltip does, each option's short parts in red.
 function D.PriceOf(cost, status)
-    if not cost then return status and HA.VendorData:FormatCost(nil, status) or nil end
-    if cost.alternatives and cost.alternatives[1] then
+    if not cost then return nil end
+    if (cost.alternatives and cost.alternatives[1]) or B.CanGet.IsShort(cost) then
         return HA.VendorData:FormatCost(cost, status, ShortParts)
     end
-    if not B.CanGet.IsShort(cost) then return HA.VendorData:FormatCost(cost, status) end
-    return (ShortParts(cost))
+    return HA.VendorData:FormatCost(cost, status)
 end
 
 function D.Price(itemID, vendor)
@@ -274,8 +273,8 @@ function D.RoomID(itemID)
 end
 
 function D.RecordID(itemID, info)
-    local entry = info and info.entryID
-    if type(entry) == "table" and entry.recordID and not D.RoomID(itemID) then return entry.recordID end
+    local recordID = info and info.recordID
+    if recordID and not D.RoomID(itemID) then return recordID end
     local store = HA.CatalogStore
     return store.GetDecorIDFromItemID and store:GetDecorIDFromItemID(itemID) or nil
 end
@@ -309,16 +308,19 @@ function D.VendorNote(vendor)
     return vendor.notes, vendor.notes ~= nil
 end
 
--- list of { text, met, req, plain }, met true / false / nil (cannot tell). A promotion is not the player's to
--- meet: plain, its text alone, as the tooltip words it.
-function D.Requirements(itemID, npcID)
-    local SM = HA.SourceManager
-    local out = {}
-    for _, req in ipairs(SM:GetRequirements(itemID, npcID) or {}) do
+-- Promotions are instructions, with no requirement for the player to meet.
+function D.Requirements(itemID, npcID, all)
+    local SM, out = HA.SourceManager, {}
+    local reqs, names
+    if all then reqs, names = SM:GetDisplayRequirements(itemID, SM:GetAllSources(itemID))
+    else reqs = SM:GetRequirements(itemID, npcID) end
+    for i, req in ipairs(reqs or {}) do
         local plain = req.type == "promotion"
         local met
         if not plain then met = SM:IsRequirementMet(req) end
-        out[#out + 1] = { text = SM:GetRequirementText(req), met = met, req = req, plain = plain }
+        local text = SM:GetRequirementText(req)
+        if names and names[i] then text = L["%s: %s"]:format(names[i], text) end
+        out[#out + 1] = { text = text, met = met, req = req, plain = plain }
     end
     return out
 end

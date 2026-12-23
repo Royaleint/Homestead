@@ -9,7 +9,8 @@
     on first search focus.
 
     Consumers: MapSidePanel (search bar UI + result rendering), the Decor Browser's
-    result page
+    result page. Each result carries nameMatch (the text is in its own name or number),
+    and a decor item a vendor sells is one "vendorItem" row naming a single vendor.
 ]]
 
 local _, HA = ...
@@ -32,6 +33,7 @@ local NON_VENDOR_SOURCE_DESCRIPTORS = {
     { tableKey = "EventSources", type = "event", nameField = "vendorName" },
     { tableKey = "DropSources", type = "drop", nameField = "mobName", extraField = "zone" },
     { tableKey = "ShopSources", type = "shop", nameField = "name" },
+    { tableKey = "TaleboundSources", type = "talebound", nameField = "mode" },
 }
 
 local function ForEachNonVendorSourceItem(callback)
@@ -152,14 +154,7 @@ end
 
 local function BuildIndex()
     if searchIndex or not VD then return end
-    searchIndex = { vendorItems = {}, sourceItems = {}, decorToItem = {} }
-
-    -- DecorMapping reverse lookup (decorID → itemID)
-    if HA.DecorMapping then
-        for decorID, itemID in pairs(HA.DecorMapping) do
-            searchIndex.decorToItem[decorID] = itemID
-        end
-    end
+    searchIndex = { vendorItems = {}, sourceItems = {}, listed = {} }
 
     -- Vendor → items mapping (names resolved at query time)
     local allVendors = VD:GetAllVendors(true)
@@ -171,7 +166,7 @@ local function BuildIndex()
             if itemIDs then
                 for _, itemID in ipairs(itemIDs) do
                     if itemID then
-                        items[#items + 1] = { itemID = itemID, nameLower = nil }
+                        items[#items + 1] = { itemID = itemID, name = nil, nameLower = nil }
                     end
                 end
             end
@@ -182,6 +177,10 @@ local function BuildIndex()
             places = AddLine(places, vendor.mapID and VF.GetMapName(vendor.mapID))
             places = AddLine(places, vendor.areaID and VF.GetAreaName(vendor.areaID))
             places = AddLine(places, otherMapID and VF.GetMapName(otherMapID))
+            for _, site in ipairs(vendor.locations or {}) do
+                places = AddLine(AddLine(places, site.zone), site.subzone)
+                places = AddLine(places, VF.GetMapName(site.mapID))
+            end
             searchIndex.vendorItems[vendor.npcID] = {
                 vendor = vendor,
                 nameLower = (vendor.name or ""):lower(),
@@ -278,6 +277,22 @@ local function ResolveIndexedItemName(itemID, entry)
     return nil, nil
 end
 
+-- The vendors the item's own source list names, kept for the life of the index.
+local function ListedSellers(itemID)
+    local set = searchIndex.listed[itemID]
+    if not set then
+        set = VD:ListedSellerIDs(itemID)
+        searchIndex.listed[itemID] = set
+    end
+    return set
+end
+
+-- Whether the text is in the item's own name, or is its item or decor number.
+local function IsNameMatch(itemID, itemNameLower, query, queryNum, decorItemID)
+    if queryNum and (itemID == queryNum or itemID == decorItemID) then return true end
+    return itemNameLower ~= nil and itemNameLower:find(query, 1, true) ~= nil
+end
+
 -------------------------------------------------------------------------------
 -- Search
 -- Matching ignores source filter; consumers apply panelSourceFilter for display.
@@ -290,22 +305,32 @@ function SearchProvider:Search(query, options)
 
     query = query:match("^%s*(.-)%s*$"):lower()
     local queryNum = tonumber(query)
-    local decorItemID = queryNum and searchIndex.decorToItem[queryNum]
+    local decorItemID = queryNum and HA.CatalogStore:GetItemIDFromDecorID(queryNum)
     local includeItemResults = type(options) == "table" and options.includeItemResults == true
 
     -- Respect faction filter setting; options.anyFaction lists other-faction vendors whatever it says
     local VF = HA.VendorFilter
     local showOpposite = not VF or VF.ShouldShowOppositeFaction()
     local anyFaction = type(options) == "table" and options.anyFaction == true
+    local listed = type(options) == "table" and options.listed
+
+    -- When the faction skip below runs, every vendor that passes it is one this character can use.
+    local skipsOpposite = not showOpposite and not anyFaction
+    local excluded = HA.Constants and HA.Constants.ExcludedDecorItems or {}
+    -- Decor a vendor sells: the vendor chosen for each item, that vendor's rank, and the item's name.
+    local sold, soldRank, soldName
+    if includeItemResults then sold, soldRank, soldName = {}, {}, {} end
 
     local results = {}
     for npcID, entry in pairs(searchIndex.vendorItems) do repeat
-        -- Skip vendors this character can't use at any position when the setting is off
-        if not showOpposite and not anyFaction and not VF.CanUseVendor(entry.vendor) then break end
+        -- Apply the caller's visibility rule to the vendor and its wares before choosing a seller.
+        if listed and not listed(entry.vendor) then break end
+        if skipsOpposite and not VF.CanUseVendor(entry.vendor) then break end
 
         local matchCount = 0
         local matchType = nil
         local matchedItems = nil  -- set of matched itemIDs (item-level matches only)
+        local rank = nil          -- worked out on the vendor's first seller candidate
 
         -- The client's name for the vendor too, once the client has given it.
         if not entry.clientLower then
@@ -314,53 +339,71 @@ function SearchProvider:Search(query, options)
         end
 
         -- Vendor / zone / subzone name match
-        if entry.nameLower:find(query, 1, true) or entry.placesLower:find(query, 1, true)
-                or entry.clientLower and entry.clientLower:find(query, 1, true) then
+        local nameHit = entry.nameLower:find(query, 1, true) ~= nil
+            or entry.clientLower ~= nil and entry.clientLower:find(query, 1, true) ~= nil
+        local vendorMatched = nameHit or entry.placesLower:find(query, 1, true) ~= nil
+        if vendorMatched then
             matchType = "vendor"
             matchCount = #entry.items
-        else
-            -- Item-level matches
+        end
+
+        -- Decor rows need every vendor's wares walked; otherwise only a vendor not matched above is.
+        if sold or not vendorMatched then
             for _, item in ipairs(entry.items) do
-                local matched = false
-                if queryNum then
-                    if item.itemID == queryNum or npcID == queryNum then
-                        matched = true
-                    elseif decorItemID and item.itemID == decorItemID then
-                        matched = true
+                local byNumber = queryNum ~= nil and (item.itemID == queryNum or npcID == queryNum
+                    or decorItemID ~= nil and item.itemID == decorItemID)
+                -- Resolve name lazily (may have been nil at index time)
+                if not item.nameLower and (sold or not byNumber) then
+                    local name = ResolveItemName(item.itemID)
+                    if name then
+                        item.name = name
+                        item.nameLower = name:lower()
                     end
                 end
-                if not matched then
-                    -- Resolve name lazily (may have been nil at index time)
-                    if not item.nameLower then
-                        local name = ResolveItemName(item.itemID)
-                        if name then item.nameLower = name:lower() end
-                    end
-                    if item.nameLower and item.nameLower:find(query, 1, true) then
-                        matched = true
-                    end
-                end
-                if matched then
+                -- The item's own name or number. An NPC ID match is the vendor's, not the item's.
+                local own = queryNum ~= nil and (item.itemID == queryNum
+                        or decorItemID ~= nil and item.itemID == decorItemID)
+                    or item.nameLower ~= nil and item.nameLower:find(query, 1, true) ~= nil
+
+                if not vendorMatched and (own or queryNum ~= nil and npcID == queryNum) then
                     matchCount = matchCount + 1
                     if not matchedItems then matchedItems = {} end
                     matchedItems[item.itemID] = true
                 end
+
+                -- A vendor the item's own source list names may be the one its decor row shows.
+                if sold and own and not excluded[item.itemID] and ListedSellers(item.itemID)[npcID] then
+                    if not rank then
+                        rank = ((skipsOpposite or VF.CanUseVendor(entry.vendor)) and 0 or 2)
+                            + (VD:IsVendorSellingNow(entry.vendor) and 0 or 1)
+                    end
+                    local itemID = item.itemID
+                    local chosen = sold[itemID]
+                    if not chosen or rank < soldRank[itemID]
+                            or rank == soldRank[itemID] and VD:VendorNameBefore(entry.vendor, chosen) then
+                        sold[itemID], soldRank[itemID] = entry.vendor, rank
+                    end
+                    soldName[itemID] = soldName[itemID] or item.name
+                end
             end
-            if matchCount > 0 then matchType = "item" end
+            if not vendorMatched and matchCount > 0 then matchType = "item" end
         end
 
         if matchType then
             results[#results + 1] = {
                 resultType = "vendor",
-                vendor = entry.vendor,
+                vendor = VD:GetUsableSpot(entry.vendor),
                 matchCount = matchCount,
                 matchType = matchType,
                 matchedItems = matchedItems,  -- nil for vendor matches (all items relevant)
+                nameMatch = nameHit or queryNum ~= nil and npcID == queryNum,
             }
         end
     until true end
 
-    -- Vendor-name matches first, then alphabetical
+    -- Matches on the vendor's own name or number first, then vendor-text matches, then alphabetical
     table.sort(results, function(a, b)
+        if a.nameMatch ~= b.nameMatch then return a.nameMatch end
         if a.matchType ~= b.matchType then return a.matchType == "vendor" end
         return VD:VendorNameBefore(a.vendor, b.vendor)
     end)
@@ -388,6 +431,29 @@ function SearchProvider:Search(query, options)
         end
     end
 
+    -- Decor a vendor sells is one row naming the vendor chosen above, whatever other sources the item has.
+    for itemID, vendor in pairs(sold) do
+        local itemName = soldName[itemID]
+        if itemName then
+            local entry = searchIndex.vendorItems[vendor.npcID]
+            local spot = VD:GetUsableSpot(vendor)
+            if entry.sourceSpot ~= spot then
+                entry.source, entry.sourceSpot = HA.SourceManager:BuildVendorSource(nil, spot), spot
+            end
+            itemResults[#itemResults + 1] = {
+                resultType = "item",
+                itemID = itemID,
+                itemName = itemName,
+                sourceType = "vendor",
+                section = "vendorItem",
+                sourceData = entry.source,
+                matchType = "item",
+                nameMatch = true,
+            }
+            emittedItems[itemID] = true
+        end
+    end
+
     for itemID, entry in pairs(searchIndex.sourceItems) do
         if not vendorCoveredItems[itemID] and not emittedItems[itemID] then
             local itemName, itemNameLower = ResolveIndexedItemName(itemID, entry)
@@ -403,6 +469,7 @@ function SearchProvider:Search(query, options)
                     sourceType = primarySource.type,
                     sourceData = primarySource.data,
                     matchType = "item",
+                    nameMatch = IsNameMatch(itemID, itemNameLower, query, queryNum, decorItemID),
                 }
                 emittedItems[itemID] = true
                 matched = true
@@ -419,6 +486,7 @@ function SearchProvider:Search(query, options)
                                 sourceType = source.type,
                                 sourceData = source.data,
                                 matchType = "source",
+                                nameMatch = IsNameMatch(itemID, itemNameLower, query, queryNum, decorItemID),
                             }
                             emittedItems[itemID] = true
                             matched = true
@@ -437,22 +505,24 @@ function SearchProvider:Search(query, options)
                     sourceType = primarySource.type,
                     sourceData = primarySource.data,
                     matchType = "item",
+                    nameMatch = true,
                 }
                 emittedItems[itemID] = true
             end
         end
     end
 
-    -- Group item-first results by source type so the panel can emit
-    -- section headers (Profession / Quest / Achievement / Event / Shop / Drop) on
-    -- sourceType transitions. Alphabetical within each group.
+    -- Group item-first results by section (decor a vendor sells, then Profession / Quest /
+    -- Achievement / Event / Shop / Drop) so the panel can emit section headers on section
+    -- transitions. Name matches first, then alphabetical within each group.
     local SOURCE_TYPE_ORDER = {
-        profession = 1, quest = 2, achievement = 3, event = 4, shop = 5, drop = 6,
+        vendorItem = 0, profession = 1, quest = 2, achievement = 3, event = 4, shop = 5, talebound = 6, drop = 7,
     }
     table.sort(itemResults, function(a, b)
-        local ao = SOURCE_TYPE_ORDER[a.sourceType] or 99
-        local bo = SOURCE_TYPE_ORDER[b.sourceType] or 99
+        local ao = SOURCE_TYPE_ORDER[a.section or a.sourceType] or 99
+        local bo = SOURCE_TYPE_ORDER[b.section or b.sourceType] or 99
         if ao ~= bo then return ao < bo end
+        if a.nameMatch ~= b.nameMatch then return a.nameMatch end
         local an, bn = a.itemName or "", b.itemName or ""
         local c = HA.CompareNames(an, bn)
         if c ~= 0 then return c < 0 end
@@ -465,4 +535,69 @@ function SearchProvider:Search(query, options)
     end
 
     return results
+end
+
+-- A decor result is a general recommendation. Resolve it as the row draws, so a wallet
+-- or location change need not rebuild the index. Keep its matched source as fallback.
+function SearchProvider.SourceOf(r)
+    if r.section == "vendorItem" then
+        local npcID = r.sourceData.npcID
+        local sources = HA.SourceManager:GetAllSources(r.itemID)
+        local seller = HA.BadgeCalculation and HA.BadgeCalculation:RecommendedSeller(r.itemID, sources)
+        if seller then return seller.data end
+        for _, source in ipairs(sources) do
+            if source.type == "vendor" and source.data and source.data.npcID == npcID then
+                return source.data
+            end
+        end
+    end
+    return r.sourceData
+end
+
+-- Whether a row with this name, kind (0 vendor, 1 decor) and ID goes before the picked entry: names in list order
+-- (HA.CompareNames), then a vendor before decor, then the lower ID.
+local function Tier1Before(name, kind, id, entry)
+    local c = HA.CompareNames(name, entry.name)
+    if c ~= 0 then return c < 0 end
+    if kind ~= entry.kind then return kind < entry.kind end
+    return id < entry.id
+end
+
+-- The first max kept results in the order a suggestion list shows them, and how many were kept. Results that
+-- matched on their own name or number come first, A to Z across vendors and decor (a vendor before decor of the
+-- same name); the rest follow in the order given. keep(result), when given, drops results.
+function SearchProvider.Suggest(results, keep, max)
+    local n, picked, rest = 0, {}, {}
+    for _, r in ipairs(results) do
+        if not keep or keep(r) then
+            n = n + 1
+            if r.nameMatch then
+                local name, kind, id
+                if r.vendor then
+                    name, kind, id = HA.VendorData:GetVendorOrderName(r.vendor) or "", 0, r.vendor.npcID
+                else
+                    name, kind, id = r.itemName or "", 1, r.itemID
+                end
+                local count = #picked
+                if count < max or Tier1Before(name, kind, id, picked[count]) then
+                    local i = math.min(count + 1, max)
+                    while i > 1 and Tier1Before(name, kind, id, picked[i - 1]) do
+                        picked[i] = picked[i - 1]
+                        i = i - 1
+                    end
+                    picked[i] = { r = r, name = name, kind = kind, id = id }
+                end
+            elseif #rest < max then
+                rest[#rest + 1] = r
+            end
+        end
+    end
+
+    local rows = {}
+    for i, entry in ipairs(picked) do rows[i] = entry.r end
+    for _, r in ipairs(rest) do
+        if #rows >= max then break end
+        rows[#rows + 1] = r
+    end
+    return rows, n
 end

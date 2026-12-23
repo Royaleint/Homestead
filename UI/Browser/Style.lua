@@ -104,7 +104,7 @@ S.glyph = {
     check = { "common-icon-checkmark" },
     dot = { "common-radiobutton-dot" },
     lock = { "groupfinder-icon-lock", "ui-journeys-greatvault-lock" },
-    stop = { "common-icon-redx" },
+    stop = { "lootroll-icon-pass" },
     clock = { "housing-dashboard-timertag-clock-icon", "worldquest-icon-clock" },
     star = { "tradeskills-star" },
     -- Drawn in its own colours.
@@ -136,8 +136,7 @@ S.filigree = {
     dividerAlpha = 1,
 }
 
--- Green means only "Can get now"; red only "can't on this character", a cost this character can't pay, and
--- errors, never a requirement, a row's own lock or a count.
+-- Green for act-now states; red for blocked decor, marked and missing small icons, and unpayable costs.
 S.color = {
     card = { 0.09, 0.08, 0.06, 1 },
     hoverRow = { 1, 1, 1, 0.10 },
@@ -162,7 +161,7 @@ S.color = {
     source = {
         vendors = { 0.80, 0.69, 0.50 }, achievements = { 0.90, 0.62, 0.22 }, quests = { 0.95, 0.82, 0.35 },
         professions = { 0.38, 0.58, 0.92 }, drops = { 0.64, 0.42, 0.86 }, events = { 0.88, 0.42, 0.32 },
-        shop = { 0.42, 0.72, 0.95 },
+        shop = { 0.42, 0.72, 0.95 }, talebound = { 0.55, 0.85, 0.70 },
     },
 }
 local K = S.color
@@ -174,7 +173,7 @@ S.state = {
     owned = { word = L["Collected"], glyph = "check", color = K.body },
     can = { word = L["Can get now"], glyph = "dot", color = K.can },
     short = { word = L["Not enough: %s"], glyph = "coin", color = K.stop },
-    unpriced = { word = L["Price unknown"], color = K.body },
+    unpriced = { color = K.body },
     locked = { word = L["Requires: %s"], glyph = "lock", color = K.body },
     faction = { word = WORDS.faction, glyph = "stop", color = K.stop },
     event = { word = L["%s only"], glyph = "clock", color = K.body },
@@ -188,7 +187,7 @@ S.state = {
 
 S.sourceLabel = {
     vendors = L["Vendors"], achievements = L["Achievements"], quests = L["Quests"], professions = L["Professions"],
-    drops = L["Drops"], events = L["Events"], shop = L["Shop"],
+    drops = L["Drops"], events = L["Events"], shop = L["Shop"], talebound = L["Talebound"],
 }
 
 S.kind = { [1] = L["Furnishings"], [2] = L["Structural"], [3] = L["Accents"], [4] = L["Lighting"], other = L["Other"] }

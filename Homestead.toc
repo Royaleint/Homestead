@@ -1,4 +1,4 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: Homestead
 ## Notes: See housing decor vendors and their wares on your map and track your collection progress
 ## Author: Nubs
@@ -35,6 +35,9 @@ Core\PerformanceTrace.lua
 Core\core.lua
 Core\events.lua
 
+# Pure Helpers (loaded before Data)
+Utils\VendorPredicates.lua
+
 # Data Classes
 Data\VendorIdentity.lua
 Data\VendorPortraits.lua
@@ -54,7 +57,9 @@ Data\ProfessionSources.lua
 Data\ReagentIndex.lua
 Data\EventSources.lua
 Data\DropSources.lua
+Data\DecorQuests.lua
 Data\ShopSources.lua
+Data\TaleboundSources.lua
 Data\PrerequisiteSources.lua
 Data\SourceManager.lua
 Data\SourceTextLocaleProfiles.lua
@@ -68,6 +73,7 @@ Modules\CatalogScanner.lua
 Modules\SourceTextScanner.lua
 Modules\CalendarDetector.lua
 Modules\DreamsurgeTracker.lua
+Modules\DecorQuests.lua
 Modules\VendorTracer.lua
 Modules\DecorClassifier.lua
 Modules\ScanPersistence.lua
@@ -79,6 +85,7 @@ Overlay\overlay.lua
 Overlay\Containers.lua
 Overlay\Baganator.lua
 Overlay\BetterBags.lua
+Overlay\Locker.lua
 Overlay\Merchant.lua
 Overlay\KrowiEVU.lua
 Overlay\Tooltips.lua
@@ -107,6 +114,7 @@ UI\MinimapPinCollect.lua
 UI\BadgeCalculation.lua
 UI\BadgeEmission.lua
 UI\SearchProvider.lua
+UI\SearchSuggest.lua
 UI\MapSidePanel.lua
 UI\VendorPinTooltips.lua
 UI\VendorMapPins.lua

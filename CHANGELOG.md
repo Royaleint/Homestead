@@ -2,6 +2,93 @@
 
 ---
 
+## Homestead v2.20.2 (12-13-2026)
+
+Homestead does less work, plus minimap and Options fixes.
+
+---
+
+## Performance
+
+- Homestead does less work when you log in, open the World Map, open your bags or visit a vendor.
+- Homestead now stores less saved data. Your first login after this update clears out leftover entries it no longer needs, and your collected decor is kept.
+
+---
+
+## Fixes
+
+- Fixed the minimap showing Ringing Deeps vendors while you are in Dornogal, or Dornogal vendors while you are in The Ringing Deeps.
+- Fixed Options jumping back to the top after you change a setting.
+
+---
+
+## Commands
+
+- Removed `/hs cache`, `/hs vendors` and `/hs clearscans`. `/hs clearcache` still clears your saved collection.
+
+---
+
+## Homestead v2.20.1 (12-06-2026)
+
+New vendor decor, faction crests on map pins, and combat fixes.
+
+---
+
+## Vendors
+
+- New decor at Naynar, Telemancer Astrandis, Tai'tasi and Pyxni Pennypocket.
+- Second Chair Pawdo shows a pin in each of his cities, and Zuronar and Lord Candren show both of their locations.
+- More decor now shows the quest, reputation, renown or achievement you need to buy it.
+
+---
+
+## Map
+
+- Opposite-faction vendor pins now show that faction's crest.
+
+---
+
+## Fixes
+
+- Fixed errors and stuck keyboard input when opening, closing or moving Homestead windows or the Homestead Panel during combat.
+- Fixed wrong locations and stock at several vendors.
+
+---
+
+## Homestead v2.20.0 (12-01-2026)
+
+Holiday and Timewalking vendors, new vendor decor, and collected counts that stay put.
+
+---
+
+## Vendors
+
+- Added the Brewfest and Feast of Winter Veil vendors in Razorwind Shores and Founder's Point, and eight Timewalking vendors. Each shows while its holiday or Timewalking week runs.
+- Added seven more vendors, including Brundall Chiselgut and Jaluu the Generous, and new decor at more than a dozen others.
+- A vendor with a spot for each faction now shows the one your faction can use.
+- Decor sold in Talebound now shows Talebound as its source, with its price.
+- A quest requirement now counts either faction's version of the quest.
+
+---
+
+## Collection and Homestead Panel
+
+- Collected decor stays collected after its last copy is gone.
+- Collected counts update right after you buy decor.
+- More decor items are recognized, so they can be searched and counted as collected.
+- Vendor rows show how many decor items you can get now, and the Homestead Panel lists only vendors that are selling right now.
+- Settings and tooltips use clearer, consistent wording.
+
+---
+
+## Fixes
+
+- Fixed Housing Catalog decor sometimes missing its collected mark after login.
+- Fixed decor in the Homestead Panel sometimes staying on a placeholder name.
+- Fixed Endeavors progress on the Housing Dashboard not updating reliably.
+
+---
+
 ## Homestead v2.19.0 (11-26-2026)
 
 Purchase requirements, shop decor in search, and price fixes.

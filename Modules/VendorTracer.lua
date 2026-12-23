@@ -108,7 +108,7 @@ function VendorTracer:SetWaypoint(mapID, x, y, title, vendorInfo)
         return false
     end
 
-    local success = HA.Waypoints:Set(mapID, x, y, {
+    local success, reason = HA.Waypoints:Set(mapID, x, y, {
         title = title or "Vendor",
         data = vendorInfo and { npcID = vendorInfo.npcID } or nil,
     })
@@ -117,7 +117,8 @@ function VendorTracer:SetWaypoint(mapID, x, y, title, vendorInfo)
         if vendorInfo then
             self:ShowVendorInfo(vendorInfo)
         end
-    else
+    elseif reason ~= "invalid_map" and reason ~= "invalid_point" then
+        -- Those two already show the red on-screen error.
         HA.Addon:Print("Failed to set waypoint")
     end
 
@@ -146,7 +147,10 @@ function VendorTracer:ShowVendorInfo(vendor)
         return
     end
 
-    if vendor.faction and vendor.faction ~= "Neutral" then
+    -- One chat line has no place for each position's faction, so a vendor that serves a different one at each
+    -- leaves it out.
+    local splitFactions = vendor.faction and vendor.altFaction and vendor.faction ~= vendor.altFaction
+    if vendor.faction and vendor.faction ~= "Neutral" and not splitFactions then
         HA.Addon:Print("  Faction:", vendor.faction)
     end
 
@@ -301,8 +305,8 @@ end
 function VendorTracer:Initialize()
     if isInitialized then return end
 
-    -- Initialize VendorData if available
-    if VendorData and VendorData.Initialize then
+    -- Initialize VendorData if not already initialized by core OnEnable
+    if VendorData and not VendorData.isInitialized and VendorData.Initialize then
         VendorData:Initialize()
     end
 
@@ -341,8 +345,7 @@ function VendorTracer:OnMerchantShow()
     -- title substring match.
     local waypoint = HA.Waypoints and HA.Waypoints:GetCurrent()
     if waypoint and vendor and waypoint.data and waypoint.data.npcID == vendor.npcID then
-        self:ClearWaypoint()
-        HA.Addon:Print("Arrived at", vendor.name)
+        HA.Waypoints:Arrive(vendor.name)
     end
 end
 

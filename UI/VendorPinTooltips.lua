@@ -26,9 +26,6 @@ local BC = HA.BadgeCalculation
 local ipairs = ipairs
 local tinsert = table.insert
 local format = string.format
-local unpack = unpack
-
-local PIN_TOOLTIP_NAME = "HomesteadVendorMapPinsTooltip"
 
 -- Item info event tracking for tooltip refresh (GET_ITEM_INFO_RECEIVED)
 local itemInfoEventFrame = CreateFrame("Frame")
@@ -104,9 +101,9 @@ local function GetPinTooltip()
         return pinTooltip
     end
 
-    local tooltip = CreateFrame("GameTooltip", PIN_TOOLTIP_NAME, UIParent, "GameTooltipTemplate")
-    tooltip:SetFrameStrata("TOOLTIP")
-    tooltip:SetClampedToScreen(true)
+    local tooltip = _G.HomesteadVendorMapPinsTooltip or HA.SetupPrivateTooltip(
+        CreateFrame("GameTooltip", "HomesteadVendorMapPinsTooltip", UIParent, "GameTooltipTemplate"),
+        { strata = "TOOLTIP", clamped = true })
     pinTooltip = tooltip
     return tooltip
 end
@@ -246,6 +243,12 @@ function VendorPinTooltips:CloseInteractiveTooltip()
     CloseInteractiveTooltip()
 end
 
+-- Whether the plain or the scrolling pin tooltip is showing for this pin.
+function VendorPinTooltips:IsTooltipPin(pin)
+    return (activeTooltipData ~= nil and activeTooltipData.pin == pin)
+        or (interactiveHover ~= nil and interactiveHover.pin == pin)
+end
+
 -------------------------------------------------------------------------------
 -- Tooltips
 -------------------------------------------------------------------------------
@@ -294,7 +297,7 @@ local function BuildItemSourceIconText(itemID, sources)
     return "  " .. table.concat(parts, " ")
 end
 
-local function AddPinTooltipItemLine(tooltip, item, options, suffix)
+local function FormatPinTooltipItemLine(item, options, suffix)
     local itemID = item and item.itemID
     local resolvedName = (item and item.name) or (itemID and C_Item.GetItemInfo(itemID))
     -- name genuinely unresolved (not just "item has no .name override") —
@@ -336,19 +339,50 @@ local function AddPinTooltipItemLine(tooltip, item, options, suffix)
 
     -- vendor-pin tooltips additionally show alternative-source glyphs
     -- trailing the name and the vendor's cost in a right-aligned column.
-    -- Drop-pin tooltips (isVendorContext false/absent) keep the plain
-    -- single-line rendering unchanged.
-    if options and options.isVendorContext then
+    -- Drop-pin tooltips and the details toggle off (showDetails false/absent)
+    -- keep the plain single-line rendering. isVendorContext stays a
+    -- source-filter input only.
+    if options and options.showDetails then
         local sourceIcons = BuildItemSourceIconText(itemID, allSources)
         local costTexts = HA.VendorData
             and HA.VendorData:FormatCostOptions(item and item.cost, item and item.costStatus)
-        local costText = costTexts and costTexts[1] or "?"
-        tooltip:AddDoubleLine(lineText .. sourceIcons, costText, lr, lg, lb, 1, 0.82, 0)
-    else
-        tooltip:AddLine(lineText, lr, lg, lb)
+        local costText = costTexts and costTexts[1]
+        return {
+            text = lineText .. sourceIcons,
+            costText = costText,
+            lr = lr,
+            lg = lg,
+            lb = lb,
+            availabilityState = availabilityState,
+        }
     end
 
-    return availabilityState
+    return {
+        text = lineText,
+        costText = nil,
+        lr = lr,
+        lg = lg,
+        lb = lb,
+        availabilityState = availabilityState,
+    }
+end
+
+local function AddPinTooltipItemLine(tooltip, item, options, suffix, rowCache)
+    local row = rowCache and item and rowCache[item]
+    if not row then
+        row = FormatPinTooltipItemLine(item, options, suffix)
+        if rowCache and item then
+            rowCache[item] = row
+        end
+    end
+
+    if row.costText then
+        tooltip:AddDoubleLine(row.text, row.costText, row.lr, row.lg, row.lb, 1, 0.82, 0)
+    else
+        tooltip:AddLine(row.text, row.lr, row.lg, row.lb)
+    end
+
+    return row.availabilityState
 end
 
 -- "Show Pin Decor Details" toggle (default ON) gates the whole
@@ -367,24 +401,15 @@ local function IsVendorPinItemDetailsEnabled()
     return vendorTracer.showVendorPinItemDetails
 end
 
-local function AddVendorHeaderLines(tooltip, vendor, isOpposite)
+local function AddVendorHeaderLines(tooltip, vendor)
     tooltip:AddLine(HA.VendorData:GetVendorName(vendor), 1, 1, 1)
 
-    local place = HA.VendorPlaceText(vendor)
+    local place = HA.VendorPlaceText(vendor, true)
     if place then
         tooltip:AddLine(place, 0.7, 0.7, 0.7)
     end
 
-    if vendor.faction and vendor.faction ~= "Neutral" then
-        local factionColor = vendor.faction == "Alliance" and {0, 0.44, 0.87} or {0.77, 0.12, 0.23}
-        tooltip:AddLine(vendor.faction, unpack(factionColor))
-    end
-
-    -- Warning for opposite faction vendors
-    if isOpposite then
-        tooltip:AddLine(" ")
-        tooltip:AddLine("Cannot access - opposite faction vendor", 0.8, 0.3, 0.3)
-    end
+    HA.AddVendorFactionLine(tooltip, vendor)
 
     if vendor.notes then
         tooltip:AddLine(" ")
@@ -392,17 +417,20 @@ local function AddVendorHeaderLines(tooltip, vendor, isOpposite)
     end
 end
 
-local function AddVendorWareLines(tooltip, vendor, wares, first, last, itemDetailsEnabled)
+local function AddVendorWareLines(tooltip, vendor, wares, first, last, itemDetailsEnabled, rowCache)
     tooltip:AddLine(" ")
     tooltip:AddLine("Decor Sold:", 1, 1, 0)
 
+    local sourceFilter = HA.VendorMapPins:GetActiveSourceFilter()
+    local lineOptions = {
+        context = "vendorMapPin",
+        npcID = vendor.npcID,
+        sourceFilter = sourceFilter,
+        isVendorContext = true,
+        showDetails = itemDetailsEnabled,
+    }
     for index = first, last do
-        AddPinTooltipItemLine(tooltip, wares[index], {
-            context = "vendorMapPin",
-            npcID = vendor.npcID,
-            sourceFilter = HA.VendorMapPins:GetActiveSourceFilter(),
-            isVendorContext = itemDetailsEnabled,
-        })
+        AddPinTooltipItemLine(tooltip, wares[index], lineOptions, nil, rowCache)
     end
 end
 
@@ -434,7 +462,6 @@ local function AddVendorFooterLines(tooltip, vendor, isOpposite, itemDetailsEnab
         end
 
         if isOpposite and not HA.VendorMapPins:CanAccessVendor(vendor) then
-            AddFooterLine(tooltip, wrap, "Cannot buy on this character - opposite faction vendor", 1.0, 0.5, 0.5)
             AddFooterLine(tooltip, wrap, "Locked counts above only reflect requirement gates.", 0.9, 0.7, 0.7)
         end
 
@@ -465,8 +492,9 @@ end
 -- The caller clears the frame and sizes it first, so wrapped lines fold to that size.
 local function AddInteractiveLines(hover, list, first, last, measuring)
     local frame = interactiveTooltip
-    AddVendorHeaderLines(frame, hover.vendor, hover.isOpposite)
-    AddVendorWareLines(frame, hover.vendor, list, first, last, hover.itemDetailsEnabled)
+    hover.rowCache = hover.rowCache or {}
+    AddVendorHeaderLines(frame, hover.vendor)
+    AddVendorWareLines(frame, hover.vendor, list, first, last, hover.itemDetailsEnabled, hover.rowCache)
     if measuring then return end
     if #list == 0 then
         frame:AddLine(HA.L["No items found"], 0.7, 0.7, 0.7, true)
@@ -688,7 +716,7 @@ local function EnsureInteractiveTooltip()
         interactiveThumbHeld = false
         ScheduleInteractiveLeaveCheck()
     end)
-    bar:GetTrack():SetScript("OnLeave", ScheduleInteractiveLeaveCheck)
+    bar:GetTrack():HookScript("OnLeave", ScheduleInteractiveLeaveCheck)
     for _, child in ipairs({ thumb, bar:GetBackStepper(), bar:GetForwardStepper(), box, box.clearButton }) do
         child:HookScript("OnLeave", ScheduleInteractiveLeaveCheck)
     end
@@ -715,6 +743,7 @@ local function ShowInteractiveVendorTooltip(pin, vendor, allItems, itemDetailsEn
     if isRebuild and current and current.pin == pin and current.vendor == vendor and frame:IsShown() then
         current.active = activeTooltipData
         current.wares = allItems
+        current.rowCache = {}
         current.itemDetailsEnabled = itemDetailsEnabled
         current.isOpposite = isOpposite
         BuildWareSearchText(current)
@@ -800,7 +829,7 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     local scannedCostByItemID = {}
     local scannedCostKnownByItemID = {}
     -- Rows of one item with different priced bundles have no single scanned
-    -- cost: such an item shows its price as unknown, whatever the row order.
+    -- cost, whatever the row order.
     -- A whole-set pair is decided by its set state first, exactly as the item
     -- tooltip's SourceManager path does; the disagreement fallback applies
     -- only to pairs without one (an approved set's own rows always differ).
@@ -853,7 +882,8 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     -- Add scanned items (new format: items = {...}, old format: decor = {...})
     if scannedItems then
         for _, item in ipairs(scannedItems) do
-            if item.itemID and not excludedDecorItems[item.itemID] and not itemsSeen[item.itemID] then
+            if item.itemID and not excludedDecorItems[item.itemID] and not itemsSeen[item.itemID]
+                    and not HA.VendorData:IsOfferAwaitingMerchantConfirmation(vendor.npcID, item.itemID) then
                 itemsSeen[item.itemID] = true
                 local cost = scannedCostByItemID[item.itemID]
                 local costStatus
@@ -884,7 +914,7 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     end
 
     local tooltip = BeginPinTooltip(pin, "ANCHOR_RIGHT")
-    AddVendorHeaderLines(tooltip, vendor, isOpposite)
+    AddVendorHeaderLines(tooltip, vendor)
     if #allItems > 0 then
         AddVendorWareLines(tooltip, vendor, allItems, 1, #allItems, itemDetailsEnabled)
     else
@@ -961,7 +991,7 @@ function VendorPinTooltips:ShowPortalTooltip(pin, vendor)
     tooltip:Show()
 end
 
-function VendorPinTooltips:ShowMinimapTooltip(pin, vendor, isOppositeFaction, elevation)
+function VendorPinTooltips:ShowMinimapTooltip(pin, vendor, _, elevation)
     if not vendor then return end
 
     activeTooltipData = nil
@@ -969,13 +999,11 @@ function VendorPinTooltips:ShowMinimapTooltip(pin, vendor, isOppositeFaction, el
 
     local tooltip = BeginPinTooltip(pin, "ANCHOR_LEFT")
     tooltip:AddLine(HA.VendorData:GetVendorName(vendor), 1, 1, 1)
-    local place = HA.VendorPlaceText(vendor)
+    local place = HA.VendorPlaceText(vendor, true)
     if place then
         tooltip:AddLine(place, 0.7, 0.7, 0.7)
     end
-    if isOppositeFaction then
-        tooltip:AddLine("Opposite faction", 0.8, 0.3, 0.3)
-    end
+    HA.AddVendorFactionLine(tooltip, vendor)
     if elevation == "above" then
         tooltip:AddLine("|A:Rotating-MinimapGuideArrow:0:0|a Above you", 0.6, 0.8, 1.0)
     elseif elevation == "below" then
@@ -1026,9 +1054,10 @@ function VendorPinTooltips:ShowDropPinTooltip(pin, record)
     -- BadgeCalculation, so it needs its own exclusion guard. The denominator
     -- is the record count, so an item whose ownership we cannot resolve would
     -- otherwise inflate it and read as "0/1 collected" on a room plan.
+    -- Unobtainable items leave the total too, as in BuildDropGroupStats.
     -- The item still gets its tooltip line; only the summary count changes.
     local CS = HA.CatalogStore
-    local collected, locked, excluded = 0, 0, 0
+    local collected, locked, excluded, unobtainable = 0, 0, 0, 0
     for _, itemRecord in ipairs(record.records) do
         -- ent: groups can't rely on the header to name a boss, so each item
         -- line names its own (mobName may still differ between records that
@@ -1044,13 +1073,15 @@ function VendorPinTooltips:ShowDropPinTooltip(pin, record)
             excluded = excluded + 1
         elseif availabilityState == "owned" then
             collected = collected + 1
+        elseif availabilityState == "unobtainable" then
+            unobtainable = unobtainable + 1
         elseif availabilityState == "locked" then
             locked = locked + 1
         end
     end
 
     tooltip:AddLine(" ")
-    BC.AddSummaryLine(tooltip, collected, #record.records - excluded, locked)
+    BC.AddSummaryLine(tooltip, collected, #record.records - excluded - unobtainable, locked)
 
     tooltip:Show()
 end

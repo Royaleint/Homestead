@@ -1,10 +1,7 @@
--- Browser router: pages and routes, opening and closing, coalesced refresh, events while shown, combat state
--- and the item tooltip. Delayed work checks B.Generation() first: it changes on every open and every close.
--- Page contract: Show(route, saved) gets saved only on Back. Hide tears down transient state, resets render
--- keys and keeps the route. Refresh may follow Hide without Show (UI restore) and must restore what Hide tore
--- down. Optional page hooks: Has(route) (a gone target falls back to its list home on Go, is dropped from Back,
--- and replaces the route with no history step on Refresh) and Closed() (the Browser hid, whatever page was up). The
--- header box belongs to the search page (Search.lua).
+-- Hub router. Delayed work checks B.Generation(), which changes on open and close.
+-- Show(route, saved) restores saved state on Back. Hide drops transient state and render keys,
+-- keeping the route. Refresh must also restore a hidden page. Has rejects gone targets on Go,
+-- Back or Refresh. Closed runs once per built page on close. Search owns the header box.
 -- A route may carry list, the route it sits over (a vendor card over its list). Moving between a route and its
 -- list, or between two routes over one list, on one page hides nothing and leaves the header box alone. Such a
 -- page defines ListOf(route) (stored on the route as Transition runs; Resolved and GoNow's swap check run earlier
@@ -36,11 +33,12 @@ local GAME_EVENTS = {
 local TEXT_SCALE_EVENT = "TextSizeManager.OnTextScaleUpdated"
 
 local State = {
-    hideNA = false, inCombat = false, generation = 0, noPrewarm = false, catalogMemo = {},
+    hideNA = false, hideLocked = false, inCombat = false, generation = 0, noPrewarm = false, catalogMemo = {},
 }
 B.State = State
 
-local kindPage, kinds, frames, history = {}, {}, {}, {}
+local kindPage, kinds, frames, history, pages, built = {}, {}, {}, {}, {}, {}
+local LATE = { item = true, source = true }
 local curRoute
 
 local function Current()
@@ -76,7 +74,7 @@ function B.Walk()
 end
 
 -- page = { Build(parent), Show(route, saved), Hide(), Refresh(reason), SetCombat(on), Save(), Has(route)? };
--- built once however many kinds it serves.
+-- built once per page; a LATE kind's page on first visit.
 function B.RegisterPage(kind, page)
     if not kindPage[kind] then kinds[#kinds + 1] = kind end
     kindPage[kind] = page
@@ -100,8 +98,7 @@ local function Gone(route)
     return page and page.Has and not page:Has(route)
 end
 
--- A route whose target is gone becomes the list it sits over, else its tree home, or Overview when that is
--- gone too.
+-- A route whose target is gone becomes the list it sits over, else its tree home, else Overview.
 local function Resolved(route)
     if not Gone(route) then return route end
     local home = route.list and not Gone(route.list) and route.list or B.Home(route)[1]
@@ -126,8 +123,9 @@ local function AskAccount()
     end
 end
 
+local function Stall(v) return v and v.isMapLocation and HA.VendorFilter.SpotKey(v) or v end
 local function SameRoute(a, b)
-    return a.kind == b.kind and a.key == b.key and a.id == b.id
+    return a.kind == b.kind and a.key == b.key and a.id == b.id and Stall(a.seller) == Stall(b.seller)
 end
 
 -- The list a route sits over; a list sits over itself.
@@ -135,9 +133,23 @@ local function Over(route)
     return route.list or route
 end
 
+local function Make(kind)
+    if frames[kind] then return end
+    local page = kindPage[kind]
+    if not built[page] then
+        local frame = CreateFrame("Frame", nil, Win.host)
+        frame:SetAllPoints()
+        frame:Hide()
+        built[page], pages[#pages + 1] = frame, page
+        page:Build(frame)
+    end
+    frames[kind] = built[page]
+end
+
 local function Transition(route, saved)
     local page = kindPage[route.kind]
     if not page then error("no page for the route kind " .. tostring(route.kind), 2) end
+    Make(route.kind)
     if page.ListOf then route.list = page:ListOf(route) end
     local old = Current()
     -- A card and its list share a page: moving between them leaves the page and the header box as they are.
@@ -159,7 +171,7 @@ local function Transition(route, saved)
     return keep
 end
 
--- top: a jump to the top of a hierarchy (tree row, crumb) starts fresh, so Back shows only after going into something.
+-- top: a jump to the top of a hierarchy (tree row, crumb) starts fresh; Back shows only after going in.
 local function GoNow(route, top)
     route = Resolved(route)
     if top then wipe(history) end
@@ -175,11 +187,12 @@ local function GoNow(route, top)
         Win.SelectNav(route)
         return
     end
-    -- Another card over the same list takes the card's place.
-    local swap = curRoute and curRoute.list and route.list and SameRoute(curRoute.list, route.list)
+    -- Another card over the same list swaps, unless route.step.
+    local swap = not route.step and curRoute and curRoute.list and route.list and SameRoute(curRoute.list, route.list)
     if curRoute and not top and not swap then
         history[#history + 1] = {
-            { kind = curRoute.kind, key = curRoute.key, id = curRoute.id, list = curRoute.list }, Current():Save(),
+            { kind = curRoute.kind, key = curRoute.key, id = curRoute.id,
+                list = curRoute.list, seller = curRoute.seller }, Current():Save(),
         }
         if #history > 40 then table.remove(history, 1) end
     end
@@ -223,39 +236,37 @@ end
 
 local function SetCombat(inCombat)
     State.inCombat = inCombat
-    local done = {}
-    for _, kind in ipairs(kinds) do
-        local page = kindPage[kind]
-        if not done[page] then
-            done[page] = true
-            page:SetCombat(inCombat)
-        end
-    end
+    for _, page in ipairs(pages) do page:SetCombat(inCombat) end
 end
 
-function B.SetHideNA(on)
-    State.hideNA = on
-    B.Save("hideNA", on)
+local function SetHide(key, on)
+    State[key] = on
+    B.Save(key, on)
     local page = Current()
-    if page then page:Refresh("hide") end
+    if page then page:Refresh(key == "hideLocked" and "hideLocked" or "hide") end
+    B.RefreshSearch()
 end
 
--- Pending refresh: stale (data changed: ask for a check), wallet (money, a currency or a bag changed: judge again,
--- no walk), walletPaint (account data arrived: draw again), plain (any other request), prewarm (a data change may
--- ask for the vendor-count fill; a fill-only repaint must not, or fill and repaint loop). Names have their own
--- redraw (RequestNames).
+function B.SetHideNA(on) SetHide("hideNA", on) end
+function B.SetHideLocked(on) SetHide("hideLocked", on) end
+
+-- Coalesce stale (recheck), wallet (rejudge), walletPaint (account repaint) and plain requests.
+-- prewarm permits a vendor count fill except on a fill-only repaint, to avoid a loop. Names redraw separately.
 local timer
 local stale, wallet, walletPaint, plain, prewarm = false, false, false, false, false
 
 -- Item or creature names that arrived are drawn on the next frame, every arrival before it in the one redraw. A
--- names redraw sorts the page again, so a stream of arrivals redraws at most once per NAMES_GAP.
-local NAMES_GAP = 0.1
-local namesTimer, namesAt
+-- names redraw sorts the page again, so a stream of arrivals redraws at most once per NAMES_GAP. The redraw is told
+-- which items were named (B.NamesArrived), or false after a creature's name or more than NAMES_CAP items.
+local NAMES_GAP, NAMES_CAP = 0.1, 64
+local namesTimer, namesAt, namesFor
+local arrived, arrivedN = {}, 0
 
 local function ClearPending()
     if timer then timer:Cancel() end
     if namesTimer then namesTimer:Cancel() end
     timer, namesTimer, namesAt = nil, nil, nil
+    arrived, arrivedN = {}, 0
     stale, wallet, walletPaint, plain, prewarm = false, false, false, false, false
 end
 
@@ -326,7 +337,13 @@ local function RunNames()
     if not (Shown() and curRoute) then return end
     namesAt = GetTime()
     B.CanGet.RefreshNames()
+    namesFor, arrived, arrivedN = arrived, {}, 0
     Trace("browser_refresh", "names", Repaint, "names")
+    namesFor = nil
+end
+
+function B.NamesArrived()
+    return namesFor
 end
 
 local function RequestNames()
@@ -346,9 +363,17 @@ local function BuildCallbacks()
             end
         end,
         stats = function() if Shown() then B.RequestRefresh(true) end end,
-        names = RequestNames,
-        itemName = function()
+        quests = function() if Shown() and curRoute and curRoute.kind == "overview" then B.RequestRefresh(true) end end,
+        names = function()
+            arrived = false
+            RequestNames()
+        end,
+        itemName = function(itemID)
             B.Data.NameArrived()
+            if arrived and not arrived[itemID] then
+                arrived[itemID], arrivedN = true, arrivedN + 1
+                if arrivedN > NAMES_CAP then arrived = false end
+            end
             RequestNames()
         end,
     }
@@ -362,6 +387,7 @@ local function OnEvent(_, event, arg1, arg2)
     elseif event == "PLAYER_REGEN_ENABLED" then
         Win.AssertPropagation()
         SetCombat(false)
+        B.CanGet.Resume()
     elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
         Win.Fit()
         Repaint("layout")
@@ -396,6 +422,7 @@ local function OnShow()
     HA.Events:RegisterCallback("VENDOR_SCANNED", callbacks.scan)
     HA.Events:RegisterCallback("HS_VENDOR_STATS_WARMED", callbacks.stats)
     HA.Events:RegisterCallback("NPC_NAMES_ARRIVED", callbacks.names)
+    HA.Events:RegisterCallback("DECOR_QUESTS_CHANGED", callbacks.quests)
     HA.Events:RegisterCallback("ITEM_NAME_ARRIVED", callbacks.itemName)
     HA.Events:RegisterCallback("SOURCE_CACHES_INVALIDATED", B.CanGet.ResetFactionOnly)
     B.CanGet.ResetFactionOnly()
@@ -424,6 +451,7 @@ local function OnHide()
     HA.Events:UnregisterCallback("VENDOR_SCANNED", callbacks.scan)
     HA.Events:UnregisterCallback("HS_VENDOR_STATS_WARMED", callbacks.stats)
     HA.Events:UnregisterCallback("NPC_NAMES_ARRIVED", callbacks.names)
+    HA.Events:UnregisterCallback("DECOR_QUESTS_CHANGED", callbacks.quests)
     HA.Events:UnregisterCallback("ITEM_NAME_ARRIVED", callbacks.itemName)
     HA.Events:UnregisterCallback("SOURCE_CACHES_INVALIDATED", B.CanGet.ResetFactionOnly)
     events:UnregisterAllEvents()
@@ -431,7 +459,7 @@ local function OnHide()
     EventRegistry:UnregisterCallback(TEXT_SCALE_EVENT, textScaleOwner)
     ClearPending()
     B.CanGet.CancelJob()
-    for _, page in pairs(kindPage) do
+    for _, page in ipairs(pages) do
         if page.Closed then page:Closed() end
     end
     Win.closing = false
@@ -451,32 +479,25 @@ local function Build()
             local page = Current()
             return page and page.CloseCard and page:CloseCard()
         end,
-        Search = B.SearchNow, Filter = B.SearchTyped, Focus = B.SearchFocus,
-        HideNA = B.SetHideNA,
+        Filter = B.SearchTyped, Focus = B.SearchFocus,
+        HideNA = B.SetHideNA, HideLocked = B.SetHideLocked,
     })
     events = CreateFrame("Frame", nil, f)
     events:SetScript("OnEvent", OnEvent)
-    local built = {}
     for _, kind in ipairs(kinds) do
-        local page = kindPage[kind]
-        if not built[page] then
-            local frame = CreateFrame("Frame", nil, Win.host)
-            frame:SetAllPoints()
-            frame:Hide()
-            built[page] = frame
-            page:Build(frame)
-        end
-        frames[kind] = built[page]
+        if not LATE[kind] then Make(kind) end
     end
-    local s = B.Saved()
-    State.hideNA = s and s.hideNA == true or false
 end
 
 local function OpenNow()
     if not Win.frame then Build() end
     B.Facts.Here()
     SetCombat(InCombatLockdown())
+    local s = B.Saved()
+    State.hideNA = s and s.hideNA == true or false
+    State.hideLocked = s and s.hideLocked == true or false
     Win.hideNA:SetChecked(State.hideNA)
+    Win.hideLocked:SetChecked(State.hideLocked)
     Win.CheckTextScale()
     State.generation = State.generation + 1
     opening = true
@@ -588,9 +609,10 @@ local function AddRoomPlanLines(tip, itemID, npcID)
     if db and not db.enabled then return end
     if not db or db.showOwned ~= false then
         local state, arg = B.ItemState(itemID, npcID)
-        if state then
+        local words = state and B.Widgets.StateWords(state, arg)
+        if words then
             local c = B.Style.state[state].color
-            tip:AddLine(B.Widgets.StateWords(state, arg), c[1], c[2], c[3])
+            tip:AddLine(words, c[1], c[2], c[3])
         end
     end
     if not db or db.showSource ~= false then

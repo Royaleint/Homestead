@@ -107,12 +107,15 @@ L["Version-check notifications: %s"] = "Version-check notifications: %s"
 L["All"] = "All"
 L["Vendor"] = "Vendor"
 L["Vendors"] = "Vendors"
+L["Decor (search)"] = "Decor"
+L["Show all %d results"] = "Show All %d Results"
 L["Quest"] = "Quest" -- untranslated
 L["Achievement"] = "Achievement"
 L["Profession"] = "Profession"
 L["Event"] = "Event"
 L["Drop"] = "Drop"
 L["Shop"] = BLIZZARD_STORE or "Shop"
+L["Talebound"] = "Talebound" -- untranslated
 L["Treasure"] = "Treasure"
 L["Zone Collection Progress"] = "Zone Collection Progress"
 L["Continent Collection Progress"] = "Continent Collection Progress"
@@ -295,7 +298,6 @@ L["Recipe Unknown"] = "Recipe Unknown"
 L["Other requirement"] = "Other requirement"
 L["Source unknown"] = "Source unknown"
 L["Item %d"] = "Item %d" -- untranslated
-L["%s %s"] = "%s %s" -- untranslated
 L["%s, %s"] = "%s, %s" -- untranslated
 L["%s: %s"] = "%s: %s" -- untranslated
 L["%s with %s"] = "%s with %s"
@@ -325,7 +327,7 @@ L["Shop: %s"] = "Shop: %s"
 L["Twitch Drop"] = "Twitch Drop"
 L["Charity Pack"] = "Charity Pack"
 L["Promotion"] = "Promotion" -- untranslated
-L["Not currently sold"] = "Not currently sold" -- untranslated
+L["Not currently sold"] = "Not currently sold"
 
 -------------------------------------------------------------------------------
 -- Tooltip: shared Homestead block
@@ -386,6 +388,10 @@ L["Reagents"] = "Reagents"
 L["%d needed"] = "%d needed"
 L["Help"] = "Help"
 L["Hide Collected and Opposite Faction"] = "Hide Collected and Opposite Faction"
+L["Hide Locked"] = "Hide Locked"
+L["Hide decor with unmet requirements. Decor with unknown requirements stays visible."] = "Hide decor with unmet requirements. Decor with unknown requirements stays visible."
+L["%d hidden by '%s'."] = "%d hidden by '%s'."
+L["%s and %s"] = "%s and %s"
 L["Hides decor you have collected, vendors with nothing left to collect, and anything only the opposite faction can get."] = "Hides decor you have collected, vendors with nothing left to collect, and anything only the opposite faction can get."
 L["Opens a page explaining this window."] = "Opens a page explaining this window."
 L["The Homestead Hub opens once Homestead has finished loading."] = "The Homestead Hub opens once Homestead has finished loading."
@@ -466,7 +472,6 @@ L["Can get now"] = "Can get now"
 L["Requires: %s"] = "Requires: %s"
 L["Not enough: %s"] = "Not enough: %s"
 L["(%1$s has %2$s)"] = "(%1$s has %2$s)"
-L["Price unknown"] = "Price unknown"
 L["%s only"] = "%s only"
 L["Counting…"] = "Counting…"
 L["Best to get now"] = "Best to get now"
@@ -513,6 +518,26 @@ L["Gold only, no requirements left"] = "Gold only, no requirements left"
 L["No requirements left"] = "No requirements left"
 L["Reading your collection"] = "Reading your collection"
 L["Your Collection Status"] = "Your Collection Status"
+L["Decor quests"] = "Decor quests"
+L["Your decor quests and where you stand."] = "Your decor quests and where you stand."
+L["Daily"] = "Daily"
+L["Weekly"] = "Weekly"
+L["Done today"] = "Done today"
+L["Done this week"] = "Done this week"
+L["Not done"] = "Not done"
+L["In progress"] = "In progress"
+L["Ready to turn in"] = "Ready to turn in"
+L["Ask The Last Architect"] = "Ask The Last Architect"
+L["%d of %d hunt decor still to find"] = "%d of %d hunt decor still to find"
+L["All %d hunt decor collected"] = "All %d hunt decor collected"
+L["%d of %d gift decor not collected"] = "%d of %d gift decor not collected"
+L["All %d gift decor collected"] = "All %d gift decor collected"
+L["From The Last Architect"] = "From The Last Architect"
+L["Resets in %s"] = "Resets in %s"
+L["No decor quests to show right now."] = "No decor quests to show right now."
+L["All of today's decor quests are done. New ones at the next reset."] = "All of today's decor quests are done. New ones at the next reset."
+L["Decor Treasure Hunt"] = "Decor Treasure Hunt" -- untranslated
+L["A Curated Gift"] = "A Curated Gift" -- untranslated
 -- end: Summary
 
 -------------------------------------------------------------------------------
@@ -555,7 +580,7 @@ L["Currency"] = "Currency"
 L["Wares"] = "Wares"
 L["Corners: state top right, bonus top left, event bottom left, copies bottom right."] = "Corners: state top right, bonus top left, event bottom left, copies bottom right."
 L["Collection unknown"] = "Collection unknown"
-L["Greyed: promotion item, or collection status unknown. Not counted in totals."] = "Greyed: promotion item, or collection status unknown. Not counted in totals."
+L["Totals exclude promotional decor and decor with unknown collection status."] = "Totals exclude promotional decor and decor with unknown collection status."
 L["Tile markers"] = "Tile markers"
 L["Top right"] = "Top right"
 L["Top left"] = "Top left"
@@ -574,7 +599,7 @@ L["Right-click: open in the Housing Dashboard"] = "Right-click: open in the Hous
 L["Right-click: Housing Dashboard unavailable in combat"] = "Right-click: Housing Dashboard unavailable in combat"
 L["%s; %s"] = "%s; %s" -- untranslated
 L["%s · %s"] = "%s · %s" -- untranslated
-L["Map"] = WORLD_MAP or "Map"
+L["Map Pin"] = MAP_PIN or "Map Pin"
 L["Start:"] = "Start:" -- untranslated
 L["Use %s"] = "Use %s"
 -- end: Sources
@@ -604,3 +629,17 @@ L["Active Now: %s"] = "Active Now: %s"
 L["Show 3D Preview"] = "Show 3D Preview"
 L["desc_browser_model3d"] = "Shows a 3D model of the decor on its page in the Homestead Hub."
 -- end: Item
+
+-------------------------------------------------------------------------------
+-- Dashboard, Options, and Context Menu
+-------------------------------------------------------------------------------
+L["All Milestones Complete!"] = "All Milestones Complete!"
+L["Next Milestone: %.0f / %d (%d needed)"] = "Next Milestone: %.0f / %d (%d needed)"
+L["%s: Collected %d/%d"] = "%s: Collected %d/%d"
+L["Attach to Map"] = "Attach to Map"
+L["Detach Panel"] = "Detach Panel"
+L["Puts the Homestead Panel back on the edge of the world map."] = "Puts the Homestead Panel back on the edge of the world map."
+L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] = "Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."
+L["Open Settings"] = "Open Settings"
+L["Open Homestead Options"] = "Open Homestead Options"
+L["Default (10)"] = "Default (10)"

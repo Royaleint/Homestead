@@ -62,7 +62,6 @@ Layout.ICONS_PER_ROW = IconsPerRowForWidth(Layout.PANEL_WIDTH)
 
 Layout.PROGRESS_BAR_HEIGHT = 14
 local SEARCH_OPTIONS = { includeItemResults = true }
-Layout.PANEL_TOOLTIP_NAME = "HomesteadMapSidePanelTooltip"
 
 -- Shared row colours. Read-only: a renderer applies one, never mutates it.
 Layout.COLOR_WHITE = { 1, 1, 1 }
@@ -121,9 +120,9 @@ State.searchEditBox = nil
 State.searchBar = nil
 State.searchText = ""
 State.searchResults = nil            -- Array from SearchProvider or nil
-State.searchDebounceTimer = nil      -- C_Timer.NewTimer handle (cancelable)
 State.searchResultsRevision = nil    -- Tracks which index revision results came from
-State.suppressTextChanged = false    -- Prevents debounce on programmatic SetText
+State.listRevision = nil             -- The index revision the suggestion list last searched at
+State.suppressTextChanged = false    -- Programmatic SetText is not typing
 
 local SOURCE_FILTER_LABELS = {
     all = L["All"] or "All",
@@ -133,6 +132,7 @@ local SOURCE_FILTER_LABELS = {
     profession = L["Profession"] or "Profession",
     event = L["Event"] or "Event",
     shop = L["Shop"] or "Shop",
+    talebound = L["Talebound"] or "Talebound",
     drop = L["Drop"] or "Drop",
     treasure = L["Treasure"] or "Treasure",
 }
@@ -161,6 +161,7 @@ State.popOutButton = nil   -- Arrow button to detach (docked mode)
 State.closeButton = nil    -- X button (detached mode)
 State.reattachButton = nil -- Dock-back button (detached mode)
 State.pendingDockedAction = nil  -- "apply" | "remove" | "clear" | nil
+State.pendingPopOut = false
 State.isAutoDetached = false  -- Floating beside the maximized map (runtime only, never saved)
 State.autoPlacement = {}      -- Last applied mode, width, height, topOffset
 State.panelTooltip = nil
@@ -170,11 +171,9 @@ local function GetPanelTooltip()
         return State.panelTooltip
     end
 
-    local tooltip = CreateFrame("GameTooltip", Layout.PANEL_TOOLTIP_NAME, UIParent, "GameTooltipTemplate")
-    tooltip:SetFrameStrata("TOOLTIP")
-    tooltip:SetClampedToScreen(true)
-    tooltip.isHomesteadManagedTooltip = true
-    tooltip.isHomesteadPanelTooltip = true
+    local tooltip = _G.HomesteadMapSidePanelTooltip or HA.SetupPrivateTooltip(
+        CreateFrame("GameTooltip", "HomesteadMapSidePanelTooltip", UIParent, "GameTooltipTemplate"),
+        { strata = "TOOLTIP", clamped = true, managed = true, panel = true })
     State.panelTooltip = tooltip
     return tooltip
 end
@@ -368,6 +367,7 @@ end
 -- and there's no plan to.
 local MAP_DROPDOWN_HIDDEN_TYPES = {
     shop = true,
+    talebound = true,
 }
 
 local function AddSourceFilterMenuEntries(rootDescription)
@@ -550,9 +550,7 @@ local function ResetIcon(icon)
 end
 
 local function AcquireIcon(parent)
-    local icon = FPU.AcquirePooledFrame(State.iconPool, "default", function()
-        return CreateItemIcon(parent)
-    end)
+    local icon = FPU.AcquirePooledFrame(State.iconPool, "default", CreateItemIcon, parent)
     icon:SetParent(parent)
     icon:Show()
     return icon
@@ -1206,7 +1204,7 @@ local function SourceLineText(itemID, source)
     return done and L["%s (%s)"]:format(line, done) or line
 end
 
-local function PopulateItemSourceList(row, itemID, sourceFilter)
+local function PopulateItemSourceList(row, itemID, sourceFilter, preferred)
     if not row then return 0 end
 
     if not row.sourcesFrame then
@@ -1218,7 +1216,7 @@ local function PopulateItemSourceList(row, itemID, sourceFilter)
 
     local sourcesFrame = row.sourcesFrame
     local sourceLines = row.sourceLines
-    local displaySources = GetDisplaySourcesForItem(itemID, sourceFilter)
+    local displaySources = BC.SellerFirst(GetDisplaySourcesForItem(itemID, sourceFilter), preferred)
     local renderedCount
 
     if #displaySources == 0 then
@@ -1396,6 +1394,8 @@ local function RenderItemRow(row, rec)
         if loading then WatchItemName(itemID) end
     end
     local itemIcon = C_Item.GetItemIconByID(itemID)
+    -- A vendor-sold row names the vendor the search chose; the item's own record for it is what the presentation matches.
+    result.sourceData = HA.SearchProvider.SourceOf(result)
     local presentation = GetPanelItemPresentation(itemID, nil, sourceFilter, result)
     local displaySources = presentation and presentation.displaySources or GetDisplaySourcesForItem(itemID, sourceFilter)
     local preferredSource = presentation and presentation.displaySource or GetPreferredDisplaySource(result, displaySources)
@@ -1439,7 +1439,7 @@ local function RenderItemRow(row, rec)
     end
 
     if rec.isExpanded then
-        PopulateItemSourceList(row, itemID, sourceFilter)
+        PopulateItemSourceList(row, itemID, sourceFilter, preferredSource)
     else
         HideItemSourceList(row)
     end
@@ -1449,21 +1449,52 @@ end
 -- Search Helpers
 -------------------------------------------------------------------------------
 
-local function ExecuteSearch()
-    State.searchDebounceTimer = nil
-    local SP = HA.SearchProvider
-    if not SP then return end
-    local query = State.searchEditBox and State.searchEditBox:GetText() or ""
-    query = query:match("^%s*(.-)%s*$") or ""  -- trim
-    State.searchText = query
-    if query == "" then
+-- Whether the results page lists a search result: every item, and the vendors this panel lists. The suggestion list
+-- keeps the same results, so what it counts is what the page shows.
+local function ListsResult(result)
+    return result.resultType == "item"
+        or BC:IsListedVendor(result.vendor) and not VendorFilter.IsOffPanel(result.vendor)
+end
+
+-- Moves the world map to the vendor's zone, at a position this character can use.
+local function ShowVendorZone(vendor)
+    local VF = HA.VendorFilter
+    if VF then
+        local _, vendorMapID = VF.GetUsableVendorCoordinates(vendor)
+        if vendorMapID and WorldMapFrame and not InCombatLockdown() then
+            if not WorldMapFrame:IsShown() then
+                WorldMapFrame:Show()
+            end
+            WorldMapFrame:SetMapID(vendorMapID)
+        end
+    end
+end
+
+-- Shows the results of a search: the full list, or with a pick the row opened and scrolled to. Empty text goes back
+-- to the zone view. The box keeps its text.
+local function ShowSearch(text, results, pick)
+    text = text:match("^%s*(.-)%s*$") or ""
+    State.searchText = text
+    if text == "" then
         State.searchResults = nil
         State.searchResultsRevision = nil
     else
-        State.searchResults = SP:Search(query, SEARCH_OPTIONS)
-        State.searchResultsRevision = SP:GetRevision()
+        State.searchResults = results
+        State.searchResultsRevision = State.listRevision
+    end
+    local pred
+    if pick and pick.vendor then
+        local npcID = pick.vendor.npcID
+        State.expandedVendorID = npcID
+        ShowVendorZone(pick.vendor)
+        pred = function(d) return d.kind == "vendor" and d.vendor.npcID == npcID end
+    elseif pick then
+        local itemID = pick.itemID
+        State.expandedItemID = itemID
+        pred = function(d) return d.kind == "item" and d.itemID == itemID end
     end
     MapSidePanel:RefreshContent()
+    if pred then State.listScrollBox:ScrollToElementDataByPredicate(pred, ScrollBoxConstants.AlignBegin) end
 end
 
 local function ClearSearch(refreshNow)
@@ -1471,7 +1502,7 @@ local function ClearSearch(refreshNow)
     State.searchResults = nil
     State.searchResultsRevision = nil
     State.expandedItemID = nil
-    if State.searchDebounceTimer then State.searchDebounceTimer:Cancel(); State.searchDebounceTimer = nil end
+    if State.suggest then State.suggest:Hide() end
     if State.searchEditBox then
         State.suppressTextChanged = true
         State.searchEditBox:SetText("")
@@ -1549,20 +1580,8 @@ local function CreateVendorRow(parent)
             State.expandedVendorID = nil
         else
             State.expandedVendorID = npcID
-            -- Search mode: also navigate the world map to the vendor's zone, at a
-            -- position this character can use.
-            if self.searchMode then
-                local VF = HA.VendorFilter
-                if VF then
-                    local _, vendorMapID = VF.GetUsableVendorCoordinates(self.vendor)
-                    if vendorMapID and WorldMapFrame then
-                        if not WorldMapFrame:IsShown() then
-                            WorldMapFrame:Show()
-                        end
-                        WorldMapFrame:SetMapID(vendorMapID)
-                    end
-                end
-            end
+            -- Search mode: also navigate the world map to the vendor's zone.
+            if self.searchMode then ShowVendorZone(self.vendor) end
         end
         MapSidePanel:RefreshContent()
     end)
@@ -1572,28 +1591,23 @@ local function CreateVendorRow(parent)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
         tooltip:AddLine(HA.VendorData:GetVendorName(self.vendor) or "Unknown", 1, 1, 1)
         AddStateLine(tooltip, self)
-        local place = HA.VendorPlaceText(self.vendor)
-        if place then
+        -- A search result is the vendor as a whole: one that serves a different faction at each position names the
+        -- faction after each place.
+        local factionPlaces = self.searchMode and HA.VendorFactionPlaces(self.vendor)
+        local place = HA.VendorPlaceText(self.vendor, not self.searchMode)
+        if factionPlaces then
+            for _, entry in ipairs(factionPlaces) do
+                local faction = entry.faction
+                local factionName = (faction == "Alliance" and L["Alliance"]) or (faction == "Horde" and L["Horde"]) or faction
+                tooltip:AddLine((L["%s (%s)"] or "%s (%s)"):format(entry.zone or "?", factionName), 0.7, 0.7, 0.7)
+            end
+        elseif place then
             tooltip:AddLine(place, 0.7, 0.7, 0.7)
         end
         if self.vendor.mapID and ORDER_HALL_MAPS[self.vendor.mapID] then
             tooltip:AddLine("Legion Order Hall", 1, 0.82, 0)
         end
-        if self.vendor.faction and self.vendor.faction ~= "Neutral" then
-            local factionColor = self.vendor.faction == "Alliance" and {0, 0.44, 0.87} or {0.77, 0.12, 0.23}
-            tooltip:AddLine(self.vendor.faction, unpack(factionColor))
-        end
-        -- A search result is the vendor as a whole; a map row is the one position it stands at.
-        local VF = HA.VendorFilter
-        local opposite
-        if self.searchMode then
-            opposite = not VF.CanUseVendor(self.vendor)
-        else
-            opposite = VF.IsOppositeFaction(self.vendor)
-        end
-        if opposite then
-            tooltip:AddLine("Cannot access - opposite faction vendor", 0.8, 0.3, 0.3)
-        end
+        if not factionPlaces then HA.AddVendorFactionLine(tooltip, self.vendor, self.searchMode) end
         if self.total and self.total > 0 then
             local stats = BC:GetVendorStats(self.vendor, State.panelSourceFilter)
             BC.AddSummaryLine(tooltip, stats.collected, stats.total, stats.locked)
@@ -1615,7 +1629,7 @@ local function CreateVendorRow(parent)
         tooltip:Show()
         -- Highlight the corresponding map pin at zone level
         if HA.VendorMapPins and HA.VendorMapPins.HighlightVendor and self.vendor.npcID then
-            HA.VendorMapPins:HighlightVendor(self.vendor.npcID)
+            HA.VendorMapPins:HighlightVendor(self.vendor.npcID, HA.VendorFilter.SpotKey(HA.VendorData:GetUsableSpot(self.vendor)))
         end
     end)
 
@@ -2067,20 +2081,22 @@ local function BuildZoneExpansionRows(zoneMapID, rows)
     if not VendorData or not BC then return end
 
     local VF = HA.VendorFilter
-    local allVendors = VendorData:GetAllVendors(true)
+    local allVendors = VendorData:GetAllVendors(true, true)
     local showOpposite = VF.ShouldShowOppositeFaction()
 
     -- Gather vendors in this zone under the badge count's own key: sibling
     -- merge and sub-zone roll-up both happen inside GetVendorBadgeZone.
-    local zoneVendors = {}
+    local zoneVendors, seenLocations = {}, {}
     for _, vendor in ipairs(allVendors) do
         if not VF.ShouldHideFromPanel(vendor) then
             local coords, badgeZoneMapID = BC.GetVendorBadgeZone(vendor)
             if coords and badgeZoneMapID == zoneMapID then
-                local canAccess = VF.CanAccessVendor(vendor)
-                local isOpposite = VF.IsOppositeFaction(vendor)
-                if canAccess or (isOpposite and showOpposite) then
-                    zoneVendors[#zoneVendors + 1] = vendor
+                local spot = HA.VendorData:GetUsableSpot(vendor)
+                local canAccess = VF.CanAccessVendor(spot)
+                local isOpposite = VF.IsOppositeFaction(spot)
+                if (canAccess or (isOpposite and showOpposite)) and not seenLocations[vendor.npcID] then
+                    zoneVendors[#zoneVendors + 1] = spot
+                    if vendor.locations then seenLocations[vendor.npcID] = true end
                 end
             end
         end
@@ -2319,31 +2335,39 @@ local function CreatePanel()
     State.searchEditBox:SetPoint("BOTTOMRIGHT", State.searchBar, "BOTTOMRIGHT", 0, 0)
     State.searchEditBox:SetMaxLetters(50)
 
+    -- The list opens above the box, over the panel. Attached first: it sets the box's Enter and Escape.
+    State.suggest = HA.SearchSuggest.Attach(State.searchEditBox, {
+        options = SEARCH_OPTIONS,
+        keep = ListsResult,
+        above = true,
+        room = function() return (State.headerFrame:GetTop() or 0) - (State.searchEditBox:GetTop() or 0) end,
+        searched = function() State.listRevision = HA.SearchProvider:GetRevision() end,
+        pick = function(r, text, results) ShowSearch(text, results, r) end,
+        showAll = function(text, results) ShowSearch(text, results) end,
+        escape = function()
+            ClearSearch(true)
+            State.searchEditBox:ClearFocus()
+        end,
+    })
+
     State.searchEditBox.Instructions:SetText("Search decor, vendors...")
     State.searchEditBox.clearButton:HookScript("OnClick", function()
         ClearSearch(true)
         State.searchEditBox:ClearFocus()
     end)
 
-    State.searchEditBox:HookScript("OnTextChanged", function()
+    -- Emptying the box by hand goes back to the zone view; fewer letters than a search takes leaves the results up.
+    State.searchEditBox:HookScript("OnTextChanged", function(self, userInput)
         if State.suppressTextChanged then return end
-        if State.searchDebounceTimer then State.searchDebounceTimer:Cancel() end
-        State.searchDebounceTimer = C_Timer.NewTimer(0.3, ExecuteSearch)
+        local text = self:GetText()
+        State.suggest:Typed(text)
+        if userInput and not text:find("%S") and (State.searchResults or State.searchText ~= "") then ShowSearch("") end
     end)
 
     State.searchEditBox:HookScript("OnEditFocusGained", function()
         if HA.SearchProvider then
             HA.SearchProvider:PreWarm()
         end
-    end)
-
-    State.searchEditBox:HookScript("OnEscapePressed", function(self)
-        ClearSearch(true)
-        self:ClearFocus()
-    end)
-
-    State.searchEditBox:HookScript("OnEnterPressed", function(self)
-        self:ClearFocus()
     end)
 
     -- Back navigation bar (between header and progress bar / scroll area)
@@ -2503,7 +2527,7 @@ local function CreatePanel()
     end)
     State.popOutButton:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Detach Panel")
+        tooltip:SetText(L["Detach Panel"] or "Detach Panel")
         tooltip:Show()
     end)
     State.popOutButton:SetScript("OnLeave", HidePanelTooltip)
@@ -2517,7 +2541,7 @@ local function CreatePanel()
     State.sourceFilterDropdown:SetScript("OnClick", OpenSourceFilterDropdown)
     State.sourceFilterDropdown:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Decor Source Filter")
+        tooltip:SetText(L["Decor Source Filter"] or "Decor Source Filter")
         tooltip:AddLine("Current: " .. GetSourceFilterLabel(State.panelSourceFilter), 1, 1, 1)
         tooltip:Show()
     end)
@@ -2550,7 +2574,7 @@ local function CreatePanel()
     end)
     State.reattachButton:SetScript("OnEnter", function(self)
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:SetText("Attach to Map")
+        tooltip:SetText(L["Attach to Map"] or "Attach to Map")
         tooltip:Show()
     end)
     State.reattachButton:SetScript("OnLeave", HidePanelTooltip)
@@ -2675,16 +2699,16 @@ end
 -- Right-click context menu: quick-access settings for map pins.
 -- Uses WoW 11.0+ native MenuUtil (no library needed).
 local PIN_COLOR_NAMES = {
-    default   = "Default (Gold)",
-    green     = "Bright Green",
-    blue      = "Ice Blue",
-    lightblue = "Light Blue",
-    cyan      = "Cyan",
-    purple    = "Purple",
-    pink      = "Pink",
-    red       = "Red",
-    yellow    = "Yellow",
-    white     = "White",
+    default   = L["Default (Gold)"] or "Default (Gold)",
+    green     = L["Bright Green"] or "Bright Green",
+    blue      = L["Ice Blue"] or "Ice Blue",
+    lightblue = L["Light Blue"] or "Light Blue",
+    cyan      = L["Cyan"] or "Cyan",
+    purple    = L["Purple"] or "Purple",
+    pink      = L["Pink"] or "Pink",
+    red       = L["Red"] or "Red",
+    yellow    = L["Yellow"] or "Yellow",
+    white     = L["White"] or "White",
 }
 
 -- Hover tooltip for a context-menu entry: label as the title, text as the body.
@@ -2708,7 +2732,7 @@ local PIN_COLOR_ORDER = {
 
 local PIN_SIZE_LABELS = {
     [8] = "8 px",
-    [10] = "Default (10)",
+    [10] = L["Default (10)"] or "Default (10)",
     [12] = "12 px",
     [14] = "14 px",
     [16] = "16 px",
@@ -3241,13 +3265,14 @@ function MapSidePanel:RefreshSearchResults()
         rows[#rows + 1] = {
             kind = "header",
             height = Layout.SEARCH_HEADER_HEIGHT,
-            label = HA.DecorBrowser.Style.sourceLabel[sectionKey .. "s"] or HA.DecorBrowser.Style.sourceLabel[sectionKey] or sectionKey,
+            label = HA.DecorBrowser.Style.sourceLabel[sectionKey .. "s"] or HA.DecorBrowser.Style.sourceLabel[sectionKey]
+                or sectionKey == "vendorItem" and L["Decor (search)"] or sectionKey,
         }
     end
 
     for _, result in ipairs(State.searchResults) do
         if result.resultType == "item" then
-            EmitHeader(result.sourceType or "drop")
+            EmitHeader(result.section or result.sourceType or "drop")
             itemCount = itemCount + 1
 
             local itemID = result.itemID
@@ -3265,7 +3290,7 @@ function MapSidePanel:RefreshSearchResults()
                 isExpanded = isExpanded,
                 sourceCount = sourceCount,
             }
-        elseif BC:IsListedVendor(result.vendor) and not VendorFilter.IsOffPanel(result.vendor) then
+        elseif ListsResult(result) then
             EmitHeader("vendor")
             vendorCount = vendorCount + 1
             local vendor = result.vendor
@@ -3653,11 +3678,15 @@ State.ShiftMapRight = function()
     end
 end
 
+-- A maximized map was placed by Blizzard, so the saved windowed anchor is dropped unused.
 local function RestoreMapPosition()
     if not State.mapShifted or not State.savedMapPoint then return end
-    WorldMapFrame:SetPoint(State.savedMapPoint[1], State.savedMapPoint[2], State.savedMapPoint[3],
-        State.savedMapPoint[4], State.savedMapPoint[5])
+    if not WorldMapFrame.isMaximized then
+        WorldMapFrame:SetPoint(State.savedMapPoint[1], State.savedMapPoint[2], State.savedMapPoint[3],
+            State.savedMapPoint[4], State.savedMapPoint[5])
+    end
     State.mapShifted = false
+    State.savedMapPoint = nil
 end
 
 -------------------------------------------------------------------------------
@@ -4096,19 +4125,32 @@ State.panelShowGeneration = 0  -- Incremented each Show, guards deferred callbac
 local function ApplyDockedIntegration()
     State.ShiftMapRight()
 
-    if not ShouldUseStandaloneMode() then
-        ReparentMapElements()
-        -- Defer border + content inset by one frame for accurate layout values.
-        -- Guard with generation counter so a quick close cancels this.
-        State.panelShowGeneration = State.panelShowGeneration + 1
-        local gen = State.panelShowGeneration
-        C_Timer.After(0, function()
-            if gen ~= State.panelShowGeneration then return end
-            if not State.panelFrame or not State.panelFrame:IsShown() then return end
-            UnifyTopBorder()
-            ApplyContentInset()
-        end)
+    if ShouldUseStandaloneMode() then
+        -- Release any joined map chrome left over from a mode toggle deferred across combat.
+        RestoreContentInset()
+        RestoreTopBorder()
+        RestoreMapElements()
+        return
     end
+
+    ReparentMapElements()
+    -- Defer border + content inset by one frame for accurate layout values.
+    -- Guard with generation counter so a quick close cancels this.
+    State.panelShowGeneration = State.panelShowGeneration + 1
+    local gen = State.panelShowGeneration
+    C_Timer.After(0, function()
+        if gen ~= State.panelShowGeneration then return end
+        if not State.panelFrame or not State.panelFrame:IsShown() then return end
+        if InCombatLockdown() then
+            if State.pendingDockedAction ~= "remove"
+                    and State.pendingDockedAction ~= "clear" then
+                State.pendingDockedAction = "apply"
+            end
+            return
+        end
+        UnifyTopBorder()
+        ApplyContentInset()
+    end)
 end
 
 local function RemoveDockedIntegration(restoreMapPosition)
@@ -4142,17 +4184,33 @@ State.combatFrame:SetScript("OnEvent", function()
         State.walletDirty = false
         CheckWalletRows()
     end
-    if not State.pendingDockedAction then return end
+    if not State.pendingDockedAction and not State.pendingPopOut then return end
     local action = State.pendingDockedAction
+    local pendingPopOut = State.pendingPopOut
     State.pendingDockedAction = nil
+    State.pendingPopOut = false
+    if pendingPopOut then
+        -- User clicked Detach while map chrome was attached in combat.
+        -- Intervening map close/maximize/Join toggle leaves pendingPopOut intact;
+        -- RestoreMapPosition skips the saved anchor if the map is maximized by now.
+        -- The player turning the panel off in the same combat clears pendingPopOut
+        -- (MapSidePanel:TurnOff).
+        MapSidePanel:PopOut()
+        return
+    end
     if action == "apply" then
         -- Panel was shown during combat; apply map integration now
         if State.panelFrame and State.panelFrame:IsShown() and not State.isPoppedOut
                 and not WorldMapFrame.isMaximized
                 and WorldMapFrame:IsShown() then
             ApplyDockedIntegration()
+        elseif State.savedPortraitState or State.savedTutorialState or State.savedNavBarState
+                or State.borderUnified or State.contentInsetApplied or State.mapShifted then
+            -- Map closed or panel hid while apply was pending; clear leftover integration.
+            action = "remove"
         end
-    elseif action == "remove" then
+    end
+    if action == "remove" then
         -- Panel was hidden during combat; restore map now. A map maximized since
         -- then was repositioned by Blizzard, so its saved point is stale.
         RemoveDockedIntegration(not WorldMapFrame.isMaximized)
@@ -4435,6 +4493,16 @@ end
 function MapSidePanel:PopOut()
     if not State.panelFrame then return end
     if State.isPoppedOut then return end
+
+    -- Do not move the panel while Blizzard's Portrait/Tutorial/NavBar or docked
+    -- border/inset are still attached during combat lockdown.
+    if InCombatLockdown() and (State.savedPortraitState or State.savedTutorialState
+            or State.savedNavBarState or State.borderUnified or State.contentInsetApplied) then
+        State.panelShowGeneration = State.panelShowGeneration + 1
+        State.pendingPopOut = true
+        return
+    end
+
     State.ExitAutoDetached()
 
     -- 1. Determine detached height: prefer saved user preference (from previous
@@ -4527,6 +4595,7 @@ function MapSidePanel:PopOut()
 end
 
 function MapSidePanel:DockPanel()
+    State.pendingPopOut = false
     if not State.panelFrame then return end
     if not State.isPoppedOut then return end
 
@@ -4639,10 +4708,7 @@ function MapSidePanel:Toggle()
     end
 
     if State.panelFrame:IsShown() then
-        HidePanel()
-        if HA.Addon and HA.Addon.db then
-            HA.Addon.db.profile.vendorTracer.showMapSidePanel = false
-        end
+        self:TurnOff()
     else
         ShowPanel()
         if HA.Addon and HA.Addon.db then
@@ -4662,6 +4728,16 @@ end
 function MapSidePanel:Hide()
     if State.panelFrame then
         HidePanel()
+    end
+end
+
+-- The player turning the panel off also drops a Detach queued during combat;
+-- Hide() alone keeps it, since the Join toggle hides the panel too.
+function MapSidePanel:TurnOff()
+    State.pendingPopOut = false
+    self:Hide()
+    if HA.Addon and HA.Addon.db then
+        HA.Addon.db.profile.vendorTracer.showMapSidePanel = false
     end
 end
 
@@ -4692,12 +4768,12 @@ function MapSidePanel:SetSourceFilter(sourceFilter)
 
     UpdateSourceFilterDropdownText()
 
-    -- Continent/world badges now honor the filter, so invalidate caches
-    -- unconditionally on filter change (the prior zone-only gate at this site
-    -- was a workaround for the unfiltered higher-level paths). Also kick a
-    -- world-map repaint when the map is currently open so pins/badges update
-    -- in place rather than waiting for the next map re-open.
-    if HA.VendorMapPins and HA.VendorMapPins.InvalidateAllCaches then
+    -- Every filter-sensitive cache in BadgeCalculation is already keyed by
+    -- sourceFilter; mark only the world-map render state dirty so warm caches
+    -- survive filter switches without flashing "...".
+    if HA.VendorMapPins and HA.VendorMapPins.MarkWorldMapDirty then
+        HA.VendorMapPins:MarkWorldMapDirty()
+    elseif HA.VendorMapPins and HA.VendorMapPins.InvalidateAllCaches then
         HA.VendorMapPins:InvalidateAllCaches()
     elseif BC and BC.InvalidateAllCaches then
         BC:InvalidateAllCaches()
@@ -5013,10 +5089,10 @@ function MapSidePanel:Initialize()
         State.menuContextMenu = Menu:New({
             name    = "HS.ContextMenu",
             builder = function(owner, rootDescription)
-                rootDescription:CreateTitle("Homestead")
+                rootDescription:CreateTitle(L["Homestead"] or "Homestead")
 
                 -- Toggle: Show map pins
-                local showPinsCheckbox = rootDescription:CreateCheckbox("Show Map Pins", function()
+                local showPinsCheckbox = rootDescription:CreateCheckbox(L["Show Map Pins"] or "Show Map Pins", function()
                     return HA.Addon.db.profile.vendorTracer.showMapPins ~= false
                 end, function()
                     local newVal = HA.Addon.db.profile.vendorTracer.showMapPins == false
@@ -5029,10 +5105,10 @@ function MapSidePanel:Initialize()
                         end
                     end
                 end)
-                AttachMenuTooltip(showPinsCheckbox, "Show Map Pins", "Shows vendor locations on the world map.")
+                AttachMenuTooltip(showPinsCheckbox, L["Show Map Pins"] or "Show Map Pins", L["desc_show_map_pins"] or "Shows vendor locations on the world map.")
 
                 -- Submenu: Pin color
-                local colorSubmenu = rootDescription:CreateButton("Pin Color")
+                local colorSubmenu = rootDescription:CreateButton(L["Pin Color"] or "Pin Color")
                 for _, preset in ipairs(PIN_COLOR_ORDER) do
                     colorSubmenu:CreateRadio(PIN_COLOR_NAMES[preset], function()
                         return (HA.Addon.db.profile.vendorTracer.pinColorPreset or "default") == preset
@@ -5046,7 +5122,7 @@ function MapSidePanel:Initialize()
                 end
 
                 -- Submenu: Pin size
-                local sizeSubmenu = rootDescription:CreateButton("World Map Pin Size")
+                local sizeSubmenu = rootDescription:CreateButton(L["World Map Pin Size"] or "World Map Pin Size")
                 for _, size in ipairs(PIN_SIZE_ORDER) do
                     sizeSubmenu:CreateRadio(PIN_SIZE_LABELS[size], function()
                         return HA.PinFrameFactory:GetPinIconSize() == size
@@ -5061,7 +5137,7 @@ function MapSidePanel:Initialize()
                 -- Detach / Attach panel toggle (only when panel is visible or popped out)
                 if State.panelFrame and (State.panelFrame:IsShown() or State.isPoppedOut) then
                     local detachCheckbox = rootDescription:CreateCheckbox(
-                        State.isPoppedOut and "Attach to Map" or "Detach Panel",
+                        State.isPoppedOut and (L["Attach to Map"] or "Attach to Map") or (L["Detach Panel"] or "Detach Panel"),
                         function() return State.isPoppedOut end,
                         function()
                             if State.isPoppedOut then
@@ -5072,16 +5148,18 @@ function MapSidePanel:Initialize()
                         end
                     )
                     if State.isPoppedOut then
-                        AttachMenuTooltip(detachCheckbox, "Attach to Map", "Puts the Homestead Panel back on the edge of the world map.")
+                        AttachMenuTooltip(detachCheckbox, L["Attach to Map"] or "Attach to Map", L["Puts the Homestead Panel back on the edge of the world map."] or "Puts the Homestead Panel back on the edge of the world map.")
                     else
-                        AttachMenuTooltip(detachCheckbox, "Detach Panel", "Moves the Homestead Panel into its own window. Choose Attach to Map to put it back.")
+                        AttachMenuTooltip(detachCheckbox, L["Detach Panel"] or "Detach Panel", L["Moves the Homestead Panel into its own window. Choose Attach to Map to put it back."] or "Moves the Homestead Panel into its own window. Choose Attach to Map to put it back.")
                     end
                 end
 
                 -- Open full settings
                 rootDescription:CreateDivider()
-                rootDescription:CreateButton("Open Settings", function()
-                    HideUIPanel(WorldMapFrame)
+                rootDescription:CreateButton(L["Open Settings"] or "Open Settings", function()
+                    if not InCombatLockdown() then
+                        HideUIPanel(WorldMapFrame)
+                    end
                     if HA.OptionsFrame and HA.OptionsFrame.Open then
                         HA.OptionsFrame:Open()
                     end

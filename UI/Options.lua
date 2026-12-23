@@ -14,7 +14,7 @@ local function RegisterOptions()
     local Settings = F:RequireModule("Settings", 2)
     local launcher = Settings:New({
         title = HA.L["Homestead"] or "Homestead",
-        buttonText = "Open Homestead Options",
+        buttonText = HA.L["Open Homestead Options"] or "Open Homestead Options",
         launch = function()
             HA.OptionsFrame:Open()
         end,

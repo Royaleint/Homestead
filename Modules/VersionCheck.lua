@@ -28,7 +28,7 @@
       VersionCheck:HandleSlash(args)   /hs version | /hs version on|off
 ]]
 
--- luacheck: globals LE_PARTY_CATEGORY_HOME LE_PARTY_CATEGORY_INSTANCE
+-- luacheck: globals LE_PARTY_CATEGORY_HOME LE_PARTY_CATEGORY_INSTANCE Ambiguate
 
 local _, HA = ...
 
@@ -161,15 +161,19 @@ end
 -- Group-channel resolution
 -------------------------------------------------------------------------------
 
+-- Uses the same party categories as CanSendReply, so the hello goes to the
+-- channel a reply would be allowed on.
 local function SelectGroupChannel()
-    local inInstance, instanceType = IsInInstance()
-    if inInstance and (instanceType == "party" or instanceType == "raid"
-        or instanceType == "pvp" or instanceType == "arena" or instanceType == "scenario") then
-        return "INSTANCE_CHAT"
-    end
-    if IsInRaid() then return "RAID" end
-    if IsInGroup() then return "PARTY" end
+    if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+    if IsInRaid(LE_PARTY_CATEGORY_HOME) then return "RAID" end
+    if IsInGroup(LE_PARTY_CATEGORY_HOME) then return "PARTY" end
     return nil
+end
+
+local function IsSelf(sender)
+    local own = UnitName("player")
+    if (issecretvalue and issecretvalue(own)) or not own then return false end
+    return Ambiguate(sender, "none") == own
 end
 
 -------------------------------------------------------------------------------
@@ -196,8 +200,9 @@ end
 -- Command handlers
 -------------------------------------------------------------------------------
 
-local function OnHello(_, channel)
+local function OnHello(sender, channel)
     if not GROUP_CHANNELS[channel] then return end
+    if IsSelf(sender) then return end
     if replyScheduled[channel] then return end
     replyScheduled[channel] = true
     -- Suppression is per-channel via replyScheduled, independent of the exact
@@ -219,7 +224,7 @@ local function OnVersion(_, channel, peerVersion, peerDate)
     if not IsValidDate(peerDate) then return end
 
     local C = HA.Constants
-    if not C or not C.VERSION then return end
+    if not C or not IsValidVersion(C.VERSION) then return end
 
     local cmp = CompareVersions(peerVersion, C.VERSION)
     if cmp <= 0 then return end  -- peer is same or older; nothing to do
@@ -312,20 +317,18 @@ function VersionCheck:Initialize()
     if eventFrame then return end
     eventFrame = CreateFrame("Frame")
     local frame = eventFrame
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+        C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+    end
+    -- Seed roster transition state so the first GROUP_ROSTER_UPDATE after a
+    -- /reload mid-group does not send a second hello.
+    wasInGroup = IsInGroup() or IsInRaid()
     frame:RegisterEvent("PLAYER_ENTERING_WORLD")
     frame:RegisterEvent("GROUP_ROSTER_UPDATE")
     frame:RegisterEvent("CHAT_MSG_ADDON")
 
     frame:SetScript("OnEvent", function(_, event, ...)
         if event == "PLAYER_ENTERING_WORLD" then
-            -- Idempotent prefix registration. Safe to call repeatedly.
-            if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
-                C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
-            end
-            -- Seed roster transition state so we don't double-send on the
-            -- first GROUP_ROSTER_UPDATE after a /reload mid-group.
-            wasInGroup = IsInGroup() or IsInRaid()
-
             -- Flag set only INSIDE the guild branch: if
             -- IsInGuild() reads false on the first PEW (cold-login guild-info
             -- lag), later loading screens retry instead of silently skipping
@@ -339,6 +342,10 @@ function VersionCheck:Initialize()
             OnGroupRosterUpdate()
         elseif event == "CHAT_MSG_ADDON" then
             local prefix, message, channel, sender = ...
+            if issecretvalue and (issecretvalue(prefix) or issecretvalue(message)
+                or issecretvalue(channel) or issecretvalue(sender)) then
+                return
+            end
             if prefix ~= PREFIX then return end
             local proto, cmd, a, b = ParsePayload(message)
             if proto ~= PROTOCOL_STR then return end

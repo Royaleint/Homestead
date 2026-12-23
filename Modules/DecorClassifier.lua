@@ -56,7 +56,7 @@ function DecorClassifier.ClassifyHousingItem(itemLink)
                 -- shape class) instead of an obvious missing-field signal.
                 decorInfo = {
                     itemID = itemID,
-                    entryID = catalogInfo.entryID,
+                    recordID = catalogInfo.recordID,
                     name = catalogInfo.name,
                 }
             end

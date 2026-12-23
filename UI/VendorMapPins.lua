@@ -44,11 +44,13 @@ local highlightOriginalFrameLevel = nil
 -- Vendor filter/coord helpers resolved in Initialize() to avoid load-order fragility.
 local ShouldHideVendor
 local ShouldHideCompletedVendorPin
-local GetBestVendorCoordinates
+local GetBestVendorXY
 local ShouldShowOppositeFaction
 local CanAccessVendor
 local IsOppositeFaction
 local GetVendorXY
+local AreValidCoordinates
+local SpotKey
 
 -- Badge/collection helpers delegated to BadgeCalculation (loaded before this file)
 local BC = HA.BadgeCalculation
@@ -344,11 +346,17 @@ local function StopMinimapWarmup()
     end
 end
 
+local merchantScanDirty = false
+
 -- Register/Unregister MERCHANT_CLOSED based on pin feature state.
 local function RegisterMerchantClosedEvent()
     if not merchantEventFrame then
         merchantEventFrame = CreateFrame("Frame")
         merchantEventFrame:SetScript("OnEvent", function()
+            if not merchantScanDirty then
+                return
+            end
+            merchantScanDirty = false
             -- Small delay to ensure scanned data is saved.
             C_Timer.After(0.3, function()
                 VendorMapPins:InvalidateBadgeCache()
@@ -475,23 +483,20 @@ function VendorMapPins:IsCustomPinColor()
 end
 
 function VendorMapPins:RefreshAllPinColors()
-    worldMapDirty = true
-    lastRenderedWorldMapID = nil
-
-    if WorldMapProvider and WorldMapProvider.FlushPools then
-        WorldMapProvider:FlushPools()
-    else
-        self:ClearAllPins()
+    -- World map pins are restyled where they stand. Which pins show and
+    -- where does not depend on pin size or colour, so nothing is rebuilt;
+    -- pooled frames are styled when next handed out.
+    if WorldMapProvider and WorldMapProvider.RestyleActivePins then
+        WorldMapProvider:RestyleActivePins()
     end
 
-    -- Minimap pins no longer need a pool flush here — the narrowed
+    -- Minimap pins need no pool flush here — the narrowed
     -- pool key is stable across style changes, and RefreshMinimapPins below
     -- drives a fresh AcquireFrame per pin (which restyles pool hits too).
     -- No longer calls ClearMinimapPins directly either -- that was
     -- an unguarded destructive clear reachable while pins were suppressed
     -- (e.g. changing pin color/size while indoors). RefreshMinimapPins is
     -- the guarded choke point: it hide-checks before clearing anything.
-    self:RefreshPins(true)
     self:RefreshMinimapPins()
 end
 
@@ -507,6 +512,10 @@ end
 
 function VendorMapPins:CloseInteractivePinTooltip()
     HA.VendorPinTooltips:CloseInteractiveTooltip()
+end
+
+function VendorMapPins:IsPinTooltipOwner(pin)
+    return HA.VendorPinTooltips:IsTooltipPin(pin)
 end
 
 -------------------------------------------------------------------------------
@@ -546,6 +555,13 @@ function VendorMapPins:InvalidateAllCaches()
     lastRenderedWorldMapID = nil
     worldMapDirty = true
     lastMinimapMapID = nil
+end
+
+-- Marks only the world map render state dirty without wiping filter-keyed
+-- BadgeCalculation caches (used when switching MapSidePanel source filters).
+function VendorMapPins:MarkWorldMapDirty()
+    lastRenderedWorldMapID = nil
+    worldMapDirty = true
 end
 
 function VendorMapPins:GetZoneVendorCounts(continentMapID, sourceFilter)
@@ -589,43 +605,18 @@ end
 -- Pin Management
 -------------------------------------------------------------------------------
 
-function VendorMapPins:HighlightVendor(npcID)
-    self:ClearHighlight()
+-- Enlarges the vendor's pin. spotKey, a VendorFilter.SpotKey, asks for the pin at that position, and the first of
+-- the vendor's pins stands in when that one is not drawn.
+-- The highlight belongs to a vendor, not to a frame: pin frames are pooled
+-- and handed to other vendors on every rebuild. highlightRequestNpcID and
+-- highlightRequestSpotKey remember which pin was asked for, so the provider
+-- can take the highlight off a frame before it goes back to its pool
+-- (SuspendHighlight) and put it on whichever frame shows that vendor after
+-- the rebuild or a resize (ResumeHighlight).
+local highlightRequestNpcID = nil
+local highlightRequestSpotKey = nil
 
-    local targetNPCID = tonumber(npcID)
-    if not targetNPCID then return end
-
-    local activeFrames = WorldMapProvider and WorldMapProvider.GetActiveVendorFrames
-        and WorldMapProvider:GetActiveVendorFrames() or {}
-
-    for _, frame in ipairs(activeFrames) do
-        local vendor = frame and frame.vendor
-        if frame and frame:IsShown() and vendor and vendor.npcID == targetNPCID then
-            highlightedPinFrame = frame
-            highlightOriginalScale = frame:GetScale() or 1
-            highlightOriginalFrameLevel = frame:GetFrameLevel() or 1
-
-            frame:SetScale(highlightOriginalScale * 1.4)
-            frame:SetFrameLevel(highlightOriginalFrameLevel + 10)
-
-            if not highlightOverlay then
-                highlightOverlay = frame:CreateTexture(nil, "OVERLAY")
-                highlightOverlay:SetAtlas("auctionhouse-itemicon-border-artifact", false)
-                highlightOverlay:SetBlendMode("ADD")
-            end
-
-            highlightOverlay:SetParent(frame)
-            highlightOverlay:ClearAllPoints()
-            highlightOverlay:SetPoint("CENTER", frame, "CENTER", 0, 0)
-            highlightOverlay:SetSize(frame:GetWidth() + 8, frame:GetHeight() + 8)
-            highlightOverlay:SetVertexColor(1, 0.85, 0.2, 0.95)
-            highlightOverlay:Show()
-            return
-        end
-    end
-end
-
-function VendorMapPins:ClearHighlight()
+local function RemoveHighlightFromFrame()
     if highlightOverlay then
         highlightOverlay:Hide()
     end
@@ -640,6 +631,77 @@ function VendorMapPins:ClearHighlight()
     highlightedPinFrame = nil
     highlightOriginalScale = nil
     highlightOriginalFrameLevel = nil
+end
+
+local function ApplyHighlightToVendor(targetNPCID, spotKey)
+    local activeFrames = WorldMapProvider and WorldMapProvider.GetActiveVendorFrames
+        and WorldMapProvider:GetActiveVendorFrames() or {}
+
+    local frame
+    for _, candidate in ipairs(activeFrames) do
+        local vendor = candidate and candidate.vendor
+        if candidate and candidate:IsShown() and vendor and vendor.npcID == targetNPCID then
+            if spotKey == nil or SpotKey(vendor) == spotKey then
+                frame = candidate
+                break
+            end
+            frame = frame or candidate
+        end
+    end
+    if not frame then return end
+
+    highlightedPinFrame = frame
+    highlightOriginalScale = frame:GetScale() or 1
+    highlightOriginalFrameLevel = frame:GetFrameLevel() or 1
+
+    frame:SetScale(highlightOriginalScale * 1.4)
+    frame:SetFrameLevel(highlightOriginalFrameLevel + 10)
+
+    if not highlightOverlay then
+        highlightOverlay = frame:CreateTexture(nil, "OVERLAY")
+        highlightOverlay:SetAtlas("auctionhouse-itemicon-border-artifact", false)
+        highlightOverlay:SetBlendMode("ADD")
+    end
+
+    highlightOverlay:SetParent(frame)
+    highlightOverlay:ClearAllPoints()
+    highlightOverlay:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    highlightOverlay:SetSize(frame:GetWidth() + 8, frame:GetHeight() + 8)
+    highlightOverlay:SetVertexColor(1, 0.85, 0.2, 0.95)
+    highlightOverlay:Show()
+end
+
+function VendorMapPins:HighlightVendor(npcID, spotKey)
+    self:ClearHighlight()
+
+    local targetNPCID = tonumber(npcID)
+    if not targetNPCID then return end
+
+    highlightRequestNpcID = targetNPCID
+    highlightRequestSpotKey = spotKey
+    ApplyHighlightToVendor(targetNPCID, spotKey)
+end
+
+function VendorMapPins:ClearHighlight()
+    highlightRequestNpcID = nil
+    highlightRequestSpotKey = nil
+    RemoveHighlightFromFrame()
+end
+
+-- For the world map provider, before the pins on screen are released or
+-- resized: the frame gives up the ring, its enlarged scale and its raised
+-- level, and the request stays.
+function VendorMapPins:SuspendHighlight()
+    RemoveHighlightFromFrame()
+end
+
+-- For the world map provider, after a rebuild or a resize: the vendor that
+-- was asked for is highlighted again on the frame that shows it now.
+function VendorMapPins:ResumeHighlight()
+    if highlightRequestNpcID then
+        RemoveHighlightFromFrame()
+        ApplyHighlightToVendor(highlightRequestNpcID, highlightRequestSpotKey)
+    end
 end
 
 function VendorMapPins:ClearAllPins()
@@ -961,7 +1023,7 @@ end
 
 local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderState)
     local showOpposite = ShouldShowOppositeFaction()
-    local addedVendors = {}  -- Track by npcID to avoid duplicates
+    local addedVendors = {}  -- Track by SpotKey to avoid duplicates
     local shouldLogSilvermoonDebug = IsDebugModeEnabled() and IsSilvermoonClusterDebugMap(mapID)
     local staticVendorCount = 0
     local staticProcessedCount = 0
@@ -975,19 +1037,20 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
     -- Helper function to process a vendor
     local function ProcessVendor(vendor)
         if not vendor or not vendor.npcID then return end
-        if addedVendors[vendor.npcID] then return end
+        local spotKey = SpotKey(vendor)
+        if addedVendors[spotKey] then return end
 
         -- Endeavor vendors are visible only when their theme is active.
         if HA.EndeavorsData and HA.EndeavorsData.IsVendorActive
                 and not HA.EndeavorsData:IsVendorActive(vendor) then
-            addedVendors[vendor.npcID] = true
+            addedVendors[spotKey] = true
             return
         end
 
         -- Skip unreleased or no-decor vendors
         if ShouldHideVendor(vendor) then
             -- Mark as processed to avoid re-checking in scanned vendors loop
-            addedVendors[vendor.npcID] = true
+            addedVendors[spotKey] = true
             return
         end
 
@@ -999,43 +1062,46 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
         -- cache miss, so it runs second, matching the minimap and
         -- EmitPortalBadges chokepoints.
         if ShouldHideCompletedVendorPin(vendor, filter) then
-            addedVendors[vendor.npcID] = true
+            addedVendors[spotKey] = true
             return
         end
 
         -- Get best coordinates (scanned preferred over static)
-        local coords, vendorMapID = GetBestVendorCoordinates(vendor)
+        local coordX, coordY, vendorMapID, coordSource = GetBestVendorXY(vendor)
 
         -- Use the vendor's STATIC mapID for inclusion check — the scanned mapID
         -- reflects where the player was, not where the vendor belongs. Scanned
         -- coords are still used for position precision via vendorMapID.
         local staticMapID = vendor.mapID
-        if coords and vendorMapID and (validMapIDs[vendorMapID] or validMapIDs[staticMapID]) then
+        if coordSource and vendorMapID and (validMapIDs[vendorMapID] or validMapIDs[staticMapID]) then
             local canAccess = self:CanAccessVendor(vendor)
             local isOpposite = self:IsOppositeFaction(vendor)
 
             -- Show vendor if accessible OR if opposite faction and setting enabled
             if canAccess or (isOpposite and showOpposite) then
                 -- Try projection with the coordinate source mapID first.
-                -- If that fails and the static mapID differs, retry with static.
+                -- If that fails and the static mapID differs, retry with static;
+                -- the pin then records the static map its position came from.
+                local pinMapID = vendorMapID
                 local ok, projectedX, projectedY, reason = MPP:ProjectVendorPinToZoneView(
                     mapID,
                     vendorMapID,
-                    coords.x,
-                    coords.y
+                    coordX,
+                    coordY
                 )
                 if not ok and staticMapID and staticMapID ~= vendorMapID then
                     local sx, sy = GetVendorXY(vendor)
-                    if sx and sy then
+                    if sx and sy and AreValidCoordinates(sx, sy) then
                         ok, projectedX, projectedY, reason = MPP:ProjectVendorPinToZoneView(
                             mapID, staticMapID, sx, sy)
+                        if ok then pinMapID = staticMapID end
                     end
                 end
-                addedVendors[vendor.npcID] = true
+                addedVendors[spotKey] = true
                 if ok then
                     renderState.vendorPins[#renderState.vendorPins + 1] = {
                         vendor = vendor,
-                        mapID = vendorMapID,
+                        mapID = pinMapID,
                         x = projectedX,
                         y = projectedY,
                         reason = reason,
@@ -1072,7 +1138,7 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
                 if shouldSkip then
                     staticSkippedCount = staticSkippedCount + 1
                     -- Mark as processed to prevent re-check in scanned vendors loop
-                    addedVendors[vendor.npcID] = true
+                    addedVendors[SpotKey(vendor)] = true
                     if HA.DevAddon and HA.Addon.db.profile.debug then
                         HA.Addon:Debug(format("Skipping static vendor %s (%d) on map %d - %s",
                             vendor.name or "Unknown", vendor.npcID, queryMapID, skipReason or "unknown"))
@@ -1092,15 +1158,15 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
             -- Only process if this scanned vendor's mapID matches the current map or a child map
             -- AND we haven't already added this vendor from static data
             -- A saved scan never shows a holiday vendor outside its holiday.
-            if validMapIDs[scannedData.mapID] and not addedVendors[npcID]
+            if validMapIDs[scannedData.mapID] and not addedVendors[npcID] and not addedVendors[-npcID]
                     and not HA.VendorData:IsHolidayVendorHidden(npcID) then
                 scannedFallbackCount = scannedFallbackCount + 1
                 -- Try to get full vendor info from static data, fall back to scanned data
                 local vendor = HA.VendorData:GetVendor(npcID)
-                if vendor then
+                if vendor and not vendor.locations then
                     scannedFallbackProcessedCount = scannedFallbackProcessedCount + 1
                     ProcessVendor(vendor)
-                else
+                elseif not vendor then
                     -- Vendor not in static database - create a temporary vendor object from scanned data
                     local tempVendor = {
                         npcID = npcID,
@@ -1136,6 +1202,21 @@ local function CollectVendorPinRecords(self, mapID, validMapIDs, filter, renderS
 end
 
 VendorMapPins.pinSourceProviders.vendor = { collect = CollectVendorPinRecords }
+
+-- Vendor pins for the HybridMinimap canvas. Like the round minimap it shows
+-- vendors only and ignores the side panel's source filter; only the vendor
+-- toggle in the map filter menu hides them.
+function VendorMapPins:BuildHybridMinimapVendorPins(mapID)
+    local renderState = { mapID = mapID, vendorPins = {} }
+    if not IsMapFilterSourceEnabled("vendor") then return renderState.vendorPins end
+
+    local validMapIDs = { [mapID] = true }
+    for _, childMapID in ipairs(MPP:GetMoreSpecificChildMapIDs(mapID)) do
+        validMapIDs[childMapID] = true
+    end
+    CollectVendorPinRecords(self, mapID, validMapIDs, nil, renderState)
+    return renderState.vendorPins
+end
 
 -------------------------------------------------------------------------------
 -- Drop pin provider
@@ -1473,11 +1554,13 @@ function VendorMapPins:Initialize()
     local VendorFilter = HA.VendorFilter
     ShouldHideVendor = VendorFilter.ShouldHideVendor
     ShouldHideCompletedVendorPin = VendorFilter.ShouldHideCompletedVendorPin
-    GetBestVendorCoordinates = VendorFilter.GetBestVendorCoordinates
+    GetBestVendorXY = VendorFilter.GetBestVendorXY
     ShouldShowOppositeFaction = VendorFilter.ShouldShowOppositeFaction
     CanAccessVendor = VendorFilter.CanAccessVendor
     IsOppositeFaction = VendorFilter.IsOppositeFaction
     GetVendorXY = VendorFilter.GetVendorXY
+    AreValidCoordinates = VendorFilter.AreValidCoordinates
+    SpotKey = VendorFilter.SpotKey
 
     -- Get settings from saved variables
     if HA.Addon and HA.Addon.db and HA.Addon.db.profile.vendorTracer then
@@ -1602,6 +1685,9 @@ function VendorMapPins:Initialize()
     -- Listen for vendor scan events to refresh pins with new data
     if HA.Events then
         HA.Events:RegisterCallback("VENDOR_SCANNED", function(vendorRecord, hadRequirementDiscovery)
+            if hadRequirementDiscovery or (vendorRecord and (vendorRecord.hasDecor or vendorRecord.hasHousing)) then
+                merchantScanDirty = true
+            end
             -- Newly discovered item requirements can change availability/lock
             -- state for that item wherever else it's sold, not just at this
             -- vendor — a per-vendor invalidation would leave other vendors'

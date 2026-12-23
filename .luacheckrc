@@ -33,6 +33,7 @@ read_globals = {
 
     -- WoW constants
     "BANK_CONTAINER",
+    "MIN_CHARACTER_SEARCH", -- search letter threshold, 1 in koKR, zhCN and zhTW
     "MERCHANT_ITEMS_PER_PAGE",
     "RETRIEVING_ITEM_INFO",
 
@@ -45,7 +46,7 @@ read_globals = {
     "CreateDataProvider",
     "CreateFromMixins",
     "CreateScrollBoxListLinearView", "CreateScrollBoxListGridView",
-    "CreateColor", "CreateAnchor", "CreateAtlasMarkup",
+    "CreateColor", "CreateAnchor", "CreateAtlasMarkup", "SecondsToTime",
     "CreateFramePool", "CreateUnsecuredRegionPoolInstance",
     "EventRegistry",
     "FrameUtil", "TextSizeManager",
@@ -78,7 +79,6 @@ read_globals = {
     "NineSliceUtil",
     "PixelUtil",
     "PlaySound",
-    "OpenWorldMap",
     "WorldMapFrame",
     -- Templates
     "BackdropTemplate",
@@ -107,6 +107,7 @@ read_globals = {
     "C_MerchantFrame",
     "C_MajorFactions",
     "C_QuestLog",
+    "C_QuestInfoSystem",
     "C_Reputation",
     "C_SpellBook",
     "C_SuperTrack",
@@ -132,7 +133,9 @@ read_globals = {
     "GetScreenWidth", "GetScreenHeight",
     "GetRealmName",
     "GetServerTime",
+    "HaveQuestData",
     "GetTime",
+    "strlenutf8",
     "HideUIPanel",
     "InCombatLockdown",
     "HousingModelPreviewFrame",
@@ -177,7 +180,7 @@ files["Locale/enUS.lua"] = {
     read_globals = {
         "GENERAL", "CLOSE", "MINIMAP_LABEL", "BLIZZARD_STORE", "WORLDMAP_BUTTON",
         "SHIFT_KEY_TEXT", "ALT_KEY_TEXT", "CTRL_KEY_TEXT", "HOUSING_DASHBOARD_ENDEAVOR",
-        "BROWSE_NO_RESULTS", "FACTION_ALLIANCE", "FACTION_HORDE", "WORLD_MAP",
+        "BROWSE_NO_RESULTS", "FACTION_ALLIANCE", "FACTION_HORDE", "MAP_PIN",
         "HOUSING_CATALOG_FILTERS_FIRST_ACQUISITION", "HOUSING_DECOR_FIRST_ACQUISITION_AVAILABLE",
         "ZONE_COLON", "LOCATION_COLON", "CRITERIA_COMPLETED", "INCOMPLETE",
         "ACCOUNT_QUEST_LABEL",

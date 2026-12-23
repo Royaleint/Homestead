@@ -21,6 +21,8 @@ local frame
 local list        -- Foundry.List controller for the options scroll area
 local navButtons = {}
 local activeSection = "general"
+local lastRenderedSection = nil
+local lastRenderedRows = nil
 local rowControlCache = {}
 local sectionHeaderRows = {}
 local sectionDescriptionRows = {}
@@ -44,7 +46,6 @@ local DEFAULT_ROW_HEIGHTS = {
     header = 36,
     description = 24,
     checkbox = 32,
-    button = 32,
     slider = 46,
     dropdown = 40,
     color = 34,
@@ -337,6 +338,17 @@ local function CreateShell()
     ownerFrame:EnableMouse(true)
     ownerFrame:SetClampedToScreen(true)
     ownerFrame:Hide()
+    if HA.EnableSafeEscapeClose then
+        -- Escape with a dropdown open closes the menu and keeps Options open (as the Hub window does)
+        HA.EnableSafeEscapeClose(ownerFrame, function()
+            local menus = Menu.GetManager()
+            if menus:IsAnyMenuOpen() then
+                menus:CloseMenus()
+            else
+                ownerFrame:Hide()
+            end
+        end)
+    end
 
     SetTitle(ownerFrame)
 
@@ -449,8 +461,27 @@ function OptionsFrame:IsShown()
     return frame and frame:IsShown() and true or false
 end
 
+local function SameRowList(a, b)
+    if not a or not b or #a ~= #b then
+        return false
+    end
+    for i = 1, #a do
+        if a[i] ~= b[i] then
+            return false
+        end
+    end
+    return true
+end
+
+local function RefreshVisibleRow(rowFrame)
+    local child = rowFrame and rowFrame.homesteadOptionsChild
+    if child and child.homesteadRefresh then
+        child:homesteadRefresh()
+    end
+end
+
 function OptionsFrame:ShowSection(sectionKey)
-    if not frame then return end
+    if not list then return end
 
     local model = HA.OptionsModel
     if not model or not model.GetSection then
@@ -484,6 +515,13 @@ function OptionsFrame:ShowSection(sectionKey)
         end
     end
 
+    if lastRenderedSection == activeSection and SameRowList(rows, lastRenderedRows) and list.ForEachFrame then
+        list:ForEachFrame(RefreshVisibleRow)
+        return
+    end
+
+    lastRenderedSection = activeSection
+    lastRenderedRows = rows
     list:SetData(rows)
 end
 
@@ -511,8 +549,6 @@ function OptionsFrame:RenderRow(rowFrame, row)
             child = controls.CreateDescription(rowFrame, row)
         elseif row.type == "checkbox" then
             child = controls.CreateCheckbox(rowFrame, row, function() OptionsFrame:Refresh() end)
-        elseif row.type == "button" then
-            child = controls.CreateButton(rowFrame, row)
         elseif row.type == "slider" then
             child = controls.CreateSlider(rowFrame, row, function() OptionsFrame:Refresh() end)
         elseif row.type == "dropdown" then

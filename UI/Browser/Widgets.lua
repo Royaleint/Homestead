@@ -94,7 +94,8 @@ function W.IconRowHeight()
 end
 
 function W.StateWords(state, arg)
-    return S.state[state].word:format(arg or "")
+    local word = S.state[state].word
+    return word and word:format(arg or "")
 end
 
 function W.Well(parent)
@@ -260,9 +261,7 @@ function W.NewTile(parent, size)
     return tile
 end
 
--- A placeholder drawn for an item waits for that item's data and then draws its own icon, unless the tile was set
--- again first. A tile set again for the item it already waits on keeps that wait. An item the game has no record of
--- cannot be waited on (asking raises an error).
+-- Keep a pending icon request only while the tile still shows that item. Missing IDs cannot be requested.
 local function WatchIcon(tile, itemID)
     if itemID and tile.iconFor == itemID and tile.cancelIcon then return end
     if tile.cancelIcon then tile.cancelIcon() end
@@ -278,13 +277,16 @@ local function WatchIcon(tile, itemID)
     if tile.iconFor == itemID then tile.cancelIcon = cancel end
 end
 
--- d = { icon (file) or atlas, itemID }; the border, if the tile has one, takes the colour r, g, b. Sets every field,
--- so a recycled tile keeps nothing.
-function W.SetTile(tile, d, r, g, b)
+-- Reset the icon and border on each bind. Return the tint flag for the full tile.
+function W.SetTile(tile, d, r, g, b, unowned)
     local icon = not d.atlas and (d.icon or T.placeholderIcon)
     if d.atlas then tile.icon:SetAtlas(d.atlas) else tile.icon:SetTexture(icon) end
     WatchIcon(tile, icon == T.placeholderIcon and d.itemID or nil)
+    local red = unowned or d.state == "locked" or d.state == "faction" or d.mark ~= nil
+    tile.icon:SetDesaturated(red)
+    tile.icon:SetVertexColor(unpack(red and K.stop or K.body))
     if tile.border then tile.border:SetVertexColor(r, g, b, 1) end
+    return red
 end
 
 local function Natural(el)
@@ -359,6 +361,7 @@ end
 -- A recycled frame drops its data, and its tooltip if it owns it (the wheel scrolled it away under the mouse).
 local function Reset(self)
     self.d, self.itemID, self.npcID, self.onClick, self.onEnter = nil, nil, nil, nil, nil
+    if self.tint then self.tint:Hide() end
     B.HideTooltipFor(self)
 end
 
@@ -486,7 +489,7 @@ function W.BuildRow(row)
         badge:SetShown(false)
         Vis.Marker.Set(clock, nil)
         Vis.Marker.Set(star, nil)
-        words:SetShown(st ~= nil and d.state ~= "allDone")
+        words:SetShown(st ~= nil and st.word ~= nil and d.state ~= "allDone")
         words:SetText(st and W.StateWords(d.state, d.arg) or "")
         words:SetTextColor(c[1], c[2], c[3])
         Vis.Marker.Set(mark, st and d.state ~= "allDone" and st.glyph or nil, c)
@@ -512,9 +515,8 @@ function W.BuildRow(row)
             local unowned = e.state ~= nil and e.state ~= "owned" and e.state ~= "counting"
             local r, g, b = W.QualityRGB(e.quality)
             btn.itemID = e.itemID
-            W.SetTile(btn.tile, e, r, g, b)
-            btn.tile.icon:SetDesaturated(unowned)
-            btn:SetAlpha(unowned and R.dim or 1)
+            W.SetTile(btn.tile, e, r, g, b, unowned)
+            btn:SetAlpha(1)
             btn:ClearAllPoints()
             btn:SetPoint("RIGHT", bottom, "LEFT", -x, 0)
             btn:Show()
@@ -549,7 +551,6 @@ function W.BuildRow(row)
         tile.plate:SetShown(not d.noTile)
         tile.border:SetShown(not d.noTile)
         W.SetTile(tile, d, r, g, b)
-        tile.icon:SetDesaturated(d.state == "locked")
         local left = SP.s + (d.noTile and 0 or R.tile + SP.s)
         name:SetText(d.name or "")
         name:SetTextColor(r, g, b)
@@ -564,7 +565,11 @@ function W.BuildRow(row)
             return
         end
         top:ClearAllPoints()
-        if st and not done then top:SetPoint("TOPRIGHT", -inset, -R.pad) else top:SetPoint("RIGHT", row, "RIGHT", -inset, 0) end
+        if st and (st.word or st.glyph) and not done then
+            top:SetPoint("TOPRIGHT", -inset, -R.pad)
+        else
+            top:SetPoint("RIGHT", row, "RIGHT", -inset, 0)
+        end
         HideIcons(1)
         name:ClearAllPoints()
         name:SetPoint("TOPLEFT", row, "TOPLEFT", left, -R.pad)
@@ -582,7 +587,7 @@ function W.BuildRow(row)
         -- The right words truncate first: each line's left text keeps the width it needs, up to half the room.
         Pack(top, Cap(name, room), price, badge, clock, star)
 
-        words:SetShown(st ~= nil and not done)
+        words:SetShown(st ~= nil and st.word ~= nil and not done)
         words:SetText(st and W.StateWords(d.state, d.arg) or "")
         words:SetTextColor(c[1], c[2], c[3])
         Vis.Marker.Set(mark, st and not done and st.glyph or nil, c)
@@ -609,7 +614,7 @@ W.rowKind = {
 }
 
 -- A decor quest row: { itemID, name, icon, quality, state, quest (name), start (fn to the giver's words or nil),
--- where (third line), onQuest, onMap (nil: no Map button) }. Its icon has the catalog tile's clicks and tooltip.
+-- where (third line), onQuest, onMap (nil: no Map Pin button) }. Its icon has the catalog tile's clicks and tooltip.
 local function MeasureQuestRow()
     local h = W.TextHeight("body")
     return 2 * R.pad + math.max(3 * h + 2 * R.gap, S.ware.size, 2 * (h + SP.s) + SP.xs)
@@ -637,7 +642,6 @@ local function SetQuestRow(row, d)
     row.quest:SetWidth(w)
     row.map:SetWidth(w)
     row.map:SetShown(d.onMap ~= nil)
-    row.map:SetEnabled(not B.State.inCombat)
     t[1]:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(w + 2 * SP.s), -R.pad)
     t[2]:SetPoint("TOPRIGHT", t[1], "BOTTOMRIGHT", 0, -R.gap)
     t[3]:SetPoint("TOPRIGHT", t[2], "BOTTOMRIGHT", 0, -R.gap)
@@ -655,12 +659,7 @@ W.questKind = {
         row.quest = W.NewButton(row, L["Quest"], function() row.d.onQuest() end)
         row.quest:SetScript("OnEnter", function(self) row.d.onQuestTip(self) end)
         row.quest:SetScript("OnLeave", HideTip)
-        row.map = W.NewButton(row, L["Map"], function() row.d.onMap() end)
-        row.map:SetMotionScriptsWhileDisabled(true)
-        row.map:SetScript("OnEnter", function(self)
-            if not self:IsEnabled() then W.TextTip(self, "ANCHOR_LEFT", L["Not available in combat"]) end
-        end)
-        row.map:SetScript("OnLeave", HideTip)
+        row.map = W.NewButton(row, L["Map Pin"], function() row.d.onMap() end)
         row.quest:SetPoint("TOPRIGHT", -SP.s, -R.pad)
         row.map:SetPoint("BOTTOMRIGHT", -SP.s, R.pad)
         row.lines = {}
@@ -754,8 +753,7 @@ function W.NewList(parent, opts)
     return list
 end
 
--- A ware cell is its icon. Given named, it is a catalog tile: Blizzard's tile frame round the icon, with its own
--- tooltip and clicks (the Housing Dashboard on a right-click when it can open, else the item).
+-- Catalog cells add the dashboard frame, hover and right-click to the vendor tile.
 function W.NewWareCell(cell, named)
     local t = S.tile
     local tile, hover
@@ -803,10 +801,17 @@ function W.NewWareCell(cell, named)
         self.d, self.itemID, self.npcID = d, d.itemID, d.npcID
         local st = S.state[d.state]
         local r, g, b = W.QualityRGB(d.quality)
-        W.SetTile(tile, d, r, g, b)
-        local grey = d.state == "locked" or d.mark ~= nil
-        tile.icon:SetDesaturated(grey)
-        Vis.Marker.Set(mark, st and st.glyph, st and st.color)
+        local red = W.SetTile(tile, d, r, g, b)
+        -- Cover the frame and picture below the corner symbols.
+        if red and not self.tint then
+            local tint = cell:CreateTexture(nil, "ARTWORK", nil, 1)
+            tint:SetAllPoints()
+            tint:SetColorTexture(K.stop[1], K.stop[2], K.stop[3], 1)
+            tint:SetAlpha(0.38)
+            self.tint = tint
+        end
+        if self.tint then self.tint:SetShown(red) end
+        Vis.Marker.Set(mark, st and st.glyph, st and (d.state == "faction" and K.body or st.color))
         Vis.Marker.Set(star, d.bonus and "star" or nil, K.gold)
         Vis.Marker.Set(clock, d.active and "clock" or nil, K.badge)
         copies:SetShown(d.copies ~= nil)
@@ -828,6 +833,7 @@ function W.NewWareCell(cell, named)
     cell:SetScript("OnClick", function(self, button)
         if W.Linked(self.itemID) or not self.itemID then return end
         if named and button == "RightButton" and B.OpenInCatalog(self.itemID) then return end
+        if self.npcID and self.d.onClick then return self.d.onClick(button) end
         B.Go({ kind = "item", id = self.itemID })
     end)
     if named then
@@ -900,13 +906,14 @@ function W.NewTileGrid(parent, describe)
     local t = S.tile
     local n, width, data, rows, drawn = 0, t.min, {}, {}, false
     -- owed: data is not yet drawn; kept: whether that draw keeps the scroll position.
-    local owed, kept, ticking, Tick = false, false, false, nil
+    local owed, kept, ticking, Tick, tries = false, false, false, nil, 0
     local function Wake()
         if ticking then return end
         ticking = true
         C_Timer.After(0, Tick)
     end
     local function ResetRow(f)
+        f.row = nil
         for _, c in ipairs(f.cells) do c:Reset() end
     end
     local function RedrawRow(f)
@@ -970,9 +977,7 @@ function W.NewTileGrid(parent, describe)
     local function Wheel()
         box:EnableMouseWheel(box:HasScrollableExtent())
     end
-    -- The client can drop the layout of rows it was handed (one asked for inside its own layout, or a resize while
-    -- its size script is detached). On the next frame the box is shown with room, a box that laid out no row for
-    -- them is laid out once more; a hidden box is looked at when shown.
+    -- Layout can be lost during resize or nested layout. Retry once when visible with room and no frames.
     local unlaid, looking = false, false
     local function Verify()
         looking = false
@@ -987,7 +992,7 @@ function W.NewTileGrid(parent, describe)
         looking = true
         C_Timer.After(0, Verify)
     end
-    -- Setting the data lays out the rows and binds the shown ones, each bind traced inside it.
+    -- Trace each visible bind.
     local function Draw(keep)
         local provider = Trace("browser_grid_provider", #rows, CreateDataProvider, rows)
         drawn, owed = true, false
@@ -996,9 +1001,7 @@ function W.NewTileGrid(parent, describe)
         unlaid = true
         Look()
     end
-    -- A frame's work while the box is shown (its OnShow starts it again): a draw still owed until the box can lay out
-    -- a row. Measuring a box laid out since the last frame can resize it at once, and the size hook then draws, so
-    -- owed is read again after each measure.
+    -- Retry for 30 frames per show. Measurement may trigger a draw, so recheck owed.
     function Tick()
         ticking = false
         if not box:IsVisible() then return end
@@ -1008,9 +1011,10 @@ function W.NewTileGrid(parent, describe)
             Group()
             Draw(kept)
         end
-        if owed then Wake() end
+        tries = owed and tries + 1 or 0
+        if tries % 30 > 0 then Wake() end
     end
-    -- A new stride draws the rows again, and a draw still owed is made as soon as the box can lay out a row.
+    -- Regroup on stride changes and finish deferred draws.
     box:HookScript("OnSizeChanged", function()
         local moved = Restride()
         local ready = not moved and Ready()
@@ -1032,6 +1036,14 @@ function W.NewTileGrid(parent, describe)
             if tbl[i] ~= data[i] then return false end
         end
         return true
+    end
+
+    -- Releasing a hidden grid needs no layout, even when it has no height yet.
+    local setRows = list.SetData
+    function list:Clear()
+        data, rows, owed, unlaid = {}, {}, false, false
+        setRows(self, rows)
+        Wheel()
     end
 
     function list:SetData(tbl, keep)
@@ -1089,6 +1101,10 @@ end
 
 function W.FooterText(d)
     local p, hide = d.parts or { { d.faction, d.factionName } }, L["Hide Collected and Opposite Faction"]
+    if B.State and B.State.hideLocked then
+        hide = B.State.hideNA and L["%s and %s"]:format(hide, L["Hide Locked"]) or L["Hide Locked"]
+        return L["%d hidden by '%s'."]:format(d.hidden, hide)
+    end
     if p[2] then
         return L["%d hidden by '%s' (%d collected, %d %s only, %d %s only)."]:format(
             d.hidden, hide, d.collected, p[1][1], p[1][2], p[2][1], p[2][2])
