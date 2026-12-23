@@ -82,8 +82,8 @@ Constants.ExcludedDecorItems = {
 -------------------------------------------------------------------------------
 -- Version Info
 -------------------------------------------------------------------------------
-Constants.VERSION = "2.20.2"
-Constants.RELEASE_DATE = "2026-12-13"   -- ISO YYYY-MM-DD. Bump alongside VERSION.
+Constants.VERSION = "2.21.0"
+Constants.RELEASE_DATE = "2026-12-22"   -- ISO YYYY-MM-DD. Bump alongside VERSION.
 Constants.ADDON_NAME = "Homestead"
 Constants.ADDON_SHORT = "HS"
 Constants.WELCOME_SEEN_VERSION_MAX = 4

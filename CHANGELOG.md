@@ -2,6 +2,37 @@
 
 ---
 
+## Homestead v2.21.0 (12-22-2026)
+
+Search suggestions, clearer vendor tooltips, and fixes for decor wrongly marked as collected.
+
+---
+
+## Search
+
+- The search box in the Homestead Panel now suggests decor and vendors as you type. Click one, or use the arrow keys and Enter.
+
+---
+
+## Tooltips
+
+- When several vendors sell the same decor, tooltips now put one you can buy from first.
+- When a requirement applies to only some of those vendors, the tooltip names which ones.
+- Vendor tooltips now say "Alliance only" or "Horde only", and tell you when your character can't buy there.
+
+---
+
+## Fixes
+
+- Fixed some decor wrongly showing as collected. Homestead corrects these after you log in.
+- Fixed friendship requirements for decor sold by the Tillers in Pandaria.
+- Fixed collection markers in bags and at vendors showing on top of other windows.
+- Fixed collection markers being cut off at the corner in BetterBags.
+- Fixed reputation, renown and profession requirements not being recognized in some languages.
+- Translated more of the Homestead Panel's menus and the Open Homestead Options button in the game's Settings.
+
+---
+
 ## Homestead v2.20.2 (12-13-2026)
 
 Homestead does less work, plus minimap and Options fixes.
