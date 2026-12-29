@@ -1062,10 +1062,28 @@ local function normalizeAndValidateRequirement(req)
     return nil
 end
 
+local GetFactionIDByName
+-- Forward-declared so GetRequirements can avoid memoizing unresolved reputation merges while empty.
+local factionNameToID = nil
+
+-- Name-only key for reputation requirements, used as a fallback dedupe key when a
+-- confirmed row carries factionID but its faction name is absent from LEGACY_FACTION_NAME_TO_ID
+-- and C_MajorFactions.
+local function getRequirementNameKey(req)
+    if req.type == "reputation" then
+        return "reputation:" .. ((req.faction or ""):gsub("%.$", ""))
+    end
+    return nil
+end
+
 -- Deduplication key for a requirement. Higher-priority source's version wins
 -- (first-seen kept; later duplicates with the same key are discarded).
 local function getRequirementDedupeKey(req)
     if req.type == "reputation" then
+        local factionID = req.factionID or GetFactionIDByName(req.faction)
+        if factionID then
+            return "reputation:id:" .. tostring(factionID)
+        end
         -- Catalog text can end the faction name with a full stop; the same faction must still match.
         return "reputation:" .. ((req.faction or ""):gsub("%.$", ""))
     elseif req.type == "achievement" then
@@ -1086,14 +1104,14 @@ end
 
 -- Get acquisition requirements for an item, optionally scoped to a vendor.
 -- Collects from prerequisite sources (higher priority wins on duplicates):
---   1. Vendor-specific: scannedVendors[npcID].items[i].requirements (tooltip scraping)
---   2. Item-level: CatalogStore:GetRequirements(itemID)
---   3. Parsed sourceText: parsedSources[itemID].sources[].faction/standing
---   4. Blizzard-confirmed vendor prerequisites: PrerequisiteSources[itemID]
+--   1. Blizzard-confirmed vendor prerequisites: PrerequisiteSources[offerKey] / PrerequisiteSources[itemID]
+--   2. Vendor-specific: scannedVendors[npcID].items[i].requirements (tooltip scraping)
+--   3. Item-level: CatalogStore:GetRequirements(itemID)
+--   4. Parsed sourceText: CatalogStore:Get(itemID).sources[].faction/standing
 -- Note: AchievementSources and QuestSources are acquisition paths (the item IS
 -- the reward), not vendor prerequisites — they render as peer sources via
 -- GetAllSources(), not as "Requires:" lines.
--- Deduplicates by type + identifying key (faction, achievement ID, quest ID).
+-- Deduplicates by type + identifying key (faction ID with name fallback, achievement ID, quest ID).
 -- NOT gated by useParsedSources — requirements are always surfaced.
 -- Returns: array of requirement tables, or nil if none found. The array is
 -- memoized and shared between callers: read it, never change it.
@@ -1123,16 +1141,26 @@ function SourceManager:GetRequirements(itemID, npcID)
 
     local merged = {}
     local seen = {}
+    local hasUnresolvedReputation = false
 
     local function addReq(req)
         req = normalizeAndValidateRequirement(req)
         if not req then return end
         local key = getRequirementDedupeKey(req)
-        if key then
-            local existingIdx = seen[key]
+        local altKey = getRequirementNameKey(req)
+        if altKey == key then
+            if req.type == "reputation" then
+                hasUnresolvedReputation = true
+            end
+            altKey = nil
+        end
+        if key or altKey then
+            local existingIdx = (key and seen[key]) or (altKey and seen[altKey])
             if existingIdx then
+                if key then seen[key] = existingIdx end
+                if altKey then seen[altKey] = existingIdx end
                 -- Backfill locale-neutral IDs from lower-priority rows (e.g. PrerequisiteSources)
-                -- when a higher-priority source (e.g. parsed catalog text) lacked them.
+                -- when a higher-priority source lacked them.
                 -- Shallow-copy so shipped or saved tables are never mutated in place.
                 local kept = merged[existingIdx]
                 local upgradeFriendship = kept and req.type == "reputation"
@@ -1160,10 +1188,18 @@ function SourceManager:GetRequirements(itemID, npcID)
                     end
                     merged[existingIdx] = enriched
                 end
+                if kept and req.type == "reputation" and not upgradeFriendship
+                        and kept.standing and req.standing and kept.standing ~= req.standing and HA.Addon then
+                    HA.Addon:Debug(("SourceManager: requirement standing mismatch for item %d (%s): kept %q, ignored %q")
+                        :format(itemID, tostring(kept.faction or kept.factionID), tostring(kept.standing),
+                            tostring(req.standing)))
+                end
                 return
             end
             table.insert(merged, req)
-            seen[key] = #merged
+            local idx = #merged
+            if key then seen[key] = idx end
+            if altKey then seen[altKey] = idx end
             return
         end
         table.insert(merged, req)
@@ -1182,7 +1218,18 @@ function SourceManager:GetRequirements(itemID, npcID)
         end
     end
 
-    -- Priority 1: Vendor-specific requirements from scanned data
+    -- Priority 1: Blizzard-confirmed vendor prerequisites — offerKey (npcID:itemID) takes precedence
+    -- over bare itemID, so a vendor-specific entry overrides a global one for the same item.
+    if HA.PrerequisiteSources then
+        local offerKey = npcID and (tostring(npcID) .. ":" .. tostring(itemID)) or nil
+        if offerKey and HA.PrerequisiteSources[offerKey] then
+            addReqs(HA.PrerequisiteSources[offerKey])
+        elseif HA.PrerequisiteSources[itemID] then
+            addReqs(HA.PrerequisiteSources[itemID])
+        end
+    end
+
+    -- Priority 2: Vendor-specific requirements from scanned data
     if npcID and HA.VendorData and HA.VendorData.GetScannedVendorItems then
         local items = HA.VendorData:GetScannedVendorItems(npcID, itemID)
         if items then
@@ -1192,12 +1239,12 @@ function SourceManager:GetRequirements(itemID, npcID)
         end
     end
 
-    -- Priority 2: Item-level from CatalogStore
+    -- Priority 3: Item-level from CatalogStore
     if HA.CatalogStore then
         addReqs(HA.CatalogStore:GetRequirements(itemID))
     end
 
-    -- Priority 3: Faction/standing from parsed sourceText (no vendor visit needed)
+    -- Priority 4: Faction/standing from parsed sourceText (no vendor visit needed)
     -- catalogItems is the single owner of parsed sources now
     -- (CatalogStore:SetSources) — read record.sources directly instead of
     -- db.global.parsedSources, which stores only a change-detection stamp.
@@ -1217,23 +1264,16 @@ function SourceManager:GetRequirements(itemID, npcID)
         end
     end
 
-    -- Priority 4: vendor requirements — offerKey (npcID:itemID) takes precedence over bare
-    -- itemID, so a vendor-specific entry overrides a global one for the same item.
-    if HA.PrerequisiteSources then
-        local offerKey = npcID and (tostring(npcID) .. ":" .. tostring(itemID)) or nil
-        if offerKey and HA.PrerequisiteSources[offerKey] then
-            addReqs(HA.PrerequisiteSources[offerKey])
-        elseif HA.PrerequisiteSources[itemID] then
-            addReqs(HA.PrerequisiteSources[itemID])
-        end
-    end
-
     -- AchievementSources and QuestSources are acquisition paths (the item IS the
     -- reward), not vendor prerequisites. They are rendered as peer sources via
     -- GetAllSources(), not as "Requires:" lines. Vendor prerequisites are covered
-    -- by PrerequisiteSources (tier 4) which is generated from the Blizzard web API.
+    -- by PrerequisiteSources (priority 1) which is generated from the Blizzard web API.
 
     local result = #merged > 0 and merged or nil
+    if hasUnresolvedReputation and not factionNameToID
+            and C_MajorFactions and C_MajorFactions.GetMajorFactionIDs then
+        return result
+    end
     if requirementsCacheCount >= REQUIREMENTS_CACHE_MAX_ENTRIES then
         self:InvalidateRequirementsCache()
         byVendor = nil
@@ -1356,7 +1396,7 @@ local LEGACY_FACTION_NAME_TO_ID = {
 -- LEGACY_FACTION_NAME_TO_ID above, this table's keys come from a live,
 -- locale-translated API call, which is the same pattern the comment
 -- (below) forbids for new code — pre-existing, not introduced with the static table.
-local factionNameToID = nil
+-- (Declared above GetRequirements so both functions share the same upvalue.)
 
 -- names already logged as an unresolved miss this session, so a
 -- requirement re-evaluated every UPDATE_FACTION (baseline verify-then-skip,
@@ -1364,18 +1404,22 @@ local factionNameToID = nil
 local loggedFactionMisses = {}
 
 -- Build faction name→ID cache from Mainline major factions.
-local function GetFactionIDByName(name)
+GetFactionIDByName = function(name)
     if not name then return nil end
 
-    if not factionNameToID then
-        factionNameToID = {}
+    local map = factionNameToID
+    if not map then
+        map = {}
         if C_MajorFactions and C_MajorFactions.GetMajorFactionIDs then
             for _, factionID in ipairs(C_MajorFactions.GetMajorFactionIDs()) do
                 local data = C_MajorFactions.GetMajorFactionData(factionID)
                 if data and data.name then
-                    factionNameToID[data.name] = factionID
+                    map[data.name] = factionID
                 end
             end
+        end
+        if next(map) then
+            factionNameToID = map
         end
     end
 
@@ -1386,7 +1430,7 @@ local function GetFactionIDByName(name)
     -- static table checked first — its keys are locale-neutral,
     -- unlike factionNameToID's (see that table's comment above), so it
     -- resolves deterministically regardless of client language.
-    local id = LEGACY_FACTION_NAME_TO_ID[cleaned] or factionNameToID[cleaned]
+    local id = LEGACY_FACTION_NAME_TO_ID[cleaned] or map[cleaned]
     if id then return id end
 
     -- Fallback: strip " of <Location>" suffix and retry.
@@ -1394,7 +1438,7 @@ local function GetFactionIDByName(name)
     -- (e.g., "Blood Knights of Silvermoon" → API name "Blood Knights").
     local baseName = cleaned:match("^(.+) of .+$")
     if baseName then
-        id = LEGACY_FACTION_NAME_TO_ID[baseName] or factionNameToID[baseName]
+        id = LEGACY_FACTION_NAME_TO_ID[baseName] or map[baseName]
         if id then return id end
     end
 
