@@ -104,21 +104,6 @@ local function GetFramePoolKey(pin)
     return format("o%s|e%s", BoolToKey(pin.isOppositeFaction), BoolToKey(pin.elevation ~= nil))
 end
 
--- identity used by SetPins to diff the new pin set against the
--- previous one. Deliberately the vendor's npcID PLUS the same pool key
--- (opposite-faction/elevation-existence) rather than npcID alone --
--- elevation-arrow existence changes the frame's actual visual construction
--- (CreateMinimapPinFrame bakes it in), so a vendor gaining or losing its
--- elevation arrow across a zone crossing must NOT reuse its old frame.
--- Elevation *direction* (above/below) is style, not identity:
--- a vendor whose direction flips keeps its frame and gets restyled in place
--- by ApplyMinimapPinStyle; only an identity+style match is required to carry
--- a frame over as-is.
-local function GetPinIdentityKey(pin)
-    local npcID = pin.vendor and pin.vendor.npcID
-    return tostring(npcID) .. "|" .. GetFramePoolKey(pin)
-end
-
 local function CleanupMinimapFrame(frame)
     frame:Hide()
     frame:ClearAllPoints()
@@ -550,16 +535,10 @@ function Overlay:StopReconciliationBackstop()
     lastReconciledHidden = nil
 end
 
--- diffs the new pin set against the previous one instead of
--- releasing every existing frame to the pool and reacquiring the whole set.
--- Crossing a zone boundary re-triggers a full VendorMapPins candidate-set
--- rebuild, but a zone crossing typically leaves most of that set unchanged
--- (parent/sibling-zone vendors aren't affected by the player's own zone
--- changing) — releasing and reacquiring those frames anyway, every crossing,
--- was the likelier source of the reported spikes. Frames are only
--- released/reacquired for vendors that actually left or entered the set (or
--- whose rendering identity changed, see GetPinIdentityKey); everything else
--- keeps its exact frame object.
+-- Replaces the active pin set. Old frames go back to the pool before any new
+-- pin asks for one, so a frame is only built when the pool has none left of
+-- the matching kind (see GetFramePoolKey). WoW frames can never be freed, so keeping the old frames
+-- out until the new set is placed would grow the pool on a zone crossing.
 function Overlay:SetPins(pinRecords)
     -- Redundant fast-path write, not the authoritative one: the
     -- reconciliation ticker (ReconciliationTick, above) writes these same
@@ -583,48 +562,14 @@ function Overlay:SetPins(pinRecords)
         return
     end
 
-    local previousPinsByKey = {}
     for _, oldPin in ipairs(activePins) do
-        local key = GetPinIdentityKey(oldPin)
-        if not previousPinsByKey[key] then
-            previousPinsByKey[key] = oldPin
-        end
+        ReleasePooledFrame(framePool, oldPin.frame)
     end
 
     local newActivePins = {}
-    local reusedOldPins = {}
-
     for _, pin in ipairs(pinRecords) do
-        local previousPin = previousPinsByKey[GetPinIdentityKey(pin)]
-        if previousPin and not reusedOldPins[previousPin] then
-            -- Same vendor identity + same rendering identity: reuse the
-            -- frame object outright. frame.vendor/isOppositeFaction/elevation
-            -- still need refreshing — pin.vendor is a fresh projected table
-            -- every VendorData:GetVendorsInMap call, even when the npcID is
-            -- unchanged, and PinFrameFactory-driven hover/click handlers read
-            -- frame.vendor directly.
-            local frame = previousPin.frame
-            frame.vendor = pin.vendor
-            frame.isOppositeFaction = pin.isOppositeFaction
-            frame.elevation = pin.elevation
-            -- Defense-in-depth: this branch is confirmed unreachable
-            -- in production today (MinimapPinCollect.lua always clears
-            -- activePins before calling SetPins) — inert unless it ever becomes
-            -- reachable, correct either way.
-            PinFrameFactory:ApplyMinimapPinStyle(frame, pin.isOppositeFaction, pin.elevation)
-            pin.frame = frame
-            reusedOldPins[previousPin] = true
-        else
-            pin.frame = AcquireFrame(pin)
-        end
+        pin.frame = AcquireFrame(pin)
         newActivePins[#newActivePins + 1] = pin
-    end
-
-    -- Release only the frames that didn't survive into the new set.
-    for _, oldPin in ipairs(activePins) do
-        if not reusedOldPins[oldPin] then
-            ReleasePooledFrame(framePool, oldPin.frame)
-        end
     end
 
     activePins = newActivePins
