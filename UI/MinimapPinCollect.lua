@@ -100,6 +100,9 @@ function MinimapPinCollect:RefreshMinimapPins()
         end
     end
 
+    -- Clear before collecting: the early returns below must not leave the
+    -- previous zone's pins up, and an open pin tooltip must close before its
+    -- frame is handed to another vendor.
     HA.VendorMapPins:ClearMinimapPins()
 
     if not HA.VendorData then return end
