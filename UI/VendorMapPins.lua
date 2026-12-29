@@ -948,16 +948,21 @@ local function ProviderMatchesFilter(sourceType, filter)
     return sourceType == filter
 end
 
+-- The set of map IDs a view draws pins for: the map itself and its more-specific
+-- child/sub-zone maps.
+local function BuildValidMapIDs(mapID)
+    local validMapIDs = { [mapID] = true }
+    for _, childMapID in ipairs(MPP:GetMoreSpecificChildMapIDs(mapID)) do
+        validMapIDs[childMapID] = true
+    end
+    return validMapIDs
+end
+
 function VendorMapPins:CollectSourcePins(mapID, renderState)
     local filter = GetActiveSourceFilter()
 
-    -- Build set of valid mapIDs: current map + more-specific child/sub-zone
-    -- maps. Shared across providers so each provider doesn't re-walk the map tree.
-    local validMapIDs = { [mapID] = true }
-    local childMapIDs = MPP:GetMoreSpecificChildMapIDs(mapID)
-    for _, childMapID in ipairs(childMapIDs) do
-        validMapIDs[childMapID] = true
-    end
+    -- Shared across providers so each provider doesn't re-walk the map tree.
+    local validMapIDs = BuildValidMapIDs(mapID)
 
     for sourceType, provider in pairs(self.pinSourceProviders) do
         -- Cheap early-continue, not a restructure — with every
@@ -1271,32 +1276,58 @@ end
 -- MapPinProvider.lua) by design; positional separation remains the fix,
 -- never a frame-level change.
 
-local function CollectLegacyDropPinRecords(mapID, validMapIDs, drops, hasJournalID, groups, order)
-    for itemID, drop in pairs(drops) do
-        if not hasJournalID[itemID] then
-            local dropMapID = drop.mapID
-            if dropMapID and validMapIDs[dropMapID] then
-                local coords = drop.coords
-                if coords then
-                    local cx, cy = coords.x, coords.y
-                    -- Hygiene: reject NaN; skip exact-zero placeholders.
-                    if IsFiniteNumber(cx) and IsFiniteNumber(cy)
-                            and not (cx == 0 and cy == 0) then
-                        local clampedX, clampedY = ClampUnit(cx), ClampUnit(cy)
-                        local ok, projectedX, projectedY, reason = MPP:ProjectVendorPinToZoneView(
-                            mapID, dropMapID, clampedX, clampedY)
-                        if ok then
-                            local key = "legacy:" .. itemID
-                            groups[key] = {
-                                dropGroupKind = "legacy",
-                                x = projectedX, y = projectedY,
-                                records = { { itemID = itemID, drop = drop } },
-                            }
-                            order[#order + 1] = key
-                        else
-                            DebugWorldMapProjectionSkip("drop", dropMapID, mapID, reason)
-                        end
-                    end
+-- The shipped drops by what places them, built once: placing a map's drops is then a lookup, not a pass over
+-- every drop. Encounter and instance rows are keyed by their journal IDs; positioned holds the rows with a map and
+-- coordinates; unpositioned keys the rows with only a map by that map.
+local dropIndex
+local function GetDropIndex()
+    if dropIndex then return dropIndex end
+    local index = { byEncounter = {}, byInstance = {}, positioned = {}, unpositioned = {}, journalCount = 0 }
+    local function add(t, key, record)
+        local list = t[key]
+        if not list then
+            list = {}
+            t[key] = list
+        end
+        list[#list + 1] = record
+    end
+    for itemID, drop in pairs(HA.DropSources or {}) do
+        local record = { itemID = itemID, drop = drop }
+        if drop.journalEncounterID or drop.journalInstanceID then
+            index.journalCount = index.journalCount + 1
+            if drop.journalEncounterID then add(index.byEncounter, drop.journalEncounterID, record) end
+            if drop.journalInstanceID then add(index.byInstance, drop.journalInstanceID, record) end
+        elseif drop.mapID and drop.coords then
+            index.positioned[#index.positioned + 1] = record
+        elseif drop.mapID then
+            add(index.unpositioned, drop.mapID, record)
+        end
+    end
+    dropIndex = index
+    return index
+end
+
+local function CollectLegacyDropPinRecords(mapID, validMapIDs, index, groups, order)
+    for _, record in ipairs(index.positioned) do
+        local drop = record.drop
+        if validMapIDs[drop.mapID] then
+            local cx, cy = drop.coords.x, drop.coords.y
+            -- Hygiene: reject NaN; skip exact-zero placeholders.
+            if IsFiniteNumber(cx) and IsFiniteNumber(cy)
+                    and not (cx == 0 and cy == 0) then
+                local clampedX, clampedY = ClampUnit(cx), ClampUnit(cy)
+                local ok, projectedX, projectedY, reason = MPP:ProjectVendorPinToZoneView(
+                    mapID, drop.mapID, clampedX, clampedY)
+                if ok then
+                    local key = "legacy:" .. record.itemID
+                    groups[key] = {
+                        dropGroupKind = "legacy",
+                        x = projectedX, y = projectedY,
+                        records = { record },
+                    }
+                    order[#order + 1] = key
+                else
+                    DebugWorldMapProjectionSkip("drop", drop.mapID, mapID, reason)
                 end
             end
         end
@@ -1336,7 +1367,7 @@ local function BuildEntrancePositions(mapID)
     return positions
 end
 
-local function CollectEjDropPinRecords(mapID, drops, hasJournalID, groups, order)
+local function CollectEjDropPinRecords(mapID, index, groups, order)
     local encounterPositions = BuildEncounterPositions(mapID)
 
     -- Entrance placement only makes sense on outdoor zone maps — dungeon
@@ -1345,89 +1376,60 @@ local function CollectEjDropPinRecords(mapID, drops, hasJournalID, groups, order
     -- no-op forever. Enum.UIMapType.Zone verified via wow-api MCP.
     local mapInfo = C_Map.GetMapInfo(mapID)
     local isZoneMap = mapInfo and mapInfo.mapType == Enum.UIMapType.Zone
-    local entrancePositions = isZoneMap and BuildEntrancePositions(mapID) or nil
+    local entrancePositions = isZoneMap and BuildEntrancePositions(mapID) or {}
 
-    local unresolved = {}  -- {itemID, drop} rows whose own encounter didn't resolve a boss pin
-
-    for itemID, drop in pairs(drops) do
-        if hasJournalID[itemID] then
-            local record = { itemID = itemID, drop = drop }
-            local encPos = drop.journalEncounterID and encounterPositions[drop.journalEncounterID]
-            if encPos then
-                local key = "enc:" .. drop.journalEncounterID
-                local group = groups[key]
-                if not group then
-                    group = {
-                        dropGroupKind = "enc",
-                        x = ClampUnit(encPos.x),
-                        y = ClampUnit(encPos.y),
-                        records = {},
-                    }
-                    groups[key] = group
-                    order[#order + 1] = key
-                end
-                group.records[#group.records + 1] = record
-            else
-                unresolved[#unresolved + 1] = record
-            end
-        end
+    local placedCount = 0
+    local function AddGroup(kind, id, position, records)
+        if #records == 0 then return end
+        local key = kind .. ":" .. id
+        groups[key] = {
+            dropGroupKind = kind,
+            x = ClampUnit(position.x),
+            y = ClampUnit(position.y),
+            records = records,
+        }
+        order[#order + 1] = key
+        placedCount = placedCount + #records
     end
 
-    -- Second pass: dungeon-entrance placement, Zone maps only, for rows
-    -- whose own encounter did not already resolve a boss-position pin.
-    local placed = {}
-    if entrancePositions then
-        for _, record in ipairs(unresolved) do
-            local drop = record.drop
-            local entPos = drop.journalInstanceID and entrancePositions[drop.journalInstanceID]
-            if entPos then
-                placed[record] = true
-                local key = "ent:" .. drop.journalInstanceID
-                local group = groups[key]
-                if not group then
-                    group = {
-                        dropGroupKind = "ent",
-                        x = ClampUnit(entPos.x),
-                        y = ClampUnit(entPos.y),
-                        records = {},
-                    }
-                    groups[key] = group
-                    order[#order + 1] = key
-                end
-                group.records[#group.records + 1] = record
-            end
-        end
+    for encounterID, position in pairs(encounterPositions) do
+        local records = {}
+        for i, record in ipairs(index.byEncounter[encounterID] or {}) do records[i] = record end
+        AddGroup("enc", encounterID, position, records)
     end
 
-    if IsDebugModeEnabled() then
-        local stillUnresolvedCount = 0
-        for _, record in ipairs(unresolved) do
-            if not placed[record] then
-                stillUnresolvedCount = stillUnresolvedCount + 1
+    -- Dungeon-entrance placement, for rows whose own encounter did not
+    -- already resolve a boss-position pin.
+    for instanceID, position in pairs(entrancePositions) do
+        local records = {}
+        for _, record in ipairs(index.byInstance[instanceID] or {}) do
+            local encounterID = record.drop.journalEncounterID
+            if not (encounterID and encounterPositions[encounterID]) then
+                records[#records + 1] = record
             end
         end
-        if stillUnresolvedCount > 0 then
-            HA.Addon:Debug(("VendorMapPins: %d EJ drop row(s) unresolved on mapID %d")
-                :format(stillUnresolvedCount, mapID))
-        end
+        AddGroup("ent", instanceID, position, records)
+    end
+
+    if IsDebugModeEnabled() and placedCount < index.journalCount then
+        HA.Addon:Debug(("VendorMapPins: %d EJ drop row(s) unresolved on mapID %d")
+            :format(index.journalCount - placedCount, mapID))
     end
 end
 
-local function CollectDropPinRecords(self, mapID, validMapIDs, _filter, renderState)
-    local drops = HA.DropSources
-    if not drops then return end
-
-    local hasJournalID = {}
-    for itemID, drop in pairs(drops) do
-        if drop.journalEncounterID or drop.journalInstanceID then
-            hasJournalID[itemID] = true
-        end
-    end
-
+-- Every drop with a place on the viewed map, grouped by pin: groups by key, and the keys in order.
+local function CollectDropGroups(mapID, validMapIDs)
     local groups, order = {}, {}
-    CollectEjDropPinRecords(mapID, drops, hasJournalID, groups, order)
-    CollectLegacyDropPinRecords(mapID, validMapIDs, drops, hasJournalID, groups, order)
+    if not HA.DropSources then return groups, order end
 
+    local index = GetDropIndex()
+    CollectEjDropPinRecords(mapID, index, groups, order)
+    CollectLegacyDropPinRecords(mapID, validMapIDs, index, groups, order)
+    return groups, order
+end
+
+local function CollectDropPinRecords(self, mapID, validMapIDs, _filter, renderState)
+    local groups, order = CollectDropGroups(mapID, validMapIDs)
     for _, key in ipairs(order) do
         local group = groups[key]
         -- Stable tooltip ordering (sort by itemID rather than
@@ -1445,6 +1447,22 @@ local function CollectDropPinRecords(self, mapID, validMapIDs, _filter, renderSt
 end
 
 VendorMapPins.pinSourceProviders.drop = { collect = CollectDropPinRecords }
+
+-- The { itemID, drop } records of the viewed map: every drop with a pin there, plus the drops recorded on that map
+-- without a position, which get no pin. Pin settings and filters are not applied.
+function VendorMapPins:GetDropRecordsOnMap(mapID)
+    local out = {}
+    local groups, order = CollectDropGroups(mapID, BuildValidMapIDs(mapID))
+    for _, key in ipairs(order) do
+        for _, record in ipairs(groups[key].records) do
+            out[#out + 1] = record
+        end
+    end
+    for _, record in ipairs(GetDropIndex().unpositioned[mapID] or {}) do
+        out[#out + 1] = record
+    end
+    return out
+end
 
 -- Implementation in VendorPinTooltips.lua.
 function VendorMapPins:ShowDropPinTooltip(pin, record)
