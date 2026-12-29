@@ -948,16 +948,21 @@ local function ProviderMatchesFilter(sourceType, filter)
     return sourceType == filter
 end
 
+-- The set of map IDs a view draws pins for: the map itself and its more-specific
+-- child/sub-zone maps.
+local function BuildValidMapIDs(mapID)
+    local validMapIDs = { [mapID] = true }
+    for _, childMapID in ipairs(MPP:GetMoreSpecificChildMapIDs(mapID)) do
+        validMapIDs[childMapID] = true
+    end
+    return validMapIDs
+end
+
 function VendorMapPins:CollectSourcePins(mapID, renderState)
     local filter = GetActiveSourceFilter()
 
-    -- Build set of valid mapIDs: current map + more-specific child/sub-zone
-    -- maps. Shared across providers so each provider doesn't re-walk the map tree.
-    local validMapIDs = { [mapID] = true }
-    local childMapIDs = MPP:GetMoreSpecificChildMapIDs(mapID)
-    for _, childMapID in ipairs(childMapIDs) do
-        validMapIDs[childMapID] = true
-    end
+    -- Shared across providers so each provider doesn't re-walk the map tree.
+    local validMapIDs = BuildValidMapIDs(mapID)
 
     for sourceType, provider in pairs(self.pinSourceProviders) do
         -- Cheap early-continue, not a restructure — with every
@@ -1413,10 +1418,8 @@ local function CollectEjDropPinRecords(mapID, drops, hasJournalID, groups, order
     end
 end
 
-local function CollectDropPinRecords(self, mapID, validMapIDs, _filter, renderState)
-    local drops = HA.DropSources
-    if not drops then return end
-
+-- Every drop with a place on the viewed map, grouped by pin: groups by key, and the keys in order.
+local function CollectDropGroups(mapID, validMapIDs, drops)
     local hasJournalID = {}
     for itemID, drop in pairs(drops) do
         if drop.journalEncounterID or drop.journalInstanceID then
@@ -1427,7 +1430,14 @@ local function CollectDropPinRecords(self, mapID, validMapIDs, _filter, renderSt
     local groups, order = {}, {}
     CollectEjDropPinRecords(mapID, drops, hasJournalID, groups, order)
     CollectLegacyDropPinRecords(mapID, validMapIDs, drops, hasJournalID, groups, order)
+    return groups, order
+end
 
+local function CollectDropPinRecords(self, mapID, validMapIDs, _filter, renderState)
+    local drops = HA.DropSources
+    if not drops then return end
+
+    local groups, order = CollectDropGroups(mapID, validMapIDs, drops)
     for _, key in ipairs(order) do
         local group = groups[key]
         -- Stable tooltip ordering (sort by itemID rather than
@@ -1445,6 +1455,28 @@ local function CollectDropPinRecords(self, mapID, validMapIDs, _filter, renderSt
 end
 
 VendorMapPins.pinSourceProviders.drop = { collect = CollectDropPinRecords }
+
+-- The { itemID, drop } records of the viewed map: every drop with a pin there, plus the drops recorded on that map
+-- without a position, which get no pin. Pin settings and filters are not applied.
+function VendorMapPins:GetDropRecordsOnMap(mapID)
+    local out = {}
+    local drops = HA.DropSources
+    if not drops then return out end
+
+    local groups, order = CollectDropGroups(mapID, BuildValidMapIDs(mapID), drops)
+    for _, key in ipairs(order) do
+        for _, record in ipairs(groups[key].records) do
+            out[#out + 1] = record
+        end
+    end
+    for itemID, drop in pairs(drops) do
+        if drop.mapID == mapID and not drop.coords
+                and not (drop.journalEncounterID or drop.journalInstanceID) then
+            out[#out + 1] = { itemID = itemID, drop = drop }
+        end
+    end
+    return out
+end
 
 -- Implementation in VendorPinTooltips.lua.
 function VendorMapPins:ShowDropPinTooltip(pin, record)

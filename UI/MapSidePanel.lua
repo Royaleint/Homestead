@@ -96,7 +96,7 @@ State.watchingItemNames = false -- WatchItemName holds the ITEM_NAME_ARRIVED cal
 State.rowPool = { vendor = {}, summary = {}, subrow = {}, boss = {}, item = {}, header = {} }
 State.expandedVendorID = nil  -- npcID of currently expanded vendor (nil = none)
 State.expandedItemID = nil    -- itemID of currently expanded item result row
-State.expandedBossKey = nil   -- journalEncounterID of currently expanded boss row (nil = none)
+State.expandedBossKey = nil   -- drop group key of currently expanded boss row (nil = none)
 State.lastRefreshMapID = nil
 State.isPoppedOut = false
 State.panelSourceFilter = "all"  -- all|vendor|quest|achievement|profession|event|drop
@@ -826,7 +826,8 @@ end
 -- Sibling of the vendor row/item-grid pair above, for instance maps
 -- (C_EncounterJournal.GetEncountersOnMap(mapID) non-empty): one row per
 -- boss present on the viewed map with Homestead drop items, expandable to
--- an item grid exactly like a vendor row's. Reuses every shared helper the
+-- an item grid exactly like a vendor row's. A zone map lists the same rows
+-- below its vendors (AppendZoneDropRows). Reuses every shared helper the
 -- vendor path uses that isn't vendor-coupled (AcquireIcon/ReleaseIcon/
 -- CreateItemIcon, BC.FormatCountText, GetPinColor, BeginPanelTooltip);
 -- forks only where vendor-specific fields (npcID, faction, portal,
@@ -868,11 +869,34 @@ local function GetInstanceDropGroups(encounters)
         if records then
             table.sort(records, function(a, b) return a.itemID < b.itemID end)
             groups[#groups + 1] = {
-                encounterID = enc.encounterID,
+                key = enc.encounterID,
                 records = records,
             }
         end
     end
+    return groups
+end
+
+-- The drop groups placed on a zone map, by name: one per boss or drop source, whatever pin they share.
+local function GetZoneDropGroups(mapID)
+    local SM = HA.SourceManager
+    local groups, byKey = {}, {}
+    for _, record in ipairs(HA.VendorMapPins:GetDropRecordsOnMap(mapID)) do
+        local key = SM:GetDropGroupKey(record.drop) or record.itemID
+        local group = byKey[key]
+        if not group then
+            group = { key = key, name = SM:GetDropGroupName(record.drop), records = {} }
+            byKey[key] = group
+            groups[#groups + 1] = group
+        end
+        group.records[#group.records + 1] = record
+    end
+    for _, group in ipairs(groups) do
+        table.sort(group.records, function(a, b) return a.itemID < b.itemID end)
+    end
+    table.sort(groups, function(a, b)
+        return MapNameBefore(a.name, b.name, a.records[1].itemID, b.records[1].itemID)
+    end)
     return groups
 end
 
@@ -936,10 +960,10 @@ local function CreateBossRow(parent)
 
     row:SetScript("OnClick", function(self)
         if not self.dropGroup then return end
-        if State.expandedBossKey == self.dropGroup.encounterID then
+        if State.expandedBossKey == self.dropGroup.key then
             State.expandedBossKey = nil
         else
-            State.expandedBossKey = self.dropGroup.encounterID
+            State.expandedBossKey = self.dropGroup.key
         end
         MapSidePanel:RefreshContent()
     end)
@@ -948,9 +972,9 @@ local function CreateBossRow(parent)
         if not self.dropGroup then return end
         local primaryDrop = self.dropGroup.records[1].drop
         local tooltip = BeginPanelTooltip(self, "ANCHOR_RIGHT")
-        tooltip:AddLine((primaryDrop and primaryDrop.mobName) or "Unknown", 1, 1, 1)
+        tooltip:AddLine(HA.SourceManager:GetDropGroupName(primaryDrop), 1, 1, 1)
         AddStateLine(tooltip, self)
-        if primaryDrop and primaryDrop.zone then
+        if primaryDrop.zone then
             tooltip:AddLine(primaryDrop.zone, 0.7, 0.7, 0.7)
         end
         if self.total and self.total > 0 then
@@ -2206,6 +2230,58 @@ local function AppendChildMapRows(viewMapID, rows)
 end
 
 -------------------------------------------------------------------------------
+-- Drop Rows
+-------------------------------------------------------------------------------
+
+-- One boss row record for a drop group.
+local function BuildDropRow(group)
+    local described = BC:DescribeRow({ records = group.records, kind = "drops" })
+    local isExpanded = (State.expandedBossKey == group.key)
+    return {
+        kind = "boss",
+        height = Layout.ROW_HEIGHT + (isExpanded and ComputeItemGridHeight(#group.records) or 0),
+        dropGroup = group,
+        name = HA.SourceManager:GetDropGroupName(group.records[1].drop),
+        collected = described.collected,
+        total = described.total,
+        locked = described.locked,
+        countText = described.countText,
+        countColor = described.countColor,
+        state = described.state,
+        stateArg = described.stateArg,
+        isExpanded = isExpanded,
+    }
+end
+
+-- Zone view: a heading with the zone's drop count, then a row per drop group. Kept out of the vendor totals.
+-- A dungeon map lists its own bosses instead. Returns the number of drop rows appended.
+local function AppendZoneDropRows(mapID, mapType, rows)
+    local expandedKey = State.expandedBossKey
+    State.expandedBossKey = nil
+
+    local filter = NormalizePanelSourceFilter(State.panelSourceFilter)
+    if mapType == Enum.UIMapType.Dungeon or (filter ~= "all" and filter ~= "drop") then return 0 end
+
+    local groups = GetZoneDropGroups(mapID)
+    if #groups == 0 then return 0 end
+
+    local header = { kind = "header", height = Layout.SEARCH_HEADER_HEIGHT }
+    rows[#rows + 1] = header
+
+    local collected, total = 0, 0
+    for _, group in ipairs(groups) do
+        -- Only a group on this map stays open.
+        if group.key == expandedKey then State.expandedBossKey = expandedKey end
+        local rec = BuildDropRow(group)
+        rows[#rows + 1] = rec
+        collected = collected + rec.collected
+        total = total + rec.total
+    end
+    header.label = total > 0 and L["%s: %s"]:format(L["Drops"], collected .. "/" .. total) or L["Drops"]
+    return #groups
+end
+
+-------------------------------------------------------------------------------
 -- Panel Frame Creation
 -------------------------------------------------------------------------------
 
@@ -3380,24 +3456,7 @@ function MapSidePanel:RefreshInstanceDropSources(mapID, mapInfo, encounters)
     local rows = {}
 
     for _, group in ipairs(groups) do
-        local described = BC:DescribeRow({ records = group.records, kind = "drops" })
-
-        local isExpanded = (State.expandedBossKey == group.encounterID)
-
-        local rec = {
-            kind = "boss",
-            height = Layout.ROW_HEIGHT + (isExpanded and ComputeItemGridHeight(#group.records) or 0),
-            dropGroup = group,
-            name = HA.SourceManager:GetDropGroupName(group.records[1].drop),
-            collected = described.collected,
-            total = described.total,
-            locked = described.locked,
-            countText = described.countText,
-            countColor = described.countColor,
-            state = described.state,
-            stateArg = described.stateArg,
-            isExpanded = isExpanded,
-        }
+        local rec = BuildDropRow(group)
         rows[#rows + 1] = rec
 
         totalCollected = totalCollected + rec.collected
@@ -3532,10 +3591,6 @@ function MapSidePanel:RefreshContent()
     State.expandedSummaryMapID = nil
     State.currentDisplayLevel = "zone"
 
-    -- Instance drop-source expansion is not part of the zone-level display,
-    -- mirroring how the summary paths reset vendor expansion when they are active.
-    State.expandedBossKey = nil
-
     -- Zone level — show individual vendors
     local vendorList = GetVendorsForCurrentMap(mapID)
     local sourceFilter = State.panelSourceFilter
@@ -3589,10 +3644,11 @@ function MapSidePanel:RefreshContent()
 
     -- Child-map rows stand in only for a zone with no vendors of its own.
     local childRowCount = #rows == 0 and AppendChildMapRows(mapID, rows) or 0
+    local dropRowCount = AppendZoneDropRows(mapID, mapType, rows)
     SetListRows(rows)
 
     -- Empty state
-    if #vendorList == 0 and childRowCount == 0 then
+    if #vendorList == 0 and childRowCount == 0 and dropRowCount == 0 then
         State.emptyText:SetText("No vendors in this zone")
         State.emptyText:Show()
     else
