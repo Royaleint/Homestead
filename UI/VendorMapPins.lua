@@ -1419,8 +1419,10 @@ end
 
 -- Every drop with a place on the viewed map, grouped by pin: groups by key, and the keys in order.
 local function CollectDropGroups(mapID, validMapIDs)
-    local index = GetDropIndex()
     local groups, order = {}, {}
+    if not HA.DropSources then return groups, order end
+
+    local index = GetDropIndex()
     CollectEjDropPinRecords(mapID, index, groups, order)
     CollectLegacyDropPinRecords(mapID, validMapIDs, index, groups, order)
     return groups, order
