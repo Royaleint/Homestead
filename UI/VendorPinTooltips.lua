@@ -820,11 +820,9 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
     local itemsSeen = {}
 
     local scannedItems
-    local scannedLastScanned
     if HA.VendorData and HA.VendorData.GetScannedVendorRecord then
         local scannedData = HA.VendorData:GetScannedVendorRecord(vendor)
         scannedItems = scannedData and scannedData.items
-        scannedLastScanned = scannedData and scannedData.lastScanned
     end
     local scannedCostByItemID = {}
     local scannedCostKnownByItemID = {}
@@ -874,7 +872,7 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
                 local _
                 ware.cost, _, ware.costStatus = HA.SourceManager:GetVendorItemCost(
                     itemID, vendor, scannedCostByItemID[itemID],
-                    true, cost, true, scannedLastScanned)
+                    true, cost, true)
             end
         end
     end
@@ -897,7 +895,7 @@ function VendorPinTooltips:ShowVendorTooltip(pin, vendor, isRebuild)
                     local _
                     cost, _, costStatus = HA.SourceManager:GetVendorItemCost(
                         item.itemID, vendor, scannedCostByItemID[item.itemID],
-                        scannedCostKnownByItemID[item.itemID] == true, nil, true, scannedLastScanned)
+                        scannedCostKnownByItemID[item.itemID] == true, nil, true)
                 end
                 tinsert(allItems, {itemID = item.itemID, name = item.name, cost = cost, costStatus = costStatus})
             end
