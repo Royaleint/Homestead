@@ -462,19 +462,23 @@ end
 
 local VENDOR_COST_STALE_SECONDS = 60 * 24 * 60 * 60
 
-function VendorData:GetScannedVendorRecord(vendor)
-    local db = HA.Addon and HA.Addon.db
-    local scannedVendors = db and db.global and db.global.scannedVendors
-    if not scannedVendors or not vendor then return nil end
+-- Resolve the vendor in each index independently, before looking up an item.
+local function GetScannedVendorEntry(index, vendor)
+    if not index or not vendor then return nil end
 
-    local record = vendor.npcID and scannedVendors[vendor.npcID]
-    if not record and vendor.name and HA.VendorScanner then
+    local entry = vendor.npcID and index[vendor.npcID]
+    if not entry and vendor.name and HA.VendorScanner then
         local correctedID = HA.VendorScanner:GetCorrectedNPCID(vendor.name)
         if correctedID then
-            record = scannedVendors[correctedID]
+            entry = index[correctedID]
         end
     end
-    return record
+    return entry
+end
+
+function VendorData:GetScannedVendorRecord(vendor)
+    local db = HA.Addon and HA.Addon.db
+    return GetScannedVendorEntry(db and db.global and db.global.scannedVendors, vendor)
 end
 
 -- Bundle signature of one scanned row, quantity included when recorded.
@@ -753,22 +757,11 @@ function VendorData:GetMergedItemSet(vendor, includeOrderedIDs)
         end
     end
 
-    -- Scanned items from VendorScanner (including corrected NPC ID fallback)
-    local db = HA.Addon and HA.Addon.db
-    if db and db.global and db.global.scannedVendors then
-        local scannedData = db.global.scannedVendors[vendor.npcID]
-        if not scannedData and vendor.name and HA.VendorScanner then
-            local correctedID = HA.VendorScanner:GetCorrectedNPCID(vendor.name)
-            if correctedID then
-                scannedData = db.global.scannedVendors[correctedID]
-            end
-        end
-
-        local scannedItems = scannedData and scannedData.items
-        if scannedItems then
-            for _, item in ipairs(scannedItems) do
-                AddItem(item.itemID)
-            end
+    local scannedData = self:GetScannedVendorRecord(vendor)
+    local scannedItems = scannedData and scannedData.items
+    if scannedItems then
+        for _, item in ipairs(scannedItems) do
+            AddItem(item.itemID)
         end
     end
 
@@ -2346,12 +2339,7 @@ function VendorData:GetCostSetState(vendor, itemID)
     local shippedByNPC = self.ShippedCostState and vendor.npcID and self.ShippedCostState[vendor.npcID]
     local shipped = shippedByNPC and shippedByNPC[itemID] or nil
 
-    local scannedIndex = self.ScannedCostState
-    local scannedByNPC = scannedIndex and vendor.npcID and scannedIndex[vendor.npcID]
-    if not scannedByNPC and scannedIndex and vendor.name and HA.VendorScanner then
-        local correctedID = HA.VendorScanner:GetCorrectedNPCID(vendor.name)
-        scannedByNPC = correctedID and scannedIndex[correctedID]
-    end
+    local scannedByNPC = GetScannedVendorEntry(self.ScannedCostState, vendor)
     local scanned = scannedByNPC and scannedByNPC[itemID] or nil
 
     if not shipped and not scanned then return nil end
