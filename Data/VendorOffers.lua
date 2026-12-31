@@ -17078,7 +17078,8 @@ local ManualOverrides = {
         [280343] = { price = 0, isUsable = true }, -- Hanging Brewfest Wreath
     },
     -- Feast of Winter Veil vendors (shown only while the holiday runs). Item 264162 is Enchanted Snowflake.
-    -- Prices are the catalog text's; neither vendor has been scanned.
+    -- Prices seen at the vendors on 2026-12-25 (Burlee, T.J.) and 2026-12-31 (Roz, Max).
+    -- T.J. and Max also sell the nine gold-priced items that Jolli and Holly carry.
     [277593] = { -- Burlee Jinglepocket (Founder's Point)
         [265635] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Pristine Winter Veil Pine Tree
         [265637] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Star-Touched Winter Veil Pine Tree
@@ -17098,6 +17099,60 @@ local ManualOverrides = {
         [288063] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Winter Veil Mistletoe
     },
     [277592] = { -- Roz Copperpinch (Razorwind Shores)
+        [265635] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Pristine Winter Veil Pine Tree
+        [265637] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Star-Touched Winter Veil Pine Tree
+        [288000] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Long Strand of Winter Veil Lights
+        [288007] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Candy Cane
+        [288010] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Green Winter Veil Gift
+        [288012] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Large Red Winter Veil Gift
+        [288017] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Red Winter Veil Gift
+        [288042] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Pole
+        [288044] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Line
+        [288046] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Striped Winter Veil Stocking
+        [288048] = { price = 0, itemCosts = {{itemID = 264162, amount = 75}}, isUsable = true }, -- Ornate Winter Sled
+        [288050] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Winter Veil Wreath
+        [288055] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Wrapped Gift
+        [288057] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Gift Box
+        [288059] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Purple Gift Bow
+        [288063] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Winter Veil Mistletoe
+    },
+    [277026] = { -- T.J. Jinglepocket (Ironforge)
+        [265636] = { price = 5000000, isUsable = true }, -- Sparsely Decorated Winter Veil Pine Tree
+        [287093] = { price = 1000000, isUsable = true }, -- The Ornament of Midnight
+        [287995] = { price = 1000000, isUsable = true }, -- Gift Bow
+        [287997] = { price = 2000000, isUsable = true }, -- Strand of Winter Veil Lights
+        [288003] = { price = 2000000, isUsable = true }, -- Large White Winter Veil Gift
+        [288005] = { price = 2000000, isUsable = true }, -- Stitched Winter Veil Stocking
+        [288014] = { price = 2000000, isUsable = true }, -- Gilded Red Wrapped Gift
+        [288019] = { price = 2000000, isUsable = true }, -- Small Green Wrapped Gift
+        [288499] = { price = 1000000, isUsable = true }, -- Festive Red Candle
+        [265635] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Pristine Winter Veil Pine Tree
+        [265637] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Star-Touched Winter Veil Pine Tree
+        [288000] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Long Strand of Winter Veil Lights
+        [288007] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Candy Cane
+        [288010] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Green Winter Veil Gift
+        [288012] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Large Red Winter Veil Gift
+        [288017] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Small Red Winter Veil Gift
+        [288042] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Pole
+        [288044] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Candy Cane Rope Line
+        [288046] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Striped Winter Veil Stocking
+        [288048] = { price = 0, itemCosts = {{itemID = 264162, amount = 75}}, isUsable = true }, -- Ornate Winter Sled
+        [288050] = { price = 0, itemCosts = {{itemID = 264162, amount = 20}}, isUsable = true }, -- Winter Veil Wreath
+        [288055] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Wrapped Gift
+        [288057] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Gilded Black Gift Box
+        [288059] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Purple Gift Bow
+        [288063] = { price = 0, itemCosts = {{itemID = 264162, amount = 10}}, isUsable = true }, -- Winter Veil Mistletoe
+    },
+    [277030] = { -- Max Copperpinch (Orgrimmar)
+        [265636] = { price = 5000000, isUsable = true }, -- Sparsely Decorated Winter Veil Pine Tree
+        [287093] = { price = 1000000, isUsable = true }, -- The Ornament of Midnight
+        [287995] = { price = 1000000, isUsable = true }, -- Gift Bow
+        [287997] = { price = 2000000, isUsable = true }, -- Strand of Winter Veil Lights
+        [288003] = { price = 2000000, isUsable = true }, -- Large White Winter Veil Gift
+        [288005] = { price = 2000000, isUsable = true }, -- Stitched Winter Veil Stocking
+        [288014] = { price = 2000000, isUsable = true }, -- Gilded Red Wrapped Gift
+        [288019] = { price = 2000000, isUsable = true }, -- Small Green Wrapped Gift
+        [288499] = { price = 1000000, isUsable = true }, -- Festive Red Candle
         [265635] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Pristine Winter Veil Pine Tree
         [265637] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Star-Touched Winter Veil Pine Tree
         [288000] = { price = 0, itemCosts = {{itemID = 264162, amount = 40}}, isUsable = true }, -- Long Strand of Winter Veil Lights
