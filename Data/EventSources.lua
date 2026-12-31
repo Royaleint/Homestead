@@ -1,10 +1,10 @@
 --[[
     Homestead - Event Sources
     Created: 2026-02-17
-    Total entries: 70
+    Total entries: 71
 
     Maps itemID to seasonal/holiday event vendor source information.
-    These items are only purchasable during their respective holiday events.
+    These items are only obtainable during their respective holiday events.
 
     Also defines EventVendors — vendor objects matching VendorDatabase schema,
     used by VendorData to inject event vendor pins when holidays are active.
@@ -77,6 +77,8 @@ HA.EventSources = {
     [288057] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch / T.J. Jinglepocket / Max Copperpinch", zone = "Founder's Point / Razorwind Shores / Ironforge / Orgrimmar", currency = "Enchanted Snowflake", currencyItemID = 264162},
     [288059] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch / T.J. Jinglepocket / Max Copperpinch", zone = "Founder's Point / Razorwind Shores / Ironforge / Orgrimmar", currency = "Enchanted Snowflake", currencyItemID = 264162},
     [288063] = {event = "Feast of Winter Veil", vendorName = "Burlee Jinglepocket / Roz Copperpinch / T.J. Jinglepocket / Max Copperpinch", zone = "Founder's Point / Razorwind Shores / Ironforge / Orgrimmar", currency = "Enchanted Snowflake", currencyItemID = 264162},
+    -- Greatfeather Pepe is no vendor. The catalog names the creature as the source, in Ironforge and Orgrimmar.
+    [288769] = {event = "Feast of Winter Veil", vendorName = "Greatfeather Pepe", notVendor = true, zone = "Ironforge / Orgrimmar"},
     -- Classic Timewalking, Bobadormu [234555] (EventVendors below)
     [287649] = {event = "Classic Timewalking", vendorName = "Bobadormu", zone = "Stormwind City / Orgrimmar", currency = "Timewarped Badge"},
     [287652] = {event = "Classic Timewalking", vendorName = "Bobadormu", zone = "Stormwind City / Orgrimmar", currency = "Timewarped Badge"},
