@@ -460,8 +460,6 @@ function VendorData:NormalizeScannedCost(scannedItem)
     return hasCost and cost or nil
 end
 
-local VENDOR_COST_STALE_SECONDS = 60 * 24 * 60 * 60
-
 -- Resolve the vendor in each index independently, before looking up an item.
 local function GetScannedVendorEntry(index, vendor)
     if not index or not vendor then return nil end
@@ -565,13 +563,6 @@ function VendorData:ScannedRowsDisagree(rowA, rowB)
         and ScannedRowSignature(rowA, costA) ~= ScannedRowSignature(rowB, costB)
 end
 
--- Exactly one bundle that is gold only.
-local function HasOnlyGoldCost(cost)
-    return cost and cost.gold and not cost.currencies and not cost.items
-        and not (cost.alternatives and #cost.alternatives > 0)
-        and cost.status ~= COST_STATUS_UNRESOLVED
-end
-
 -- scanned {cost, scannedAt, status} for one vendor/item pair, exposed so
 -- callers can decide whether a source-text lookup is worth doing (see
 -- CanSkipSourceTextLookup below) without duplicating GetScannedItemAndCost.
@@ -623,46 +614,27 @@ function VendorData:GetStaticItemCost(vendor, itemID)
     return nil
 end
 
--- true when the given scanned cost/time already determines
--- ResolveVendorItemCost's outcome regardless of any source-text cost --
--- i.e. a source-text lookup for this item would be pure waste. Mirrors the
--- exact gold-only + staleness gate the sourceText-discount branch below
--- requires, so the two can never drift apart. With no scanned cost, a shipped
--- cost (staticCost) outranks source text and decides the outcome instead.
--- costState is the optional GetCostSetState result for the pair: a pair with
--- one is resolved as a whole set, which never reads source text.
-function VendorData:CanSkipSourceTextLookup(scannedCost, scannedAt, staticCost, costState)
-    if costState then return true end
-    if not scannedCost then return staticCost ~= nil end
-    if not HasOnlyGoldCost(scannedCost) then return true end
-    if not scannedAt then return true end
-    return (time() - scannedAt) <= VENDOR_COST_STALE_SECONDS
-end
-
--- The moment a gold-only scanned cost stops being fresh: from the second
--- after it, a cheaper newer source-text price can win instead (the
--- sourceText-discount branch below). nil when the scan is already stale or
--- its age can never change the outcome, so a caller that keeps a resolved
--- cost knows how long it may keep it.
-function VendorData:GetScannedCostStaleTime(scannedCost, scannedAt)
-    if not scannedAt or not HasOnlyGoldCost(scannedCost) then return nil end
-    local staleAt = scannedAt + VENDOR_COST_STALE_SECONDS
-    if time() > staleAt then return nil end
-    return staleAt
+-- true when ResolveVendorItemCost's outcome is already decided without any
+-- source-text cost, so a source-text lookup for this item would be pure waste.
+-- Source text is read last there: a scanned cost or a shipped cost (staticCost)
+-- wins over it. costState is the optional GetCostSetState result for the pair:
+-- a pair with one is resolved as a whole set, which never reads source text.
+function VendorData:CanSkipSourceTextLookup(scannedCost, staticCost, costState)
+    return costState ~= nil or scannedCost ~= nil or staticCost ~= nil
 end
 
 -- Resolve a vendor item's display cost for every UI surface.
--- Order: scanned, shipped (static), then catalog source text; a stale gold-only
--- scan can lose to a cheaper newer source-text price (sourceText-discount).
--- sourceText is optional {cost = normalizedCost, lastParsed = timestamp}.
+-- Order: scanned, shipped (static), then catalog source text. A scanned cost
+-- wins however old the scan is.
+-- sourceText is optional {cost = normalizedCost}.
 -- staticCostKnown with a nil staticCostOverride means "no shipped price".
--- Returns normalized cost, provenance (scanned, sourceText-discount, static,
--- sourceText, legacy or nil) and status (legacy, verified, qualified,
+-- Returns normalized cost, provenance (scanned, static, sourceText, legacy or
+-- nil) and status (legacy, verified, qualified,
 -- unresolved or nil). A pair carrying alternatives or a cost status is
 -- resolved as a whole set (ResolveCostSetState) before any override is read.
 function VendorData:ResolveVendorItemCost(
         vendor, itemID, sourceText, scannedCostOverride, scannedCostKnown,
-        staticCostOverride, staticCostKnown, scannedAtOverride)
+        staticCostOverride, staticCostKnown)
     if not vendor or not itemID then return nil, nil end
 
     local costState = self:GetCostSetState(vendor, itemID)
@@ -670,28 +642,13 @@ function VendorData:ResolveVendorItemCost(
         return self:ResolveCostSetState(costState)
     end
 
-    local scannedVendor
-    if not scannedCostKnown then
-        scannedVendor = self:GetScannedVendorRecord(vendor)
-    end
     local scannedCost = scannedCostOverride
     if not scannedCostKnown then
         local scannedStatus
-        _, scannedCost, scannedStatus = GetScannedItemAndCost(scannedVendor, itemID)
+        _, scannedCost, scannedStatus = GetScannedItemAndCost(self:GetScannedVendorRecord(vendor), itemID)
         if scannedStatus == COST_STATUS_UNRESOLVED then
             return nil, "legacy", COST_STATUS_UNRESOLVED
         end
-    end
-    local scannedAt = scannedAtOverride or (scannedVendor and scannedVendor.lastScanned)
-    local sourceCost = sourceText and sourceText.cost
-    local sourceAt = sourceText and sourceText.lastParsed
-    local now = time()
-
-    if HasOnlyGoldCost(scannedCost) and HasOnlyGoldCost(sourceCost)
-            and scannedAt and sourceAt and sourceAt > scannedAt
-            and now - scannedAt > VENDOR_COST_STALE_SECONDS
-            and sourceCost.gold < scannedCost.gold then
-        return sourceCost, "sourceText-discount", COST_STATUS_LEGACY
     end
 
     if scannedCost then
@@ -709,6 +666,7 @@ function VendorData:ResolveVendorItemCost(
         return staticCost, "static", staticCost.status or COST_STATUS_LEGACY
     end
 
+    local sourceCost = sourceText and sourceText.cost
     if sourceCost then
         return sourceCost, "sourceText", COST_STATUS_LEGACY
     end

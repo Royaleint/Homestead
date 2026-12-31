@@ -881,7 +881,7 @@ function ScanPersistence:SaveVendorData(scanData)
     -- from moved: no decor seen, no cost evidence changed, and the stored
     -- record left as it was. A stored record changes without decor when a
     -- scan replaces it with room plans only (a seller goes away), re-dates
-    -- it (an old price counts as fresh again) or moves it.
+    -- it or moves it.
     if (vendorRecord.hasDecor or evidenceChanged or storedRecordChanged)
             and HA.SourceManager and HA.SourceManager.InvalidateSourcesMemo then
         HA.SourceManager:InvalidateSourcesMemo()
