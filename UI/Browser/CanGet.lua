@@ -1,5 +1,5 @@
 -- What this character owns and can get now. Ownership comes from CatalogStore's shared read, kept per memo
--- version: nothing here writes to CatalogStore.
+-- version: nothing here writes to it.
 local _, HA = ...
 
 local B = HA.DecorBrowser
@@ -268,7 +268,7 @@ local function SourceTables()
     return out
 end
 
--- Offers are evaluated only for uncollected items; collected and unknown items never reach a vendor check.
+-- Offers are evaluated only for uncollected items; no other item reaches a vendor check.
 local function Evaluate(itemID, SM, memo, tables, walking)
     local own, info = Own(itemID, memo)
     local e = { itemID = itemID, info = info, own = own, name = D.ItemName(itemID, info), src = {} }
@@ -283,7 +283,7 @@ local function Evaluate(itemID, SM, memo, tables, walking)
         e.verdict = own == "owned" and "owned" or "unknown"
         return e
     end
-    local best, achievement
+    local best, achievement, event
     for _, s in ipairs(SM:GetAllSources(itemID) or {}) do
         if s.type == "vendor" then
             local d = s.data or {}
@@ -292,7 +292,7 @@ local function Evaluate(itemID, SM, memo, tables, walking)
             achievement = s.data.achievementID
         elseif s.type ~= "event" or not (s.data and s.data.vendorName) then
             e.other = true
-        end
+        else event = s.data.event end
     end
     -- Only the general result depends on both routes. Keep the achievement page and seller counts independent.
     if achievement and not e.other then
@@ -301,6 +301,8 @@ local function Evaluate(itemID, SM, memo, tables, walking)
             e.rewardLocked = SM:IsRequirementMet({ type = "achievement", id = achievement }) == false
         end
     end
+    -- An event's own item waits for it, as an off-season ware does.
+    if event and not (best or e.other or D.EventActive(event)) then best, e.event = "unlisted", event end
     e.rest = best
     Settle(e)
     return e
@@ -455,7 +457,7 @@ local function Easiest(itemID, npcIDs)
     return best, at
 end
 
--- Which items are locked, and at which vendor, does not depend on the wallet: a re-judge keeps the answer.
+-- Locked items and their vendors don't depend on the wallet: a re-judge keeps the answer.
 local function EasiestOf(e)
     local easy = e.easy
     if not easy then

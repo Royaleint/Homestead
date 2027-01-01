@@ -1222,9 +1222,12 @@ local function HideItemSourceList(row)
     end
 end
 
--- A source line with, for a quest, an achievement or a recipe, whether it is done.
+-- A source line with, for a quest, an achievement or a recipe, whether it is done. These rows cut a long line at its
+-- end, so the not-active mark goes first.
 local function SourceLineText(itemID, source)
     local line, done = HA.FormatSourceLine(source), HA.CompletionText(itemID, source)
+    local tag = HA.NotActiveTag()
+    if line:sub(-#tag) == tag then line = tag:sub(2) .. " " .. line:sub(1, -#tag - 1) end
     return done and L["%s (%s)"]:format(line, done) or line
 end
 

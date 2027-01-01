@@ -676,6 +676,12 @@ local function NotSellingTag(data)
     return ""
 end
 
+-- The not-active mark for an event known to be off; "" while it runs or the calendar has not been read.
+local function EventOffTag(event)
+    local CD = HA.CalendarDetector
+    return CD and CD:IsHolidayActive(event) == false and NotActiveTag() or ""
+end
+
 local function ShopSummary(data)
     local method = data.method or "hearthsteel"
     if method == "hearthsteel" and data.cost then
@@ -734,8 +740,9 @@ function HA.FormatSourceLine(source, decorateName)
         local vendor = data.vendorName ~= event and data.vendorName or nil
         local place = PlaceText(data)
         local where = vendor and place and (L["%s, %s"] or "%s, %s"):format(vendor, place) or vendor or place
-        if where then return (L["Event: %s - %s"] or "Event: %s - %s"):format(Name(decorateName, event), where) end
-        return (L["Event: %s"] or "Event: %s"):format(Name(decorateName, event))
+        local off = EventOffTag(data.event)
+        if where then return (L["Event: %s - %s"] or "Event: %s - %s"):format(Name(decorateName, event), where) .. off end
+        return (L["Event: %s"] or "Event: %s"):format(Name(decorateName, event)) .. off
     elseif t == "talebound" then
         local line = Name(decorateName, L["Talebound"] or "Talebound")
         local cost = data.cost and HA.VendorData and HA.VendorData:FormatCost(data.cost)
@@ -863,28 +870,25 @@ end
 local function RenderEventSourceLines(tooltip, source, _itemID, _completion, detailed)
     local eventName = source.data.event or L["Unknown Event"] or "Unknown Event"
 
-    -- Show active/inactive status (omit when unknown/nil)
-    local statusText = ""
-    if HA.CalendarDetector then
-        local isActive = HA.CalendarDetector:IsHolidayActive(eventName)
-        if isActive == true then
-            statusText = " |cff00ff00(" .. (L["Active Now"] or "Active Now") .. ")|r"
-        elseif isActive == false then
-            statusText = NotActiveTag()
-        end
-        -- nil = unknown/loading → omit status entirely
+    local activeText = ""
+    if HA.CalendarDetector and HA.CalendarDetector:IsHolidayActive(eventName) == true then
+        activeText = " |cff00ff00(" .. (L["Active Now"] or "Active Now") .. ")|r"
     end
 
+    -- The shared source line already carries the not-active mark.
     if not detailed then
-        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName) .. statusText, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+        tooltip:AddLine(HA.FormatSourceLine(source, WhiteName) .. activeText, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
         return
     end
 
     local vendorName = source.data.vendorName or L["Holiday Vendor"] or "Holiday Vendor"
     local currency = source.data.currency
 
-    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(eventName)) .. statusText, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
-    tooltip:AddLine("  " .. LabelLine(L["Vendor:"] or "Vendor:", WhiteName(vendorName)), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+    tooltip:AddLine(LabelLine(L["Source:"] or "Source:", WhiteName(eventName)) .. activeText .. EventOffTag(eventName), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
+    -- A name that sells nothing goes without the Vendor label.
+    local who = WhiteName(vendorName)
+    if not source.data.notVendor then who = LabelLine(L["Vendor:"] or "Vendor:", who) end
+    tooltip:AddLine("  " .. who, COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     if source.data.zone then
         tooltip:AddLine("  " .. LabelLine(L["Zone:"] or "Zone:", WhiteName((Places(source.data)))), COLOR_YELLOW.r, COLOR_YELLOW.g, COLOR_YELLOW.b)
     end
