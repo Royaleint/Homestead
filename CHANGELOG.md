@@ -2,6 +2,33 @@
 
 ---
 
+## Homestead v2.22.0 (01-01-2027)
+
+Zone maps now list decor drops, plus two more Winter Veil vendors.
+
+---
+
+## Homestead Panel
+
+- On zone maps, the panel now lists the decor that drops there, below the vendors, with how much of it you have collected. Click a row to see the decor.
+- More holiday decor now says Not Active in search while its holiday is not running.
+
+---
+
+## Winter Veil
+
+- Added T.J. Jinglepocket in Ironforge and Max Copperpinch in Orgrimmar, with their decor and prices. Both show while the Feast of Winter Veil runs.
+- Added where to get Greatfeather Pepe.
+
+---
+
+## Fixes
+
+- Fixed some decor showing a lower price than the vendor charges.
+- Fixed the same renown requirement showing twice in some languages.
+
+---
+
 ## Homestead v2.21.0 (12-22-2026)
 
 Search suggestions, clearer vendor tooltips, and fixes for decor wrongly marked as collected.
